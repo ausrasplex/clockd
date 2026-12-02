@@ -2,7 +2,8 @@
 
 import { useActionState, useTransition } from "react"
 import { toast } from "sonner"
-import { Loader2 } from "lucide-react"
+import { Loader2, MoreHorizontal } from "lucide-react"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { FormError, Notice } from "@/components/auth-card"
 import { SubmitButton } from "@/components/submit-button"
 import { Button } from "@/components/ui/button"
@@ -50,3 +51,42 @@ export function ActionButton({
 }
 
 export { SubmitButton }
+
+export type MenuAction = { label: string; run: () => Promise<AdminState | void>; confirm?: string; danger?: boolean; icon?: React.ReactNode }
+
+/** A ⋯ button at the end of a row that opens its actions as a menu, to keep long lists compact. */
+export function RowMenu({ label, items }: { label: string; items: MenuAction[] }) {
+  const [pending, start] = useTransition()
+  if (!items.length) return <span className="size-9 flex-none" />
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon-sm" aria-label={label} disabled={pending} className="flex-none">
+          {pending ? <Loader2 className="animate-spin" /> : <MoreHorizontal />}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-48 rounded-2xl p-1.5">
+        {items.map((it, i) => (
+          <div key={it.label}>
+            {it.danger && i > 0 ? <DropdownMenuSeparator /> : null}
+            <DropdownMenuItem
+              variant={it.danger ? "destructive" : "default"}
+              className="rounded-xl px-3 py-2.5 text-sm font-semibold"
+              onSelect={() => {
+                if (it.confirm && !window.confirm(it.confirm)) return
+                start(async () => {
+                  const res = await it.run()
+                  if (res?.error) toast.error(res.error)
+                  else if (res?.ok) toast.success(res.ok)
+                })
+              }}
+            >
+              {it.icon}
+              {it.label}
+            </DropdownMenuItem>
+          </div>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
