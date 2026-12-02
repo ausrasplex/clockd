@@ -39,7 +39,7 @@ export function InviteForm({ token, email, name }: { token: string; email: strin
       <AuthField label="Email" value={email} readOnly autoComplete="username" />
       <AuthField label="Your name" name="name" defaultValue={name} autoComplete="name" required autoFocus={!name} />
       <AuthField label="Choose a password (10+ characters)" name="password" type="password" autoComplete="new-password" minLength={10} required autoFocus={!!name} />
-      <SubmitButton>Join Clockd</SubmitButton>
+      <SubmitButton>Join Clock&apos;d</SubmitButton>
     </form>
   )
 }

@@ -3,7 +3,7 @@ import { AuthCard, Notice } from "@/components/auth-card"
 import { db } from "@/lib/db"
 import { SignInForm } from "../forms"
 
-export const metadata = { title: "Sign in · Clockd" }
+export const metadata = { title: "Sign in · Clock'd" }
 
 export default async function SignInPage({ searchParams }: PageProps<"/signin">) {
   const sp = await searchParams

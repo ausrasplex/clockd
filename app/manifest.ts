@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next"
 // Installable on phones ("Add to Home Screen").
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Clockd",
-    short_name: "Clockd",
+    name: "Clock'd",
+    short_name: "Clock'd",
     description: "Log your week. Press Send. Done.",
     start_url: "/",
     display: "standalone",

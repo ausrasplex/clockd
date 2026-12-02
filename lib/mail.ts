@@ -32,7 +32,7 @@ export async function sendMail(
   const t = transport(s)
   try {
     const info = await t.sendMail({
-      from: { name: "Clockd", address: s.mailFrom },
+      from: { name: "Clock'd", address: s.mailFrom },
       to: msg.to,
       cc: msg.cc,
       replyTo: msg.replyTo,
@@ -59,5 +59,5 @@ export const addresses = (v: string) =>
 
 export const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
 
-/** The address Clockd is opened on, for links in emails. */
+/** The address Clock'd is opened on, for links in emails. */
 export const appUrl = () => (process.env.BETTER_AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "")

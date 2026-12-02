@@ -1,9 +1,9 @@
-// Restores a Clockd backup (made by lib/backup.ts) into an EMPTY database.
+// Restores a Clock'd backup (made by lib/backup.ts) into an EMPTY database.
 //
 //   node scripts/restore.mjs <snapshot.json.gz> [--check]
 //
 // DATABASE_URL is the database to fill. The
-// database must already have Clockd's tables at the same version as the backup (start Clockd once against it, or
+// database must already have Clock'd's tables at the same version as the backup (start Clock'd once against it, or
 // run `npx prisma migrate deploy`), and must be empty: this never overwrites or deletes anything.
 // --check only reads the snapshot and says what it holds.
 //
@@ -36,7 +36,7 @@ try {
   fail(`couldn't read ${file}: ${e.message}`)
 }
 const snap = JSON.parse(text)
-if (snap.format !== "clockd-backup" || snap.version !== 1) fail(`${file} isn't a Clockd backup.`)
+if (snap.format !== "clockd-backup" || snap.version !== 1) fail(`${file} isn't a Clock'd backup.`)
 const names = Object.keys(snap.tables)
 const total = names.reduce((n, t) => n + snap.tables[t].length, 0)
 console.log(`Backup from ${snap.createdAt}: ${total} rows in ${names.length} tables, database version ${snap.migrations.at(-1)}.`)
@@ -49,12 +49,12 @@ const q = async (sql, params) => (await db.query(sql, params)).rows
 
 // ── the target must be the same version, and empty ──
 const have = (await q(`SELECT migration_name AS name FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name`).catch(() =>
-  fail("that database has no Clockd tables yet. Start Clockd against it once (or run `npx prisma migrate deploy`), then restore.")
+  fail("that database has no Clock'd tables yet. Start Clock'd against it once (or run `npx prisma migrate deploy`), then restore.")
 )).map((r) => r.name)
 if (JSON.stringify(have) !== JSON.stringify(snap.migrations)) {
   fail(
     `the database is at version ${have.at(-1) ?? "(none)"} but the backup is from ${snap.migrations.at(-1)}. ` +
-      "Restore with the Clockd version the backup was made with, then upgrade."
+      "Restore with the Clock'd version the backup was made with, then upgrade."
   )
 }
 const tables = (await q(`SELECT tablename AS name FROM pg_tables WHERE schemaname = current_schema() AND tablename <> '_prisma_migrations'`)).map((r) => r.name)

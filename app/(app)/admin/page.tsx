@@ -12,7 +12,7 @@ import { addDays, dateShort, fromDb, hoursLabel, isDateStr, mondayOf, showHours,
 import { when } from "@/lib/email-html"
 import type { Prisma } from "@/generated/prisma/client"
 
-export const metadata = { title: "All timesheets · Clockd" }
+export const metadata = { title: "All timesheets · Clock'd" }
 
 const STATUSES = [
   { id: "", label: "Any status" },

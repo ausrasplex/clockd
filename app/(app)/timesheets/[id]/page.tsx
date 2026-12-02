@@ -11,7 +11,7 @@ import { fromDb, hoursLabel, weekRange } from "@/lib/hours"
 import { getSettings } from "@/lib/settings"
 import { loadSheet, totalsOf } from "@/lib/timesheets"
 
-export const metadata = { title: "Timesheet · Clockd" }
+export const metadata = { title: "Timesheet · Clock'd" }
 
 export default async function TimesheetPage({ params, searchParams }: PageProps<"/timesheets/[id]">) {
   const me = await requireUser()
@@ -33,7 +33,7 @@ export default async function TimesheetPage({ params, searchParams }: PageProps<
           sheet.emailStatus === "FAILED" ? (
             <section className="flex flex-col gap-2 rounded-3xl bg-danger-soft p-5 text-danger">
               <p className="text-lg font-extrabold">Saved and locked, but the email didn&apos;t go</p>
-              <p className="text-sm">{sheet.emailError} An admin can resend it from Clockd; you don&apos;t need to do anything.</p>
+              <p className="text-sm">{sheet.emailError} An admin can resend it from Clock&apos;d; you don&apos;t need to do anything.</p>
             </section>
           ) : (
             <section className="flex flex-col gap-2.5 rounded-3xl bg-a3 p-5 text-on-a">

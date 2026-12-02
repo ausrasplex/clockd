@@ -10,7 +10,7 @@ import { dayLong, fromDb, hoursLabel, mondayOf, today, toDb, weekRange } from "@
 import { sheetFor, totalsOf } from "@/lib/timesheets"
 import { when } from "@/lib/email-html"
 
-export const metadata = { title: "Clockd" }
+export const metadata = { title: "Clock'd" }
 
 export default async function HomePage() {
   const me = await requireUser()

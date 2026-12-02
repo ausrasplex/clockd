@@ -10,7 +10,7 @@ import { dateShort, fromDb, weekEnding } from "@/lib/hours"
 import { loadSheet } from "@/lib/timesheets"
 import { amendSheet } from "../../../actions"
 
-export const metadata = { title: "Edit timesheet · Clockd" }
+export const metadata = { title: "Edit timesheet · Clock'd" }
 
 export default async function EditSheetPage({ params }: PageProps<"/admin/timesheets/[id]/edit">) {
   await requireAdmin()

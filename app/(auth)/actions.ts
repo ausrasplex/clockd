@@ -40,7 +40,7 @@ function checkPassword(f: FormData) {
   return { password }
 }
 
-/** First run only: the first account runs Clockd, so it's an admin (the auth hook refuses this once anyone exists). */
+/** First run only: the first account runs Clock'd, so it's an admin (the auth hook refuses this once anyone exists). */
 export async function signUpFirst(_: FormState, f: FormData): Promise<FormState> {
   const name = str(f, "name")
   const email = str(f, "email").toLowerCase()

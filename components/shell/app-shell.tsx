@@ -15,7 +15,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
   return (
     <div className="flex min-h-screen flex-col bg-bg text-ink desk:flex-row">
       <aside className="sticky top-0 z-30 hidden h-screen w-56 flex-none flex-col gap-7 self-start border-r border-line px-[18px] py-7 print:hidden! desk:flex">
-        <Link href="/" className="px-2" aria-label="Clockd home">
+        <Link href="/" className="px-2" aria-label="Clock'd home">
           <Logo />
         </Link>
         <nav aria-label="Main">
@@ -26,17 +26,17 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
       <div className="flex min-w-0 flex-1 flex-col">
         <main className="flex-1 px-4 pb-6 desk:px-8 desk:pb-12 print:p-0">
           <header className="sticky top-0 z-20 -mx-4 mb-1 flex items-center gap-2.5 border-b border-line bg-[color-mix(in_srgb,var(--bg)_72%,transparent)] px-4 py-2.5 backdrop-blur-[16px] desk:hidden print:hidden">
-            <Link href="/" aria-label="Clockd home">
+            <Link href="/" aria-label="Clock'd home">
               <Mark size={40} />
             </Link>
-            <span className="text-lg font-bold">Clockd</span>
+            <span className="text-lg font-bold">Clock&apos;d</span>
             <Link href="/me" aria-label="Me" className="ml-auto rounded-full">
               <Initials name={me.name} size={40} />
             </Link>
           </header>
           {children}
         </main>
-        <footer className="mx-4 border-t border-line py-4 text-center text-xs font-medium text-muted-foreground print:hidden desk:mx-8">Clockd © v{VERSION}</footer>
+        <footer className="mx-4 border-t border-line py-4 text-center text-xs font-medium text-muted-foreground print:hidden desk:mx-8">Clock&apos;d © v{VERSION}</footer>
       </div>
 
       <nav aria-label="Main" className="sticky bottom-0 z-25 border-t border-line bg-surface px-2 py-1.5 print:hidden desk:hidden">

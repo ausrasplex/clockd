@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/dal"
 import { signOut } from "@/app/(auth)/actions"
 import { NameForm, PasswordForm } from "./forms"
 
-export const metadata = { title: "Me · Clockd" }
+export const metadata = { title: "Me · Clock'd" }
 
 export default async function MePage() {
   const me = await requireUser()

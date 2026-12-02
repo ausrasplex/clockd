@@ -14,7 +14,7 @@ import { loadSheet, totalsOf } from "@/lib/timesheets"
 import { resendSheet, sendBack } from "../../actions"
 import { ActionButton, ActionForm, SubmitButton } from "../../forms"
 
-export const metadata = { title: "Timesheet · Clockd" }
+export const metadata = { title: "Timesheet · Clock'd" }
 
 export default async function AdminSheetPage({ params, searchParams }: PageProps<"/admin/timesheets/[id]">) {
   await requireAdmin()

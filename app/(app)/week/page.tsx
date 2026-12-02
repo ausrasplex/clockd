@@ -11,7 +11,7 @@ import { getSettings } from "@/lib/settings"
 import { canWorkerEdit, sheetFor } from "@/lib/timesheets"
 import { saveDayAction, sendSheetAction } from "./actions"
 
-export const metadata = { title: "This week · Clockd" }
+export const metadata = { title: "This week · Clock'd" }
 
 export default async function WeekPage({ searchParams }: PageProps<"/week">) {
   const me = await requireUser()

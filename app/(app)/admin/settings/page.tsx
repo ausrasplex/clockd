@@ -10,7 +10,7 @@ import { backupSettings, backupStatus } from "@/lib/backup"
 import { ActionButton, ActionForm, SubmitButton } from "../forms"
 import { FieldsForm } from "./fields"
 
-export const metadata = { title: "Settings · Clockd" }
+export const metadata = { title: "Settings · Clock'd" }
 
 function Check({ name, label, checked }: { name: string; label: string; checked: boolean }) {
   return (

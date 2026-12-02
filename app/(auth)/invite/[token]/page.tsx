@@ -3,7 +3,7 @@ import { AuthCard } from "@/components/auth-card"
 import { findUsableInvite } from "@/lib/invites"
 import { InviteForm } from "../../forms"
 
-export const metadata = { title: "Join Clockd" }
+export const metadata = { title: "Join Clock'd" }
 
 export default async function InvitePage({ params }: PageProps<"/invite/[token]">) {
   const { token } = await params
@@ -19,7 +19,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
   }
   return (
     <AuthCard
-      title="Join Clockd"
+      title="Join Clock'd"
       sub={invite.role === "ADMIN" ? "You've been invited as an admin: you'll see everyone's timesheets and manage people and settings." : "You've been invited to log your hours and send your timesheets."}
     >
       <InviteForm token={token} email={invite.email} name={invite.name ?? ""} />

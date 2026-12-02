@@ -102,7 +102,7 @@ export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: { a
 <table role="presentation" width="640" cellpadding="0" cellspacing="0" style="max-width:640px;width:100%;font-family:${FONT};font-size:14px;color:${C.ink};">
   <tr><td style="padding:0 0 18px;"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
     <td><img src="cid:clockd-icon" width="36" height="36" alt="" style="display:block;border-radius:9px;"></td>
-    <td style="padding-left:10px;font-size:18px;font-weight:800;">Clockd</td></tr></table></td></tr>
+    <td style="padding-left:10px;font-size:18px;font-weight:800;">Clock'd</td></tr></table></td></tr>
   ${banner ? `<tr><td style="padding:0 0 18px;">${banner}</td></tr>` : ""}
   <tr><td style="padding:0 0 18px;${dim}"><div style="background:${C.hero};border-radius:24px;padding:22px;color:#ffffff;">
     <div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${C.a1};">Timesheet · week ending ${dayShort(weekEnding(monday)).split(" ")[0]} ${dateShort(weekEnding(monday), true)}</div>
@@ -125,8 +125,8 @@ export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: { a
       <td valign="top" width="50%"><div style="font-size:12px;font-weight:700;color:${C.muted};padding-bottom:4px;">Add-ons</div><div style="font-weight:700;">${addonText}</div></td>
       <td valign="top" width="50%"><div style="font-size:12px;font-weight:700;color:${C.muted};padding-bottom:4px;">Attached</div><div style="font-weight:700;">${opts.files.length ? opts.files.map(esc).join("<br>") : "Nothing"}</div></td>
     </tr></table></div></td></tr>
-  <tr><td align="center" style="padding:4px 0 14px;"><a href="${esc(opts.appUrl)}/admin/timesheets/${sheet.id}" style="display:inline-block;background:${C.hero};color:#ffffff;border-radius:999px;padding:14px 26px;font-size:15px;font-weight:700;text-decoration:none;">Open in Clockd</a></td></tr>
-  <tr><td align="center" style="font-size:12px;color:${C.muted};line-height:1.5;">Sent by Clockd for ${esc(sheet.user.name)}. Replying goes to ${esc(sheet.user.name.split(" ")[0])}.<br>Times are in ${esc(process.env.TZ || "Australia/Melbourne")}.</td></tr>
+  <tr><td align="center" style="padding:4px 0 14px;"><a href="${esc(opts.appUrl)}/admin/timesheets/${sheet.id}" style="display:inline-block;background:${C.hero};color:#ffffff;border-radius:999px;padding:14px 26px;font-size:15px;font-weight:700;text-decoration:none;">Open in Clock'd</a></td></tr>
+  <tr><td align="center" style="font-size:12px;color:${C.muted};line-height:1.5;">Sent by Clock'd for ${esc(sheet.user.name)}. Replying goes to ${esc(sheet.user.name.split(" ")[0])}.<br>Times are in ${esc(process.env.TZ || "Australia/Melbourne")}.</td></tr>
 </table></td></tr></table></body></html>`
 
   const text = textOf(sheet, t, k, rows)

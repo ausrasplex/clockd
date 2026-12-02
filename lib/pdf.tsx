@@ -45,9 +45,9 @@ export async function pdfOf(sheet: Sheet, t: WeekResult, banner?: { tone: "amend
   const rows = rowsOf(sheet)
   const addons = addonsOf(sheet)
   const doc = (
-    <Document title={`Timesheet ${sheet.user.name} w/e ${weekEnding(monday)}`} author="Clockd">
+    <Document title={`Timesheet ${sheet.user.name} w/e ${weekEnding(monday)}`} author="Clock'd">
       <Page size="A4" style={s.page}>
-        <Text style={s.brand}>Clockd</Text>
+        <Text style={s.brand}>Clock&apos;d</Text>
         {banner ? <Text style={[s.banner, { backgroundColor: banner.tone === "amended" ? C.peach : C.red }]}>{banner.text}</Text> : null}
         <View style={s.hero}>
           <Text style={s.eyebrow}>Timesheet · week ending {dateShort(weekEnding(monday), true)}</Text>
@@ -97,7 +97,7 @@ export async function pdfOf(sheet: Sheet, t: WeekResult, banner?: { tone: "amend
           </Text>
         ) : null}
         <View style={s.foot} fixed>
-          <Text>Made by Clockd</Text>
+          <Text>Made by Clock&apos;d</Text>
           <Text render={({ pageNumber, totalPages }) => `${pageNumber} of ${totalPages}`} />
         </View>
       </Page>

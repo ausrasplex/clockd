@@ -7,7 +7,7 @@ import { pipeline } from "node:stream/promises"
 import { createGzip } from "node:zlib"
 import { db } from "@/lib/db"
 
-// Nightly backups of the whole Clockd database (Clockd keeps no other files: PDFs are made when needed).
+// Nightly backups of the whole Clock'd database (Clock'd keeps no other files: PDFs are made when needed).
 //
 //   BACKUP_DIR/database/clockd-2026-11-17-0300.json.gz   one snapshot of the database per run (the newest BACKUP_KEEP kept)
 //   BACKUP_DIR/status.json                               the last run, for Settings
@@ -58,7 +58,7 @@ async function backup(): Promise<BackupStatus> {
     status = { at: new Date().toISOString(), ok: true, ...snap, ms: Date.now() - started }
   } catch (e) {
     status = { at: new Date().toISOString(), ok: false, error: e instanceof Error ? e.message : String(e), ms: Date.now() - started }
-    console.error("Clockd: backup failed:", status.error)
+    console.error("Clock'd: backup failed:", status.error)
   }
   try {
     await mkdir(/*turbopackIgnore: true*/ BACKUP_ROOT, { recursive: true })
@@ -172,7 +172,7 @@ export function scheduleBackups() {
       const due = age > 26 * 3_600_000 || (now >= todayRun && (!latest || latest.at < todayRun))
       if (due) await runBackup()
     } catch (e) {
-      console.error("Clockd: backup check failed:", e)
+      console.error("Clock'd: backup check failed:", e)
     }
   }
   setTimeout(check, 60_000).unref()

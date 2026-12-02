@@ -1,4 +1,6 @@
-# Clockd
+# Clock'd
+
+> The app is called **Clock'd**. Anything technical keeps it without the apostrophe: the repo (`ausrasplex/clockd`), the image (`ghcr.io/ausrasplex/clockd`), the Unraid container name (`Clockd`, as Docker doesn't allow apostrophes), env vars (`CLOCKD_…`) and code.
 
 A small self-hosted timesheet app. Workers log their week on their phone and press **Send**; the timesheet is emailed to a set address (payroll) and kept in the app. Admins see every timesheet, and can edit one or send it back.
 
@@ -24,10 +26,10 @@ Mockups: https://claude.ai/artifact/XYCXfruWpRFREvwZuMZzCc
 - **Send back** a timesheet: it unlocks for the worker with a note on what to fix; payroll is told to ignore the first one.
 - History on every timesheet: sent, emailed, edited, sent back — who and when.
 - **People:** invite by email address as a Worker or an Admin (the link sets their password, works once, expires after 7 days); resend or cancel waiting invites; make someone an admin or a worker; switch someone off (their timesheets stay). There's always at least one admin.
-- **The email:** branded with the Clockd icon; summary (total hours, days, jobs), a row per job per day with times, break and hours, add-ons, and the PDF + CSV attached. Reply-to is the worker. Amended copies say what changed and why; a sent-back timesheet sends a "please ignore" email.
+- **The email:** branded with the Clock'd icon; summary (total hours, days, jobs), a row per job per day with times, break and hours, add-ons, and the PDF + CSV attached. Reply-to is the worker. Amended copies say what changed and why; a sent-back timesheet sends a "please ignore" email.
 - Settings: Send-to address, CC, worker copy, attachments, SMTP with a test send, invite people, jobs / sites list.
 - **How hours are entered** (Settings › Timesheet fields):
-  - **Hours:** start and finish per job; Clockd works out overtime from limits the admin sets (hours a day and/or hours a week, whichever gives more; optionally all of Saturday and Sunday). Breaks can be turned on or off (with a default break); off means hours are finish minus start.
+  - **Hours:** start and finish per job; Clock'd works out overtime from limits the admin sets (hours a day and/or hours a week, whichever gives more; optionally all of Saturday and Sunday). Breaks can be turned on or off (with a default break); off means hours are finish minus start.
   - **Totals:** people type normal and overtime hours per job instead of times. No breaks or limits.
 - The email's summary shows total hours, days worked and overtime; its table shows Time/Break in Hours mode and Normal/Overtime in Totals mode.
 

@@ -34,7 +34,7 @@ export function FieldsForm({ mode: initialMode, breaks: initialBreaks, defaultBr
           ))}
         </div>
         <p className="text-xs leading-normal text-muted-foreground">
-          <b className="text-ink">Hours:</b> start and finish times; Clockd works out overtime from the limits below.
+          <b className="text-ink">Hours:</b> start and finish times; Clock&apos;d works out overtime from the limits below.
           <br />
           <b className="text-ink">Totals:</b> people type normal and overtime hours themselves; no times, breaks or limits.
           <br />

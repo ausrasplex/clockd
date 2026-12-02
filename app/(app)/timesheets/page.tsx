@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/dal"
 import { fromDb, hoursLabel, weekRange } from "@/lib/hours"
 import { when } from "@/lib/email-html"
 
-export const metadata = { title: "My timesheets · Clockd" }
+export const metadata = { title: "My timesheets · Clock'd" }
 
 export default async function MyTimesheetsPage() {
   const me = await requireUser()

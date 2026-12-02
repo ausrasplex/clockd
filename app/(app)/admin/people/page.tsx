@@ -12,7 +12,7 @@ import { cancelInvite, invite, resendInvite, sendReset, setActive, setRole } fro
 import { ActionButton, ActionForm, SubmitButton } from "../forms"
 import { RolePicker } from "./role-picker"
 
-export const metadata = { title: "People · Clockd" }
+export const metadata = { title: "People · Clock'd" }
 
 export default async function PeoplePage() {
   const me = await requireAdmin()

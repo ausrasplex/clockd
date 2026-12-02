@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/dal"
 import { addJob, archiveJob } from "../actions"
 import { ActionButton, ActionForm, SubmitButton } from "../forms"
 
-export const metadata = { title: "Jobs & sites · Clockd" }
+export const metadata = { title: "Jobs & sites · Clock'd" }
 
 export default async function JobsPage() {
   await requireAdmin()

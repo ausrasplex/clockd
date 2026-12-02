@@ -3,7 +3,7 @@ import { AuthCard } from "@/components/auth-card"
 import { findUsableReset } from "@/lib/invites"
 import { ResetForm } from "../../forms"
 
-export const metadata = { title: "New password · Clockd" }
+export const metadata = { title: "New password · Clock'd" }
 
 export default async function ResetPage({ params }: PageProps<"/reset/[token]">) {
   const { token } = await params

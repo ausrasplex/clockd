@@ -278,9 +278,9 @@ export async function saveEmailSettings(_: AdminState, f: FormData): Promise<Adm
 export async function sendTestEmail(): Promise<AdminState> {
   const me = await requireAdmin()
   const s = await getSettings()
-  const m = simpleEmail({ title: "Clockd can send email", lines: ["This is a test from Settings. Timesheets will be sent the same way."] })
+  const m = simpleEmail({ title: "Clock'd can send email", lines: ["This is a test from Settings. Timesheets will be sent the same way."] })
   try {
-    await sendMail(s, { to: me.email, subject: "Clockd test email", ...m })
+    await sendMail(s, { to: me.email, subject: "Clock'd test email", ...m })
   } catch (e) {
     const note = e instanceof Error ? e.message : String(e)
     await db.settings.update({ where: { id: 1 }, data: { lastTestAt: new Date(), lastTestOk: false, lastTestNote: note.slice(0, 300) } })

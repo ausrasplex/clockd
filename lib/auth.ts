@@ -8,7 +8,7 @@ import { findUsableInvite } from "@/lib/invites"
 
 export const INVITE_HEADER = "x-clockd-invite"
 
-// The address in BETTER_AUTH_URL is trusted automatically. List any other addresses people open Clockd on
+// The address in BETTER_AUTH_URL is trusted automatically. List any other addresses people open Clock'd on
 // (e.g. both http://192.168.1.10:3000 and https://clockd.example.com), comma-separated.
 const extraOrigins = (process.env.CLOCKD_TRUSTED_ORIGINS ?? "")
   .split(",")
@@ -16,7 +16,7 @@ const extraOrigins = (process.env.CLOCKD_TRUSTED_ORIGINS ?? "")
   .filter(Boolean)
 
 export const auth = betterAuth({
-  appName: "Clockd",
+  appName: "Clock'd",
   trustedOrigins: extraOrigins,
   database: prismaAdapter(db, { provider: "postgresql" }),
   emailAndPassword: {
