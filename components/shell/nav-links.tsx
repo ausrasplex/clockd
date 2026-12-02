@@ -9,9 +9,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { signOut } from "@/app/(auth)/actions"
 import { MORE, NAV, TABS, isActive, type NavItem } from "./nav"
 
-export function SideNav({ admin }: { admin: boolean }) {
+export function SideNav({ admin, noun }: { admin: boolean; noun: string }) {
   const pathname = usePathname()
-  const items = NAV.filter((n) => admin || !n.admin)
+  const items = NAV.filter((n) => admin || !n.admin).map((n) => named(n, noun))
   return (
     <ul className="flex flex-col gap-1.5">
       {items.map((n, i) => (
@@ -35,9 +35,10 @@ export function SideNav({ admin }: { admin: boolean }) {
   )
 }
 
-export function TabNav({ admin, name }: { admin: boolean; name: string }) {
+export function TabNav({ admin, name, noun }: { admin: boolean; name: string; noun: string }) {
   const pathname = usePathname()
-  const items = TABS.filter((n) => admin || !n.admin)
+  // the phone tab is narrow: "This Week", or just "Fortnight"
+  const items = TABS.filter((n) => admin || !n.admin).map((n) => (n.href === "/week" && noun === "Fortnight" ? { ...n, label: "Fortnight" } : named(n, noun)))
   return (
     <ul className="flex justify-between gap-0.5">
       {items.map((n) => (
@@ -107,6 +108,9 @@ function MoreMenu({ name, on }: { name: string; on: boolean }) {
     </Dialog>
   )
 }
+
+/** "This Week" or "This Fortnight", by the timesheet period. */
+const named = (n: NavItem, noun: string): NavItem => (n.href === "/week" ? { ...n, label: `This ${noun}` } : n)
 
 function TabLink({ item, on }: { item: NavItem; on: boolean }) {
   return (

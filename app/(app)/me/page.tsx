@@ -5,11 +5,19 @@ import { Initials } from "@/components/shell/initials"
 import { requireUser } from "@/lib/dal"
 import { signOut } from "@/app/(auth)/actions"
 import { NameForm, PasswordForm } from "./forms"
+import { CalendarLink } from "./calendar"
+import { db } from "@/lib/db"
+import { appUrl } from "@/lib/mail"
 
 export const metadata = { title: "Me · Clock'd" }
 
 export default async function MePage() {
   const me = await requireUser()
+  const token = (await db.user.findUnique({ where: { id: me.id }, select: { icalToken: true } }))?.icalToken
+  const base = appUrl()
+  // Google and Outlook fetch the link from their own servers, so a LAN or localhost address won't work for them
+  const host = new URL(base).hostname
+  const privateAddress = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) || host.endsWith(".local") || !host.includes(".")
   return (
     <>
       <PageHeader title="Me" />
@@ -25,6 +33,12 @@ export default async function MePage() {
             </span>
           </div>
           <NameForm name={me.name} />
+        </Panel>
+        <Panel title="Calendar reminders">
+          <p className="text-[13px] leading-normal text-muted-foreground">
+            Add your timesheet due dates to your phone&apos;s calendar, with an alert before each one{me.role === "ADMIN" ? ", plus who hasn't sent yet" : ""}.
+          </p>
+          <CalendarLink url={token ? `${base}/api/ical/${token}.ics` : null} privateAddress={privateAddress} />
         </Panel>
         <Panel title="Password">
           <PasswordForm />

@@ -1,7 +1,7 @@
 // Clockd: workers fill in their week and press Send; it's emailed to payroll and kept here.
 //
 // Shape of the data:
-//   User (role ADMIN | WORKER) ── Timesheet (one per person per week) ── Day ── Entry (a job's hours)
+//   User (role ADMIN | WORKER) ── Timesheet (one per person per period: a week or a fortnight) ── Day ── Entry
 //                                     └─ History (sent, emailed, edited, sent back …)
 //   Invite (by email, as a worker or an admin)   Job (job / site list)   Settings (one row)
 //
@@ -51,6 +51,9 @@ model User {
 
   role   Role    @default(WORKER)
   active Boolean @default(true) // switched off: can't sign in; their timesheets stay
+
+  /// The secret in this person's calendar link (/api/ical/<token>). Kept as is so the link can be shown again; Reset makes a new one.
+  icalToken String? @unique
 
   sessions       Session[]
   accounts       Account[]
@@ -156,7 +159,35 @@ model Settings {
   defaultBreakMin Int       @default(30)
   otDailyMin      Int?      @default(480) // overtime after this many minutes a day (null: no daily limit)
   otWeeklyMin     Int?      @default(2280) // … or a week (38h)
+  otFortnightMin  Int? // … or a fortnight (76h); fortnightly periods only
   weekendAllOt    Boolean   @default(false)
+
+  // split overtime: each day's first otTier1Min of overtime at time and a half, the rest at double time;
+  // with sundayDouble, all of Sunday is double time. Off: overtime is one number.
+  otSplit      Boolean @default(false)
+  otTier1Min   Int     @default(120)
+  sundayDouble Boolean @default(true)
+
+  // timesheet period: a week, or a fortnight from periodAnchor (a Monday). Dates before the anchor stay weekly,
+  // so switching to fortnightly starts cleanly and earlier timesheets keep their weeks.
+  periodDays   Int       @default(7)
+  periodAnchor DateTime? @db.Date
+
+  // when timesheets are due, for the calendar link: days from the period's last day (Sunday): -2 = the Friday before,
+  // 1 = the Monday after; at dueMinute (minutes after midnight); the alert remindMin before
+  dueOffsetDays Int @default(-2)
+  dueMinute     Int @default(900)
+  remindMin     Int @default(120)
+
+  // the PDF: which layout, and the company details layouts can show
+  pdfLayoutId   String?
+  companyName   String  @default("")
+  brandColor    String  @default("#2f86e6")
+  companyLogo   Bytes? // PNG or JPEG, up to 500 KB
+  logoType      String? // image/png or image/jpeg
+  pdfSignatures Boolean @default(true) // show signature lines where a layout has them
+  pdfJobsPage   Boolean @default(false) // add an Hours by Job page after the layout
+  pdfNotes      Boolean @default(true) // show day notes and add-ons
 
   sendTo     String  @default("")
   cc         String  @default("")
@@ -177,20 +208,23 @@ model Settings {
   updatedAt DateTime @updatedAt
 }
 
-/// One person's week. weekStart is the Monday (a date, no time).
+/// One person's period: a week or a fortnight. periodStart is its Monday (a date, no time); periodDays is 7 or 14.
 model Timesheet {
-  id        String      @id @default(cuid())
-  userId    String
-  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  weekStart DateTime    @db.Date
-  status    SheetStatus @default(DRAFT)
-  mode      EntryMode   @default(HOURS) // the entry mode when it was started (kept if the setting changes)
-  breaks    Boolean     @default(true)
+  id          String      @id @default(cuid())
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  periodStart DateTime    @db.Date
+  periodDays  Int         @default(7)
+  status      SheetStatus @default(DRAFT)
+  mode        EntryMode   @default(HOURS) // the entry mode when it was started (kept if the setting changes)
+  breaks      Boolean     @default(true)
 
   // worked out on every save, so lists and totals don't recalculate
   totalMin  Int @default(0)
   normalMin Int @default(0)
   otMin     Int @default(0)
+  ot15Min   Int @default(0) // otMin split into time and a half …
+  ot2Min    Int @default(0) // … and double time (all in ot15Min when overtime isn't split)
 
   sentAt       DateTime?
   amendedAt    DateTime?
@@ -205,8 +239,8 @@ model Timesheet {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([userId, weekStart])
-  @@index([weekStart])
+  @@unique([userId, periodStart])
+  @@index([periodStart])
   @@index([status])
 }
 
@@ -235,7 +269,8 @@ model Entry {
   startMin  Int? // HOURS mode
   finishMin Int?
   normalMin Int? // TOTALS mode
-  otMin     Int?
+  otMin     Int? // overtime (time and a half, with split overtime)
+  ot2Min    Int? // double time, with split overtime
 }
 
 model History {
@@ -249,4 +284,16 @@ model History {
   createdAt   DateTime  @default(now())
 
   @@index([timesheetId])
+}
+
+/// A PDF layout: a JSON description (lib/pdf/spec.ts, docs/pdf-layouts.md) that Clock'd draws timesheets with.
+/// The built-in ones are added on first use; admins can add (import), copy, export and delete them.
+model PdfLayout {
+  id          String   @id @default(cuid())
+  name        String
+  description String   @default("")
+  spec        Json
+  builtIn     String? // the built-in layout this came from (soft, compact, form, ledger, jobs), unchanged
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }

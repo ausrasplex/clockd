@@ -6,8 +6,8 @@ import { PageBody, PageHeader } from "@/components/shell/page-header"
 import { WeekEditor } from "@/components/week/week-editor"
 import { requireAdmin } from "@/lib/dal"
 import { editorSetup } from "@/lib/editor-data"
-import { dateShort, fromDb, weekEnding } from "@/lib/hours"
-import { loadSheet } from "@/lib/timesheets"
+import { dateShort } from "@/lib/hours"
+import { endOf, loadSheet, periodNoun } from "@/lib/timesheets"
 import { amendSheet } from "../../../actions"
 
 export const metadata = { title: "Edit timesheet · Clock'd" }
@@ -29,7 +29,7 @@ export default async function EditSheetPage({ params }: PageProps<"/admin/timesh
           </Button>
         }
         title={`Edit ${sheet.user.name.split(" ")[0]}'s timesheet`}
-        subtitle={`Week ending ${dateShort(weekEnding(fromDb(sheet.weekStart)), true)} · nothing changes until you press Save changes`}
+        subtitle={`${periodNoun(sheet.periodDays)} ending ${dateShort(endOf(sheet), true)} · nothing changes until you press Save changes`}
       />
       <PageBody className="max-w-[640px]">
         <WeekEditor setup={setup} adminSave={amendSheet} />

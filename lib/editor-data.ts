@@ -16,11 +16,12 @@ export async function editorSetup(sheet: Sheet): Promise<EditorSetup> {
   const s = await getSettings()
   return {
     sheetId: sheet.id,
-    monday: fromDb(sheet.weekStart),
+    periodStart: fromDb(sheet.periodStart),
+    periodDays: sheet.periodDays,
     mode: sheet.mode,
     breaks: sheet.breaks,
     defaultBreakMin: s.defaultBreakMin,
-    rules: rulesOf(s),
+    rules: rulesOf(s, sheet.periodDays),
     jobs: await jobOptions(),
     days: sheet.days.map((d) => ({
       date: fromDb(d.date),
@@ -35,6 +36,7 @@ export async function editorSetup(sheet: Sheet): Promise<EditorSetup> {
         finish: e.finishMin != null ? pad(showTime(e.finishMin)) : "",
         normal: e.normalMin != null ? showHours(e.normalMin) : "",
         ot: e.otMin != null && e.otMin > 0 ? showHours(e.otMin) : "",
+        ot2: e.ot2Min != null && e.ot2Min > 0 ? showHours(e.ot2Min) : "",
       })),
     })),
   }
@@ -46,8 +48,8 @@ const pad = (t: string) => (t.length === 4 ? `0${t}` : t)
 const ADDON_IDS = new Set(["travel", "meal", "leave"])
 
 /** Checks a day from the editor. Returns the input to save, or an error to show. */
-export function checkDay(d: DayState, mode: "HOURS" | "TOTALS", weekDates: string[], knownJobs: Map<string, string>): DayInput | { error: string } {
-  if (!weekDates.includes(d.date)) return { error: "That day isn't in this week." }
+export function checkDay(d: DayState, mode: "HOURS" | "TOTALS", dates: string[], knownJobs: Map<string, string>): DayInput | { error: string } {
+  if (!dates.includes(d.date)) return { error: "That day isn't in this timesheet." }
   const breakMin = Math.round(Number(d.breakMin) || 0)
   if (breakMin < 0 || breakMin > 600) return { error: "The break should be between 0 and 10 hours." }
   const entries: DayInput["entries"] = []
@@ -59,14 +61,15 @@ export function checkDay(d: DayState, mode: "HOURS" | "TOTALS", weekDates: strin
       const f = e.finish ? parseTime(e.finish) : null
       if ((e.start && s == null) || (e.finish && f == null)) return { error: "Use times like 7:00 or 15:30." }
       if (s == null && f == null && !jobLabel) continue // an empty block
-      entries.push({ jobId, jobLabel, startMin: s, finishMin: f, normalMin: null, otMin: null })
+      entries.push({ jobId, jobLabel, startMin: s, finishMin: f, normalMin: null, otMin: null, ot2Min: null })
     } else {
       const n = parseHours(e.normal ?? "")
       const o = parseHours(e.ot ?? "")
-      if (n == null || o == null) return { error: "Use hours like 7.5 or 7:30." }
-      if (n > 24 * 60 || o > 24 * 60) return { error: "That's more than 24 hours on one job." }
-      if (!n && !o && !jobLabel) continue
-      entries.push({ jobId, jobLabel, startMin: null, finishMin: null, normalMin: n, otMin: o })
+      const o2 = parseHours(e.ot2 ?? "")
+      if (n == null || o == null || o2 == null) return { error: "Use hours like 7.5 or 7:30." }
+      if (n + o + o2 > 24 * 60) return { error: "That's more than 24 hours on one job." }
+      if (!n && !o && !o2 && !jobLabel) continue
+      entries.push({ jobId, jobLabel, startMin: null, finishMin: null, normalMin: n, otMin: o, ot2Min: o2 || null })
     }
   }
   return {
@@ -87,7 +90,7 @@ export function describeChanges(before: DayInput | undefined, after: DayInput | 
           .map((e) =>
             mode === "HOURS"
               ? `${e.jobLabel || "no job"} ${showTime(e.startMin)}–${showTime(e.finishMin)}`
-              : `${e.jobLabel || "no job"} ${showHours(e.normalMin ?? 0)}+${showHours(e.otMin ?? 0)}OT`
+              : `${e.jobLabel || "no job"} ${showHours(e.normalMin ?? 0)}+${showHours(e.otMin ?? 0)}OT${e.ot2Min ? `+${showHours(e.ot2Min)}×2` : ""}`
           )
           .join(", ")
   const out: string[] = []

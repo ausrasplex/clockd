@@ -6,41 +6,44 @@ import { PageBody, PageHeader } from "@/components/shell/page-header"
 import { WeekEditor } from "@/components/week/week-editor"
 import { requireUser } from "@/lib/dal"
 import { editorSetup } from "@/lib/editor-data"
-import { addDays, isDateStr, mondayOf, today, weekRange } from "@/lib/hours"
+import { addDays, isDateStr, periodEnd, periodRange, today } from "@/lib/hours"
 import { getSettings } from "@/lib/settings"
-import { canWorkerEdit, sheetFor } from "@/lib/timesheets"
+import { canWorkerEdit, periodNoun, periodOfSheet, sheetFor } from "@/lib/timesheets"
 import { saveDayAction, sendSheetAction } from "./actions"
 
-export const metadata = { title: "This week · Clock'd" }
+export const metadata = { title: "This Week · Clock'd" }
 
 export default async function WeekPage({ searchParams }: PageProps<"/week">) {
   const me = await requireUser()
   const sp = await searchParams
   const now = today()
-  const monday = typeof sp.w === "string" && isDateStr(sp.w) ? mondayOf(sp.w) : mondayOf(now)
-  if (monday > mondayOf(addDays(now, 7))) redirect("/week") // a week or so ahead at most
+  // ?w= is any date in the period to show (a week or a fortnight); today's by default
+  const date = typeof sp.w === "string" && isDateStr(sp.w) ? sp.w : now
+  if (date > addDays(now, 14)) redirect("/week") // a period or so ahead at most
 
-  const sheet = await sheetFor(me.id, monday)
+  const sheet = await sheetFor(me.id, date)
+  const p = periodOfSheet(sheet)
+  const noun = periodNoun(p.days)
   if (!canWorkerEdit(sheet)) redirect(`/timesheets/${sheet.id}`)
   const s = await getSettings()
   const setup = await editorSetup(sheet)
-  const current = monday === mondayOf(now)
+  const current = p.start <= now && now <= periodEnd(p)
 
   return (
     <>
       <PageHeader
-        title={current ? "This week" : `Week of ${weekRange(monday)}`}
-        subtitle={`${weekRange(monday)} · ${sheet.status === "SENT_BACK" ? "Sent back: fix it and send again" : "Draft, saves as you go"}`}
+        title={current ? `This ${noun}` : `${noun} of ${periodRange(p)}`}
+        subtitle={`${periodRange(p)} · ${sheet.status === "SENT_BACK" ? "Sent back: fix it and send again" : "Draft, saves as you go"}`}
         actions={
           <span className="flex gap-1.5">
-            <Button asChild variant="outline" size="icon-sm" aria-label="Week before">
-              <Link href={`/week?w=${addDays(monday, -7)}`}>
+            <Button asChild variant="outline" size="icon-sm" aria-label={`${noun} before`}>
+              <Link href={`/week?w=${addDays(p.start, -1)}`}>
                 <ChevronLeft />
               </Link>
             </Button>
             {!current ? (
-              <Button asChild variant="outline" size="icon-sm" aria-label="Week after">
-                <Link href={`/week?w=${addDays(monday, 7)}`}>
+              <Button asChild variant="outline" size="icon-sm" aria-label={`${noun} after`}>
+                <Link href={`/week?w=${addDays(periodEnd(p), 1)}`}>
                   <ChevronRight />
                 </Link>
               </Button>

@@ -1,6 +1,6 @@
 import "server-only"
-import { dateShort, dayShort, fromDb, hoursLabel, showBreak, showHours, showTime, weekEnding } from "@/lib/hours"
-import { addonLabel, addonsOf, daysWorked, rowsOf, type Sheet } from "@/lib/timesheets"
+import { dateShort, dayShort, hoursLabel, periodWord, showBreak, showHours, showTime } from "@/lib/hours"
+import { addonLabel, addonsOf, daysWorked, endOf, periodNoun, rowsOf, weeksOf, type Sheet } from "@/lib/timesheets"
 import type { WeekResult } from "@/lib/hours"
 
 // The timesheet email, as in the mockup: table layout and inline styles only, so it looks the same in every
@@ -29,27 +29,30 @@ export function when(d: Date) {
 
 export function subjectOf(sheet: Sheet, t: WeekResult, k: EmailKind) {
   const pre = k.kind === "amended" ? "[AMENDED] " : k.kind === "ignore" ? "[PLEASE IGNORE] " : ""
-  return `${pre}Timesheet · ${sheet.user.name} · w/e ${dateShort(weekEnding(fromDb(sheet.weekStart)), true)} · ${hoursLabel(t.totalMin)}`
+  return `${pre}Timesheet · ${sheet.user.name} · ${sheet.periodDays === 14 ? "fortnight" : "w/e"} ${sheet.periodDays === 14 ? "ending " : ""}${dateShort(endOf(sheet), true)} · ${hoursLabel(t.totalMin)}`
 }
 
 export function fileBase(sheet: Sheet) {
   const name = sheet.user.name.trim().replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "timesheet"
-  return `${name}-${weekEnding(fromDb(sheet.weekStart))}`
+  return `${name}-${endOf(sheet)}`
 }
 
-export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: { appUrl: string; files: string[] }) {
-  const monday = fromDb(sheet.weekStart)
+export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: { appUrl: string; files: string[]; split?: boolean }) {
+  const end = endOf(sheet)
+  const word = periodWord(sheet.periodDays)
   const totals = sheet.mode === "TOTALS"
   const dim = k.kind === "ignore" ? "opacity:0.55;" : ""
   const rows = rowsOf(sheet)
   const addons = addonsOf(sheet)
   const otByDay = new Map(t.days.map((d) => [d.date, d.otMin]))
-  const otLine = totals
+  const otLine = opts.split
+    ? `1.5× ${showHours(t.ot15Min)} · 2× ${showHours(t.ot2Min)}`
+    : totals
     ? "As entered"
     : t.days
         .filter((d) => d.otMin)
         .map((d) => `${dayShort(d.date).split(" ")[0]} ${showHours(d.otMin)}`)
-        .join(" · ") || "None this week"
+        .join(" · ") || `None this ${word}`
 
   const banner =
     k.kind === "amended"
@@ -74,16 +77,16 @@ export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: { a
   const th = (label: string, align = "left", width = "") =>
     `<th align="${align}" style="padding:12px 8px 8px 0;font-size:12px;font-weight:700;color:${C.muted};${width ? `width:${width};` : ""}">${label}</th>`
 
-  let lastDate = ""
-  const body = rows
-    .map((r) => {
+  const rowsHtml = (rs: typeof rows) => {
+    let lastDate = ""
+    return rs.map((r) => {
       const newDay = r.date !== lastDate
       lastDate = r.date
       const border = newDay ? `border-top:1px solid ${C.line};` : ""
       const a = totals ? showHours(r.normalMin ?? 0) : `${showTime(r.start)} – ${showTime(r.finish)}`
       const b = totals ? (r.otMin ? showHours(r.otMin) : "–") : r.breakMin != null ? (r.breakMin ? `${r.breakMin}m` : "–") : ""
       const dayOt = otByDay.get(r.date) ?? 0
-      const note = [r.note, !totals && isLastOfDay(rows, r) && dayOt ? `${showHours(dayOt)}h overtime` : ""].filter(Boolean).join(" · ")
+      const note = [r.note, !totals && isLastOfDay(rs, r) && dayOt ? `${showHours(dayOt)}h overtime` : ""].filter(Boolean).join(" · ")
       return `<tr>
         <td valign="top" style="${border}padding:9px 8px 9px 0;font-weight:800;white-space:nowrap;">${newDay ? dayShort(r.date) : ""}</td>
         <td valign="top" style="${border}padding:9px 8px;"><div style="font-weight:700;">${esc(r.job)}</div>${note ? `<div style="font-size:12px;color:${C.muted};">${esc(note)}</div>` : ""}</td>
@@ -91,10 +94,20 @@ export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: { a
         <td valign="top" style="${border}padding:9px 8px;color:${C.muted};white-space:nowrap;">${b}</td>
         <td valign="top" align="right" style="${border}padding:9px 0 9px 8px;font-weight:800;">${showHours(r.hoursMin)}</td>
       </tr>`
-    })
+    }).join("")
+  }
+  const weeks = weeksOf(sheet, t)
+  const split = weeks.length > 1
+  const body = weeks
+    .map(
+      (w) =>
+        (split
+          ? `<tr><td colspan="4" style="border-top:2px solid ${C.line};padding:14px 8px 4px 0;font-size:12px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:${C.muted};">${esc(w.label)}</td><td align="right" style="border-top:2px solid ${C.line};padding:14px 0 4px 8px;font-size:12px;font-weight:800;color:${C.muted};">${hoursLabel(w.totalMin)}</td></tr>`
+          : "") + (w.rows.length ? rowsHtml(w.rows) : split ? `<tr><td colspan="5" style="padding:6px 0;color:${C.muted};">No hours</td></tr>` : "")
+    )
     .join("")
 
-  const addonText = addons.length ? addons.map((a) => `${addonLabel(a.addon)} · ${dateShort(a.date)} (${dayShort(a.date).split(" ")[0]})`).join("<br>") : "None this week"
+  const addonText = addons.length ? addons.map((a) => `${addonLabel(a.addon)} · ${dateShort(a.date)} (${dayShort(a.date).split(" ")[0]})`).join("<br>") : `None this ${word}`
 
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(subjectOf(sheet, t, k))}</title></head>
 <body style="margin:0;padding:0;background:${C.bg};">
@@ -105,7 +118,7 @@ export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: { a
     <td style="padding-left:10px;font-size:18px;font-weight:800;">Clock'd</td></tr></table></td></tr>
   ${banner ? `<tr><td style="padding:0 0 18px;">${banner}</td></tr>` : ""}
   <tr><td style="padding:0 0 18px;${dim}"><div style="background:${C.hero};border-radius:24px;padding:22px;color:#ffffff;">
-    <div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${C.a1};">Timesheet · week ending ${dayShort(weekEnding(monday)).split(" ")[0]} ${dateShort(weekEnding(monday), true)}</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${C.a1};">Timesheet · ${word} ending ${dayShort(end).split(" ")[0]} ${dateShort(end, true)}</div>
     <div style="font-size:26px;font-weight:800;letter-spacing:-0.02em;padding:4px 0;">${esc(sheet.user.name)}</div>
     <div style="font-size:13px;color:${C.heroMuted};padding-bottom:16px;">Sent ${sheet.sentAt ? when(sheet.sentAt) : when(new Date())}${sheet.amendedAt ? ` · amended ${when(sheet.amendedAt)}` : ""}</div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 -4px;"><tr>
@@ -116,8 +129,8 @@ export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: { a
   <tr><td style="padding:0 0 18px;${dim}"><div style="background:${C.card};border-radius:24px;padding:8px 20px 12px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;color:${C.ink};border-collapse:collapse;">
       <tr>${th("Day", "left", "64px")}${th("Job / site")}${th(totals ? "Normal" : "Time", "left", "104px")}${th(totals ? "Overtime" : "Break", "left", "60px")}${th("Hours", "right", "52px")}</tr>
-      ${body || `<tr><td colspan="5" style="border-top:1px solid ${C.line};padding:12px 0;color:${C.muted};">No hours this week</td></tr>`}
-      <tr><td colspan="4" style="border-top:2px solid ${C.ink};padding:12px 8px 4px 0;font-weight:800;">Week total${t.otMin ? ` <span style="font-weight:600;color:${C.muted};">incl. ${showHours(t.otMin)}h overtime</span>` : ""}</td>
+      ${body || `<tr><td colspan="5" style="border-top:1px solid ${C.line};padding:12px 0;color:${C.muted};">No hours this ${word}</td></tr>`}
+      <tr><td colspan="4" style="border-top:2px solid ${C.ink};padding:12px 8px 4px 0;font-weight:800;">${periodNoun(sheet.periodDays)} total${t.otMin ? ` <span style="font-weight:600;color:${C.muted};">incl. ${showHours(t.otMin)}h overtime</span>` : ""}</td>
         <td align="right" style="border-top:2px solid ${C.ink};padding:12px 0 4px 8px;font-size:16px;font-weight:800;">${hoursLabel(t.totalMin)}</td></tr>
     </table></div></td></tr>
   <tr><td style="padding:0 0 18px;${dim}"><div style="background:${C.card};border-radius:24px;padding:18px 20px;">

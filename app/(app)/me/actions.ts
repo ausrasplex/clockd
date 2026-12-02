@@ -5,6 +5,8 @@ import { isAPIError } from "better-auth/api"
 import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { requireUser } from "@/lib/dal"
+import { newToken } from "@/lib/tokens"
+import { revalidatePath } from "next/cache"
 
 export type MeState = { error?: string; ok?: string } | undefined
 
@@ -27,4 +29,11 @@ export async function rename(_: MeState, f: FormData): Promise<MeState> {
   if (!name) return { error: "Add your name." }
   await db.user.update({ where: { id: me.id }, data: { name } })
   return { ok: "Saved." }
+}
+
+/** Makes this person's calendar link, or a new one (the old link stops working). */
+export async function resetCalendarLink() {
+  const me = await requireUser()
+  await db.user.update({ where: { id: me.id }, data: { icalToken: newToken() } })
+  revalidatePath("/me")
 }
