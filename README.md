@@ -13,7 +13,7 @@ Mockups: https://claude.ai/artifact/XYCXfruWpRFREvwZuMZzCc
 **Workers**
 - Sign in (invite-only accounts).
 - Fill in the week day by day: job / site, start, finish, break (if turned on), add-ons (travel, meal allowance, sick / leave) and notes. Hours work themselves out. Drafts save as you go.
-- "Copy yesterday" and "+ Second job" for a split day.
+- As many jobs in a day as needed: each has its own job / site, start and finish; the break (if on) is taken off the day's total. "Copy yesterday" repeats the day before.
 - Press **Send**: the timesheet is emailed to payroll (PDF + CSV attached, optional copy to the worker) and locked.
 - See past timesheets and their status: Draft, Sent, Amended by admin, Sent back.
 
