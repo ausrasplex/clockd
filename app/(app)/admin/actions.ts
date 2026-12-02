@@ -1,6 +1,8 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { jobLabelOf, nameKey, titleCase } from "@/lib/names"
+import { linkSites, renameJob } from "@/lib/sites"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
 import { requireAdmin } from "@/lib/dal"
@@ -73,6 +75,7 @@ export async function amendSheet(sheetId: string, days: DayState[], reason: stri
   }
   const previousSentAt = sheet.sentAt
   const wasSent = sheet.status === "SENT"
+  if (wasSent) await linkSites(sheetId)
   await db.timesheet.update({ where: { id: sheetId }, data: wasSent ? { amendedAt: new Date() } : {} })
   await logHistory(sheetId, me.id, "edited", `Edited by ${me.name}: ${changes.join("; ")}. Reason: ${reason}`)
 
@@ -228,12 +231,22 @@ export async function sendReset(userId: string): Promise<AdminState> {
 
 export async function addJob(_: AdminState, f: FormData): Promise<AdminState> {
   await requireAdmin()
-  const code = str(f, "code").slice(0, 40)
-  const name = str(f, "name").slice(0, 160)
+  const code = titleCase(str(f, "code")).toUpperCase().slice(0, 40)
+  const name = titleCase(str(f, "name")).slice(0, 160)
   if (!code && !name) return { error: "Add a job number or a name." }
+  const label = nameKey(jobLabelOf({ code, name }))
+  if ((await db.job.findMany({ select: { code: true, name: true } })).some((j) => nameKey(jobLabelOf(j)) === label)) return { error: "That's already on the list." }
   await db.job.create({ data: { code, name } })
   revalidatePath("/admin/jobs")
   return { ok: "Added." }
+}
+
+export async function editJob(jobId: string, _: AdminState, f: FormData): Promise<AdminState> {
+  await requireAdmin()
+  if (!str(f, "code") && !str(f, "name")) return { error: "Add a job number or a name." }
+  const r = await renameJob(jobId, str(f, "code"), str(f, "name"))
+  revalidatePath("/admin/jobs")
+  return { ok: r.merged ? `Merged into ${r.label}, which was already on the list.` : "Saved." }
 }
 
 export async function archiveJob(jobId: string, archived: boolean) {

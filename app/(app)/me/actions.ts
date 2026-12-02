@@ -1,6 +1,7 @@
 "use server"
 
 import { headers } from "next/headers"
+import { titleCase } from "@/lib/names"
 import { isAPIError } from "better-auth/api"
 import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
@@ -25,7 +26,7 @@ export async function changePassword(_: MeState, f: FormData): Promise<MeState> 
 
 export async function rename(_: MeState, f: FormData): Promise<MeState> {
   const me = await requireUser()
-  const name = String(f.get("name") ?? "").trim().slice(0, 100)
+  const name = titleCase(String(f.get("name") ?? "")).slice(0, 100)
   if (!name) return { error: "Add your name." }
   await db.user.update({ where: { id: me.id }, data: { name } })
   return { ok: "Saved." }

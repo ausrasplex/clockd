@@ -5,6 +5,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api"
 import { nextCookies } from "better-auth/next-js"
 import { db } from "@/lib/db"
 import { findUsableInvite } from "@/lib/invites"
+import { titleCase } from "@/lib/names"
 
 export const INVITE_HEADER = "x-clockd-invite"
 
@@ -33,6 +34,13 @@ export const auth = betterAuth({
     additionalFields: {
       role: { type: "string", defaultValue: "WORKER", input: false },
       active: { type: "boolean", defaultValue: true, input: false },
+    },
+  },
+  // names always start with capitals, however they're typed (sign-up, or an update through Better Auth)
+  databaseHooks: {
+    user: {
+      create: { before: async (user) => ({ data: { ...user, name: titleCase(user.name ?? "") } }) },
+      update: { before: async (user) => (typeof user.name === "string" ? { data: { ...user, name: titleCase(user.name) } } : { data: user }) },
     },
   },
   hooks: {
