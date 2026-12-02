@@ -51,7 +51,7 @@ export default async function TimesheetPage({ params, searchParams }: PageProps<
           <section className="flex flex-col gap-2 rounded-3xl bg-danger-soft p-5">
             <p className="font-extrabold text-danger">Sent back{sheet.sendBackNote ? `: “${sheet.sendBackNote}”` : ""}</p>
             <Button asChild>
-              <Link href={`/week?w=${monday}`}>Fix and resend</Link>
+              <Link href={`/week?w=${monday}`}>Fix and Resend</Link>
             </Button>
           </section>
         ) : null}
@@ -65,7 +65,7 @@ export default async function TimesheetPage({ params, searchParams }: PageProps<
           </Button>
           {mine ? (
             <Button asChild>
-              <Link href="/">Back to home</Link>
+              <Link href="/">Back to Home</Link>
             </Button>
           ) : null}
         </div>

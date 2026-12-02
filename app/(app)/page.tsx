@@ -40,7 +40,7 @@ export default async function HomePage() {
             {s.sendBackNote ? <p className="rounded-xl bg-surface px-3.5 py-3 text-sm">“{s.sendBackNote}”</p> : null}
             <p className="text-xs text-muted-foreground">It&apos;s unlocked again. Change it and press Send.</p>
             <Button asChild>
-              <Link href={`/week?w=${fromDb(s.weekStart)}`}>Fix and resend</Link>
+              <Link href={`/week?w=${fromDb(s.weekStart)}`}>Fix and Resend</Link>
             </Button>
           </section>
         ))}
@@ -52,7 +52,7 @@ export default async function HomePage() {
           action={
             <Button asChild variant="secondary" className="bg-surface text-ink">
               <Link href={sent ? `/timesheets/${sheet.id}` : "/week"}>
-                {sent ? "See what was sent" : days ? "Continue this week" : "Start this week"}
+                {sent ? "See What Was Sent" : days ? "Continue This Week" : "Start This Week"}
                 <ChevronRight />
               </Link>
             </Button>

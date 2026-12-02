@@ -89,7 +89,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
               </span>
             </span>
             <ActionButton variant="outline" size="sm" run={sendTestEmail}>
-              Send test to me
+              Send Test to Me
             </ActionButton>
           </div>
         </Panel>
@@ -116,7 +116,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
               {last ? (last.ok ? `Last backup ${when(new Date(last.at))} · ${last.file}` : `Last backup failed: ${last.error}`) : "No backup yet"}
             </span>
             <ActionButton variant="outline" size="sm" run={backUpNow}>
-              Back up now
+              Back Up Now
             </ActionButton>
           </div>
         </Panel>

@@ -9,8 +9,7 @@ import { Toaster } from "@/components/ui/sonner"
 export const metadata: Metadata = {
   title: "Clock'd",
   description: "Log your week. Press Send. Done.",
-  // the favicon comes from app/icon.svg (Next's file convention)
-  icons: { apple: "/apple-touch-icon.png" },
+  // icons come from Next's file conventions: app/favicon.ico, app/icon.svg and app/apple-icon.png
   appleWebApp: { title: "Clock'd", statusBarStyle: "default" },
 }
 

@@ -1,9 +1,13 @@
 "use client"
 
+import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "cn"
-import { NAV, TABS, isActive, type NavItem } from "./nav"
+import { ChevronRight, LogOut, Menu, UserRound } from "lucide-react"
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { signOut } from "@/app/(auth)/actions"
+import { MORE, NAV, TABS, isActive, type NavItem } from "./nav"
 
 export function SideNav({ admin }: { admin: boolean }) {
   const pathname = usePathname()
@@ -31,17 +35,76 @@ export function SideNav({ admin }: { admin: boolean }) {
   )
 }
 
-export function TabNav({ admin }: { admin: boolean }) {
+export function TabNav({ admin, name }: { admin: boolean; name: string }) {
   const pathname = usePathname()
   const items = TABS.filter((n) => admin || !n.admin)
   return (
     <ul className="flex justify-between gap-0.5">
       {items.map((n) => (
         <li key={n.href} className="flex-1">
-          <TabLink item={n} on={isActive(pathname, n.href) || (n.href === "/admin" && pathname.startsWith("/admin"))} />
+          <TabLink item={n} on={isActive(pathname, n.href) || (n.href === "/admin" && pathname.startsWith("/admin/timesheets"))} />
         </li>
       ))}
+      <li className="flex-1">
+        {admin ? (
+          <MoreMenu name={name} on={MORE.some((m) => isActive(pathname, m.href))} />
+        ) : (
+          <TabLink item={{ href: "/me", label: "Me", icon: UserRound }} on={isActive(pathname, "/me")} />
+        )}
+      </li>
     </ul>
+  )
+}
+
+/** Admins on a phone: More opens a sheet with the pages that have no tab (People, Jobs & Sites, Settings, Me). */
+function MoreMenu({ name, on }: { name: string; on: boolean }) {
+  const [open, setOpen] = useState(false)
+  const pathname = usePathname()
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger
+        className={cn(
+          "flex min-h-15 w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md px-0.5 py-1.5 text-[11px] font-semibold",
+          on || open ? "bg-nav-on text-ink" : "text-muted-foreground"
+        )}
+      >
+        <Menu className="size-5" />
+        More
+      </DialogTrigger>
+      <DialogContent className="top-auto bottom-3 max-w-[calc(100%-1.5rem)] translate-y-0 rounded-3xl p-4 sm:max-w-sm">
+        <DialogTitle className="px-2 pt-1 text-lg font-extrabold">More</DialogTitle>
+        <DialogDescription className="-mt-2 px-2 text-xs">Signed in as {name}</DialogDescription>
+        <ul className="flex flex-col gap-1">
+          {MORE.map((m) => (
+            <li key={m.href}>
+              <Link
+                href={m.href}
+                onClick={() => setOpen(false)}
+                aria-current={isActive(pathname, m.href) ? "page" : undefined}
+                className={cn(
+                  "flex min-h-13 items-center gap-3 rounded-xl px-3 text-[15px] font-bold",
+                  isActive(pathname, m.href) ? "bg-nav-on" : "hover:bg-surface2"
+                )}
+              >
+                <span className="flex size-9 items-center justify-center rounded-full bg-surface2">
+                  <m.icon className="size-[18px]" />
+                </span>
+                <span className="flex-1">{m.label}</span>
+                <ChevronRight className="size-4 text-muted-foreground" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <form action={signOut} className="border-t border-line pt-2">
+          <button type="submit" className="flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-[15px] font-bold text-danger hover:bg-danger-soft">
+            <span className="flex size-9 items-center justify-center rounded-full bg-danger-soft">
+              <LogOut className="size-[18px]" />
+            </span>
+            Sign Out
+          </button>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }
 

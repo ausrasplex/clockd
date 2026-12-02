@@ -1,5 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Clockd">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Clock'd">
   <rect width="1024" height="1024" rx="260" fill="#24104d"/>
+  <!-- the artwork, moved so it sits in the middle of the tile -->
+  <g transform="translate(11 39)">
   <g fill="none" stroke-width="66" stroke-linecap="butt">
     <path d="M540.9 754.7A283 283 0 0 1 239.1 580.5" stroke="#defc56"/>
     <path d="M239.1 580.5A283 283 0 0 1 355.7 231.9" stroke="#fecfa6"/>
@@ -14,4 +16,5 @@
     <path d="M515.5 487.5L356 555"/>
   </g>
   <circle cx="515.5" cy="487.5" r="50" fill="#ffffff"/>
+</g>
 </svg>

@@ -1,24 +1,32 @@
 import { CalendarClock, ClipboardList, Home, ListChecks, Settings, Users, UserRound, Wrench } from "lucide-react"
 
+
 export type NavItem = { href: string; label: string; icon: typeof Home; admin?: boolean }
 
 export const NAV: NavItem[] = [
   { href: "/", label: "Home", icon: Home },
-  { href: "/week", label: "This week", icon: CalendarClock },
-  { href: "/timesheets", label: "My timesheets", icon: ClipboardList },
-  { href: "/admin", label: "All timesheets", icon: ListChecks, admin: true },
+  { href: "/week", label: "This Week", icon: CalendarClock },
+  { href: "/timesheets", label: "My Timesheets", icon: ClipboardList },
+  { href: "/admin", label: "All Timesheets", icon: ListChecks, admin: true },
   { href: "/admin/people", label: "People", icon: Users, admin: true },
-  { href: "/admin/jobs", label: "Jobs & sites", icon: Wrench, admin: true },
+  { href: "/admin/jobs", label: "Jobs & Sites", icon: Wrench, admin: true },
   { href: "/admin/settings", label: "Settings", icon: Settings, admin: true },
   { href: "/me", label: "Me", icon: UserRound },
 ]
 
-/** The phone tab bar: the worker pages, plus Admin for admins. */
+/** The phone tab bar. Workers end on Me; admins get All Timesheets as Admin, and More (MORE, below) for the rest. */
 export const TABS: NavItem[] = [
   { href: "/", label: "Home", icon: Home },
-  { href: "/week", label: "This week", icon: CalendarClock },
+  { href: "/week", label: "This Week", icon: CalendarClock },
   { href: "/timesheets", label: "Timesheets", icon: ClipboardList },
   { href: "/admin", label: "Admin", icon: ListChecks, admin: true },
+]
+
+/** What admins' More opens on a phone: the pages with no tab of their own. */
+export const MORE: NavItem[] = [
+  { href: "/admin/people", label: "People", icon: Users },
+  { href: "/admin/jobs", label: "Jobs & Sites", icon: Wrench },
+  { href: "/admin/settings", label: "Settings", icon: Settings },
   { href: "/me", label: "Me", icon: UserRound },
 ]
 

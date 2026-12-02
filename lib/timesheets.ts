@@ -77,8 +77,8 @@ export async function saveDay(sheetId: string, input: DayInput) {
 
 export const ADDONS = [
   { id: "travel", label: "Travel" },
-  { id: "meal", label: "Meal allowance" },
-  { id: "leave", label: "Sick / leave" },
+  { id: "meal", label: "Meal Allowance" },
+  { id: "leave", label: "Sick / Leave" },
 ] as const
 export const addonLabel = (id: string) => ADDONS.find((a) => a.id === id)?.label ?? id
 

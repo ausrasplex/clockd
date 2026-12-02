@@ -32,7 +32,7 @@ export default async function MePage() {
         <form action={signOut}>
           <Button type="submit" variant="outline" className="w-full">
             <LogOut />
-            Sign out
+            Sign Out
           </Button>
         </form>
       </PageBody>

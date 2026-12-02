@@ -46,7 +46,7 @@ export default async function AdminSheetPage({ params, searchParams }: PageProps
         {sent && sheet.emailStatus === "FAILED" ? (
           <section className="flex flex-wrap items-center gap-3 rounded-3xl bg-danger-soft p-5">
             <span className="flex-[1_1_240px] text-sm font-semibold text-danger">The email to payroll failed: {sheet.emailError}</span>
-            <ActionButton run={resendSheet.bind(null, sheet.id)}>Resend email</ActionButton>
+            <ActionButton run={resendSheet.bind(null, sheet.id)}>Resend Email</ActionButton>
           </section>
         ) : null}
         {sheet.status === "SENT_BACK" ? (
@@ -71,7 +71,7 @@ export default async function AdminSheetPage({ params, searchParams }: PageProps
               </Button>
               {sent && sheet.emailStatus !== "FAILED" ? (
                 <ActionButton variant="outline" run={resendSheet.bind(null, sheet.id)} confirm="Email this timesheet to payroll again?">
-                  Email payroll again
+                  Email Payroll Again
                 </ActionButton>
               ) : null}
             </div>
@@ -87,7 +87,7 @@ export default async function AdminSheetPage({ params, searchParams }: PageProps
                     What needs fixing
                     <Textarea name="note" rows={3} placeholder="e.g. Friday should be on J-2208, not Docklands" required />
                   </label>
-                  <SubmitButton variant="destructive">Send back to {sheet.user.name.split(" ")[0]}</SubmitButton>
+                  <SubmitButton variant="destructive">Send Back to {sheet.user.name.split(" ")[0]}</SubmitButton>
                 </ActionForm>
               </Panel>
             ) : null}

@@ -13,7 +13,7 @@ export function SignInForm({ next }: { next: string }) {
       <input type="hidden" name="next" value={next} />
       <AuthField label="Email" name="email" type="email" autoComplete="username" required autoFocus />
       <AuthField label="Password" name="password" type="password" autoComplete="current-password" required />
-      <SubmitButton>Sign in</SubmitButton>
+      <SubmitButton>Sign In</SubmitButton>
     </form>
   )
 }
@@ -26,7 +26,7 @@ export function SignUpForm() {
       <AuthField label="Your name" name="name" autoComplete="name" required autoFocus />
       <AuthField label="Email" name="email" type="email" autoComplete="username" required />
       <AuthField label="Password (10+ characters)" name="password" type="password" autoComplete="new-password" minLength={10} required />
-      <SubmitButton>Create account</SubmitButton>
+      <SubmitButton>Create Account</SubmitButton>
     </form>
   )
 }
@@ -51,7 +51,7 @@ export function ResetForm({ token }: { token: string }) {
       <FormError message={state?.error} />
       <AuthField label="New password (10+ characters)" name="password" type="password" autoComplete="new-password" minLength={10} required autoFocus />
       <AuthField label="Type it again" name="confirm" type="password" autoComplete="new-password" required />
-      <SubmitButton>Set password</SubmitButton>
+      <SubmitButton>Set Password</SubmitButton>
     </form>
   )
 }
