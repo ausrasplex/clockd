@@ -2,6 +2,8 @@
 
 A small self-hosted timesheet app. Workers log their week on their phone and press **Send**; the timesheet is emailed to a set address (payroll) and kept in the app. Admins see every timesheet, and can edit one or send it back.
 
+Icon: [`brand/clockd-icon.svg`](brand/clockd-icon.svg), used for the app icon, favicon, sign-in and menus.
+
 It uses the **Soft** look shared with Grid, Docket and Folio: Plus Jakarta Sans, light grey page, white 24px cards, pill buttons, navy hero with lilac / peach / lime tiles.
 
 Mockups: https://claude.ai/artifact/XYCXfruWpRFREvwZuMZzCc

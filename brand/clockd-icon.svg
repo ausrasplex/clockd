@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Clockd">
+  <rect width="1024" height="1024" rx="260" fill="#24104d"/>
+  <g fill="none" stroke-width="66" stroke-linecap="butt">
+    <path d="M540.9 754.7A283 283 0 0 1 239.1 580.5" stroke="#defc56"/>
+    <path d="M239.1 580.5A283 283 0 0 1 355.7 231.9" stroke="#fecfa6"/>
+    <path d="M355.7 231.9A283 283 0 0 1 784.4 467.1" stroke="#ae8dfd"/>
+  </g>
+  <circle cx="540.9" cy="754.7" r="33" fill="#defc56"/>
+  <circle cx="784.4" cy="467.1" r="33" fill="#ae8dfd"/>
+  <path d="M541.6 636L606.9 705.6L750.5 547.2" fill="none" stroke="#24104d" stroke-width="104" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M541.6 636L606.9 705.6L750.5 547.2" fill="none" stroke="#defc56" stroke-width="70" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="none" stroke="#ffffff" stroke-width="58" stroke-linecap="round">
+    <path d="M515.5 487.5V305"/>
+    <path d="M515.5 487.5L356 555"/>
+  </g>
+  <circle cx="515.5" cy="487.5" r="50" fill="#ffffff"/>
+</svg>
