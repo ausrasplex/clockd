@@ -46,7 +46,7 @@ export default async function PeoplePage() {
               </label>
               <RolePicker />
               <SubmitButton variant="secondary" className="bg-surface text-base font-extrabold text-ink">
-                Send invite
+                Send Invite
               </SubmitButton>
               <span className="text-xs text-hero-muted">Links work once and expire after 7 days.</span>
             </ActionForm>
@@ -130,11 +130,11 @@ export default async function PeoplePage() {
                           {p.active ? (
                             <>
                               <ActionButton variant="outline" size="xs" run={setRole.bind(null, p.id, p.role === "ADMIN" ? "WORKER" : "ADMIN")}>
-                                {p.role === "ADMIN" ? "Make worker" : "Make admin"}
+                                {p.role === "ADMIN" ? "Make Worker" : "Make Admin"}
                               </ActionButton>
                               {!you ? (
                                 <ActionButton variant="ghost" size="xs" run={sendReset.bind(null, p.id)} confirm={`Email ${p.name} a link to set a new password?`}>
-                                  Reset password
+                                  Reset Password
                                 </ActionButton>
                               ) : null}
                               {!you ? (
@@ -145,13 +145,13 @@ export default async function PeoplePage() {
                                   run={setActive.bind(null, p.id, false)}
                                   confirm={`Switch ${p.name} off? They won't be able to sign in; their timesheets stay.`}
                                 >
-                                  Switch off
+                                  Switch Off
                                 </ActionButton>
                               ) : null}
                             </>
                           ) : (
                             <ActionButton variant="outline" size="xs" run={setActive.bind(null, p.id, true)}>
-                              Switch on
+                              Switch On
                             </ActionButton>
                           )}
                         </span>

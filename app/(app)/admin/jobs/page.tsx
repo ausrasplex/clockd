@@ -36,7 +36,7 @@ export default async function JobsPage() {
                     </span>
                   </span>
                   <ActionButton variant="outline" size="xs" run={archiveJob.bind(null, j.id, !j.archivedAt)}>
-                    {j.archivedAt ? "Show again" : "Hide"}
+                    {j.archivedAt ? "Show Again" : "Hide"}
                   </ActionButton>
                 </li>
               ))}

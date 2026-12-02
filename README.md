@@ -54,7 +54,7 @@ Same as Docket:
    npm run db:deploy
    npm run dev
    ```
-4. Open http://localhost:3000 and create the first account (it's the admin). In Settings, add where timesheets go and your mail server, press **Send test to me**, then invite people from People.
+4. Open http://localhost:3000 and create the first account (it's the admin). In Settings, add where timesheets go and your mail server, press **Send Test to Me**, then invite people from People.
 
 ## Checks
 

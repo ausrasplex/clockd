@@ -37,7 +37,7 @@ export function PasswordForm() {
         New password (10+ characters)
         <Input name="next" type="password" autoComplete="new-password" minLength={10} required />
       </label>
-      <SubmitButton variant="outline">Change password</SubmitButton>
+      <SubmitButton variant="outline">Change Password</SubmitButton>
     </form>
   )
 }

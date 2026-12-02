@@ -14,7 +14,7 @@ Font.register({
 })
 Font.registerHyphenationCallback((word) => [word])
 
-const C = { ink: "#1f1c3b", muted: "#6b6985", line: "#e3e2ec", hero: "#2b2849", a1: "#b8a5fa", a2: "#fddcb4", a3: "#e8fb4f", peach: "#fddcb4", red: "#fbe3e2" }
+const C = { ink: "#1f1c3b", muted: "#6b6985", line: "#e3e2ec", hero: "#2b2849", a1: "#b8a5fa", a2: "#fddcb4", a3: "#e8fb4f", peach: "#fddcb4", red: "#fbe3e2", draft: "#e6e0fd" }
 const W = { day: 52, a: 84, b: 56, hours: 44 }
 
 const s = StyleSheet.create({
@@ -39,7 +39,7 @@ const s = StyleSheet.create({
   foot: { position: "absolute", bottom: 20, left: 36, right: 36, flexDirection: "row", justifyContent: "space-between", fontSize: 7.5, color: C.muted },
 })
 
-export async function pdfOf(sheet: Sheet, t: WeekResult, banner?: { tone: "amended" | "ignore"; text: string }) {
+export async function pdfOf(sheet: Sheet, t: WeekResult, banner?: { tone: "amended" | "ignore" | "draft"; text: string }) {
   const monday = fromDb(sheet.weekStart)
   const totals = sheet.mode === "TOTALS"
   const rows = rowsOf(sheet)
@@ -48,7 +48,7 @@ export async function pdfOf(sheet: Sheet, t: WeekResult, banner?: { tone: "amend
     <Document title={`Timesheet ${sheet.user.name} w/e ${weekEnding(monday)}`} author="Clock'd">
       <Page size="A4" style={s.page}>
         <Text style={s.brand}>Clock&apos;d</Text>
-        {banner ? <Text style={[s.banner, { backgroundColor: banner.tone === "amended" ? C.peach : C.red }]}>{banner.text}</Text> : null}
+        {banner ? <Text style={[s.banner, { backgroundColor: banner.tone === "amended" ? C.peach : banner.tone === "draft" ? C.draft : C.red }]}>{banner.text}</Text> : null}
         <View style={s.hero}>
           <Text style={s.eyebrow}>Timesheet · week ending {dateShort(weekEnding(monday), true)}</Text>
           <Text style={s.name}>{sheet.user.name}</Text>

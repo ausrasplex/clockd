@@ -18,12 +18,12 @@
    - **Clock'd address:** the address people open it on, such as `http://192.168.1.10:3000`. Behind a reverse proxy with a domain, use that (`https://clockd.example.com`) and list the LAN address under **Other addresses** if you also use it.
    - **Time zone:** sets where each Monday–Sunday week starts and ends.
 4. Apply. On start, Clock'd waits for the database (up to two minutes), applies any database updates, then starts. Open the Web UI and create the first account; it becomes the admin.
-5. In **Settings**, enter the Send-to address and your SMTP details, then press **Send test**.
+5. In **Settings**, enter the Send-to address and your SMTP details, then press **Send Test to Me**.
 6. Invite people from **People**. Add your jobs and sites in **Jobs & sites** so people can pick them.
 
 ## Backups
 
-Clock'd backs itself up every night (from 3 am, or soon after it starts if it was off) into the **Backups** folder, `/mnt/user/backups/clockd` by default: the whole database as a `.json.gz` (the newest 14 kept, **Backups kept**). **Settings** › **Backups** shows the last one and has **Back up now**. Keep it on a different disk from `appdata` if you can, and copy it off the server.
+Clock'd backs itself up every night (from 3 am, or soon after it starts if it was off) into the **Backups** folder, `/mnt/user/backups/clockd` by default: the whole database as a `.json.gz` (the newest 14 kept, **Backups kept**). **Settings** › **Backups** shows the last one and has **Back Up Now**. Keep it on a different disk from `appdata` if you can, and copy it off the server.
 
 To restore: point **Database URL** at a new, empty database and start the container once (it creates the tables), then run `docker exec -it Clockd node scripts/restore.mjs /data/backups/database/<file>.json.gz`. It refuses a database that already has records, and loads everything or nothing. `--check` only reads a backup and says what it holds.
 

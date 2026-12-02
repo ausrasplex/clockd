@@ -34,7 +34,7 @@ export async function sendInviteEmail(s: SettingsRow, to: string, token: string,
       role === "ADMIN" ? "You'll see everyone's timesheets and manage people and settings." : "You'll log your hours each week and press Send; your timesheet goes straight to payroll.",
       "The link works once and expires in 7 days.",
     ],
-    button: { label: "Set your password", href: link },
+    button: { label: "Set Your Password", href: link },
     footer: "Not expecting this? You can ignore it.",
   })
   await sendMail(s, { to, subject: "You're invited to Clock'd", ...m })
@@ -44,7 +44,7 @@ export async function sendResetEmail(s: SettingsRow, to: string, token: string) 
   const m = simpleEmail({
     title: "Set a new password",
     lines: ["An admin made you a link to choose a new Clock'd password. It works once and expires in 24 hours."],
-    button: { label: "Choose a new password", href: `${appUrl()}/reset/${token}` },
+    button: { label: "Choose a New Password", href: `${appUrl()}/reset/${token}` },
     footer: "Didn't ask for this? Tell your admin.",
   })
   await sendMail(s, { to, subject: "Your Clock'd password", ...m })

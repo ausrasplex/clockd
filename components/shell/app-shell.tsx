@@ -40,7 +40,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
       </div>
 
       <nav aria-label="Main" className="sticky bottom-0 z-25 border-t border-line bg-surface px-2 py-1.5 print:hidden desk:hidden">
-        <TabNav admin={admin} />
+        <TabNav admin={admin} name={me.name} />
       </nav>
     </div>
   )

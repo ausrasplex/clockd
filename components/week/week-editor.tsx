@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { cn } from "cn"
 import { toast } from "sonner"
-import { Check, ChevronDown, Copy, Loader2, Plus, Send, X } from "lucide-react"
+import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, FileText, Loader2, Plus, Send, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { computeWeek, dayLong, hoursLabel, isWeekend, parseHours, parseTime, showHours, weekDates, weekday, type DayIn } from "@/lib/hours"
 import type { DayState, EditorSetup, EntryState } from "./types"
@@ -13,8 +13,8 @@ import type { DayState, EditorSetup, EntryState } from "./types"
 
 const ADDONS = [
   { id: "travel", label: "Travel" },
-  { id: "meal", label: "Meal allowance" },
-  { id: "leave", label: "Sick / leave" },
+  { id: "meal", label: "Meal Allowance" },
+  { id: "leave", label: "Sick / Leave" },
 ]
 const TONES = ["bg-a1", "bg-a2", "bg-a3"]
 const DAY = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
@@ -183,11 +183,23 @@ function SendBar({ sheetId, sendTo, send, waiting, disabled }: { sheetId: string
       <div className="flex gap-2">
         {confirm ? (
           <Button variant="outline" className="flex-1" onClick={() => setConfirm(false)} disabled={pending}>
-            Not yet
+            Not Yet
           </Button>
-        ) : null}
+        ) : (
+          <Button
+            variant="outline"
+            className="flex-none px-4"
+            disabled={disabled || waiting}
+            title={waiting ? "Saving…" : undefined}
+            // the latest saved version, opened in a new tab (phones open their PDF viewer)
+            onClick={() => window.open(`/api/timesheets/${sheetId}/pdf?preview=1&at=${Date.now()}`, "_blank", "noopener")}
+          >
+            <FileText />
+            Preview PDF
+          </Button>
+        )}
         <Button
-          className="flex-[2] text-base"
+          className="min-w-0 flex-1 px-4 text-[15px]"
           disabled={disabled || pending || waiting}
           onClick={() => {
             if (!confirm) return setConfirm(true)
@@ -198,7 +210,7 @@ function SendBar({ sheetId, sendTo, send, waiting, disabled }: { sheetId: string
           }}
         >
           {pending ? <Loader2 className="animate-spin" /> : <Send className="text-a3" />}
-          {confirm ? "Yes, send it" : "Send timesheet"}
+          {confirm ? "Yes, Send It" : "Send Timesheet"}
         </Button>
       </div>
       {!confirm && sendTo ? <p className="-mt-1 text-center text-xs text-muted-foreground">Goes to {sendTo}</p> : null}
@@ -240,7 +252,7 @@ function AdminBar({ sheetId, days, changed, save }: { sheetId: string; days: Rec
         }
       >
         {pending ? <Loader2 className="animate-spin" /> : null}
-        Save changes
+        Save Changes
       </Button>
     </div>
   )
@@ -299,6 +311,15 @@ function DayEditor({
   onCopy?: () => void
 }) {
   const hours = setup.mode === "HOURS"
+  // moves a job up (-1) or down (+1) within the day; the order is kept as entered, in the email and PDF too
+  const move = (from: number, by: -1 | 1) =>
+    onChange((d) => {
+      const to = from + by
+      if (to < 0 || to >= d.entries.length) return d
+      const entries = [...d.entries]
+      ;[entries[from], entries[to]] = [entries[to], entries[from]]
+      return { ...d, entries }
+    })
   const setEntry = (key: string, patch: Partial<EntryState>) => onChange((d) => ({ ...d, entries: d.entries.map((e) => (e.key === key ? { ...e, ...patch } : e)) }))
   const entryHours = (e: EntryState) => {
     if (!hours) return (parseHours(e.normal) ?? 0) + (parseHours(e.ot) ?? 0)
@@ -323,9 +344,19 @@ function DayEditor({
             <span className={cn("flex size-[26px] flex-none items-center justify-center rounded-full text-xs font-extrabold text-on-a", TONES[i % 3])}>{i + 1}</span>
             <span className="flex-1 text-[13px] font-extrabold">Job {i + 1}</span>
             <span className="text-[13px] font-extrabold tabular-nums">{hoursLabel(entryHours(e))}</span>
+            {day.entries.length > 1 ? (
+              <span className="flex">
+                <Button variant="ghost" size="icon-sm" aria-label={`Move job ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}>
+                  <ArrowUp />
+                </Button>
+                <Button variant="ghost" size="icon-sm" aria-label={`Move job ${i + 1} down`} disabled={i === day.entries.length - 1} onClick={() => move(i, 1)}>
+                  <ArrowDown />
+                </Button>
+              </span>
+            ) : null}
             <Button
               variant="ghost"
-              size="icon-xs"
+              size="icon-sm"
               aria-label={`Remove job ${i + 1}`}
               onClick={() => onChange((d) => ({ ...d, entries: d.entries.filter((x) => x.key !== e.key) }))}
             >
@@ -363,7 +394,7 @@ function DayEditor({
         className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_14%,transparent)] text-sm font-bold hover:bg-surface2"
       >
         <Plus className="size-[18px]" />
-        Add {day.entries.length ? "another" : "a"} job
+        Add {day.entries.length ? "Another" : "a"} Job
       </button>
 
       {hours && setup.breaks ? (
@@ -416,7 +447,7 @@ function DayEditor({
         {onCopy ? (
           <Button variant="outline" className="flex-1" onClick={onCopy}>
             <Copy />
-            Copy the day before
+            Copy the Day Before
           </Button>
         ) : null}
         <Button variant="secondary" className="flex-1" onClick={onClose}>
