@@ -23,6 +23,8 @@ Mockups: https://claude.ai/artifact/XYCXfruWpRFREvwZuMZzCc
 - **Edit** a timesheet: old values stay visible, a reason is required, payroll can be re-sent an AMENDED copy and the worker is told.
 - **Send back** a timesheet: it unlocks for the worker with a note on what to fix; payroll is told to ignore the first one.
 - History on every timesheet: sent, emailed, edited, sent back — who and when.
+- **People:** invite by email address as a Worker or an Admin (the link sets their password, works once, expires after 7 days); resend or cancel waiting invites; make someone an admin or a worker; switch someone off (their timesheets stay). There's always at least one admin.
+- **The email:** branded with the Clockd icon; summary (total hours, days, jobs), a row per job per day with times, break and hours, add-ons, and the PDF + CSV attached. Reply-to is the worker. Amended copies say what changed and why; a sent-back timesheet sends a "please ignore" email.
 - Settings: Send-to address, CC, worker copy, attachments, SMTP with a test send, invite people, jobs / sites list.
 - **Timesheet fields:** turn Breaks on or off (with a default break). Off means hours are finish minus start.
 
