@@ -117,6 +117,7 @@ function BlockView({ b, ctx, last }: { b: Block; ctx: Ctx; last: boolean }) {
 // ---------- blocks ----------
 
 function LineText({ l, ctx, align }: { l: Line; ctx: Ctx; align?: "left" | "right" }) {
+  if ((l.when === "logo" && !ctx.m.logo) || (l.when === "noLogo" && ctx.m.logo)) return null
   const t = fill(l.text, ctx.m.values)
   if (!t.trim()) return null
   return (

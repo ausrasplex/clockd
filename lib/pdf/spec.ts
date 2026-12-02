@@ -26,6 +26,7 @@ const line = z
     color: color.optional(),
     letterSpacing: z.number().min(-2).max(10).optional(),
     uppercase: z.boolean().optional(),
+    when: z.enum(["logo", "noLogo"]).optional(), // only show this line when a company logo is (or isn't) uploaded
   })
   .strict()
 

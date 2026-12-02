@@ -88,12 +88,12 @@ export const BUILT_INS: Record<string, LayoutInput> = {
 
   form: L({
     name: "Classic form",
-    description: "Like a paper timesheet book: company name, big title, name and period boxes, a row per day with Normal / 1.5 / 2.",
+    description: "Like a paper timesheet book: logo (or company name), big title, name and period boxes, a row per day with Normal / 1.5 / 2.",
     page: { size: "A4", orientation: "portrait", margin: 34, font: "helvetica", fontSize: 9.5, gap: 16, colors: { ink: "#2b2b2b", muted: "#555555", line: "#555555" } },
     blocks: [
       {
         type: "masthead",
-        left: [{ text: "{company}", size: 22, weight: "heavy", color: "brand" }],
+        left: [{ text: "{company}", size: 22, weight: "heavy", color: "brand", when: "noLogo" }],
         right: [
           { text: "{periodly}", size: 26, weight: "heavy", color: "brand" },
           { text: "TIMESHEET", size: 26, weight: "heavy" },

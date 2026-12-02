@@ -35,7 +35,7 @@ Admins manage them in **Settings › PDF Layouts**: pick the one in use, preview
 Each block is an object with a `type`. Anything not listed is refused. Defaults are in brackets.
 
 ### `masthead`: lines of text left and right
-For a company name and a big title. `left` and `right` are lists of **lines**: `{ "text", "size", "weight": "normal"|"bold"|"heavy", "color", "letterSpacing", "uppercase": true }`. `logo`: `"left"`, `"right"` or `"none"` [none] puts the company logo from Settings on that side, `logoHeight` [40], `rule` [false] draws a line under it.
+For a company name and a big title. `left` and `right` are lists of **lines**: `{ "text", "size", "weight": "normal"|"bold"|"heavy", "color", "letterSpacing", "uppercase": true, "when": "logo"|"noLogo" }`. `when` shows a line only when a company logo is (or isn't) uploaded, e.g. a company name that the logo replaces. `logo`: `"left"`, `"right"` or `"none"` [none] puts the company logo from Settings on that side, `logoHeight` [40], `rule` [false] draws a line under it.
 
 ### `card`: the Soft summary card
 A rounded coloured card: `eyebrow`, `title`, `subtitle`, then up to four `tiles` (`{ "label", "value", "caption", "background", "color" }`). `background` [hero], `color` [white], `eyebrowColor` [lilac], `radius` [14].
