@@ -1,0 +1,39 @@
+# Clockd
+
+A small self-hosted timesheet app. Workers log their week on their phone and press **Send**; the timesheet is emailed to a set address (payroll) and kept in the app. Admins see every timesheet, and can edit one or send it back.
+
+It uses the **Soft** look shared with Grid, Docket and Folio: Plus Jakarta Sans, light grey page, white 24px cards, pill buttons, navy hero with lilac / peach / lime tiles.
+
+Mockups: https://claude.ai/artifact/XYCXfruWpRFREvwZuMZzCc
+
+## What it does
+
+**Workers**
+- Sign in (invite-only accounts).
+- Fill in the week day by day: job / site, start, finish, break (if turned on), add-ons (travel, meal allowance, sick / leave) and notes. Hours work themselves out. Drafts save as you go.
+- "Copy yesterday" and "+ Second job" for a split day.
+- Press **Send**: the timesheet is emailed to payroll (PDF + CSV attached, optional copy to the worker) and locked.
+- See past timesheets and their status: Draft, Sent, Amended by admin, Sent back.
+
+**Admins**
+- See every timesheet from everyone, with search and filters (person, week, status) and CSV export.
+- See who has and hasn't sent this week, total hours and overtime.
+- **Edit** a timesheet: old values stay visible, a reason is required, payroll can be re-sent an AMENDED copy and the worker is told.
+- **Send back** a timesheet: it unlocks for the worker with a note on what to fix; payroll is told to ignore the first one.
+- History on every timesheet: sent, emailed, edited, sent back — who and when.
+- Settings: Send-to address, CC, worker copy, attachments, SMTP with a test send, invite people, jobs / sites list.
+- **Timesheet fields:** turn Breaks on or off (with a default break). Off means hours are finish minus start.
+
+## Planned stack
+
+Same as Docket:
+
+- Next.js (App Router), TypeScript, Tailwind + shadcn/ui with the Soft tokens
+- Prisma + PostgreSQL
+- Better Auth, invite-only, roles Admin and Worker
+- Nodemailer over SMTP; PDF and CSV made on the server
+- One Docker image published to `ghcr.io/ausrasplex/clockd`, with an Unraid template; runs as `nobody:users` (99:100), applies migrations on start, health check at `/api/health`
+
+## Status
+
+Design stage. Nothing built yet.
