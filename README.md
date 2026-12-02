@@ -26,7 +26,10 @@ Mockups: https://claude.ai/artifact/XYCXfruWpRFREvwZuMZzCc
 - **People:** invite by email address as a Worker or an Admin (the link sets their password, works once, expires after 7 days); resend or cancel waiting invites; make someone an admin or a worker; switch someone off (their timesheets stay). There's always at least one admin.
 - **The email:** branded with the Clockd icon; summary (total hours, days, jobs), a row per job per day with times, break and hours, add-ons, and the PDF + CSV attached. Reply-to is the worker. Amended copies say what changed and why; a sent-back timesheet sends a "please ignore" email.
 - Settings: Send-to address, CC, worker copy, attachments, SMTP with a test send, invite people, jobs / sites list.
-- **Timesheet fields:** turn Breaks on or off (with a default break). Off means hours are finish minus start.
+- **How hours are entered** (Settings › Timesheet fields):
+  - **Hours:** start and finish per job; Clockd works out overtime from limits the admin sets (hours a day and/or hours a week, whichever gives more; optionally all of Saturday and Sunday). Breaks can be turned on or off (with a default break); off means hours are finish minus start.
+  - **Totals:** people type normal and overtime hours per job instead of times. No breaks or limits.
+- The email's summary shows total hours, days worked and overtime; its table shows Time/Break in Hours mode and Normal/Overtime in Totals mode.
 
 ## Planned stack
 
