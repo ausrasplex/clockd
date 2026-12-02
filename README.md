@@ -36,6 +36,10 @@ Same as Docket:
 - Nodemailer over SMTP; PDF and CSV made on the server
 - One Docker image published to `ghcr.io/ausrasplex/clockd`, with an Unraid template; runs as `nobody:users` (99:100), applies migrations on start, health check at `/api/health`
 
+## Docker and Unraid
+
+Unraid template: [`unraid/clockd.xml`](unraid/clockd.xml). Setup steps: [`unraid/README.md`](unraid/README.md).
+
 ## Status
 
 Design stage. Nothing built yet.
