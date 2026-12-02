@@ -5,7 +5,8 @@ import { requireAdmin } from "@/lib/dal"
 import { showHours } from "@/lib/hours"
 import { getSettings } from "@/lib/settings"
 import { when } from "@/lib/email-html"
-import { saveEmailSettings, saveFieldSettings, sendTestEmail } from "../actions"
+import { backUpNow, saveEmailSettings, saveFieldSettings, sendTestEmail } from "../actions"
+import { backupSettings, backupStatus } from "@/lib/backup"
 import { ActionButton, ActionForm, SubmitButton } from "../forms"
 import { FieldsForm } from "./fields"
 
@@ -34,6 +35,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
   await requireAdmin()
   const sp = await searchParams
   const s = await getSettings()
+  const b = backupSettings()
+  const last = await backupStatus()
   return (
     <>
       <PageHeader title="Settings" />
@@ -103,6 +106,19 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
             />
             <SubmitButton>Save</SubmitButton>
           </ActionForm>
+        </Panel>
+        <Panel title="Backups">
+          <p className="text-[13px] leading-normal text-muted-foreground">
+            {b.enabled ? `Every night from ${b.hour}:00, the whole database is saved to ${b.dir} (the newest ${b.keep} are kept). Copy that folder off this server too.` : "Nightly backups are switched off (BACKUP_DISABLED)."}
+          </p>
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-surface2 p-3.5">
+            <span className={last && !last.ok ? "flex-[1_1_220px] text-xs font-bold text-danger" : "flex-[1_1_220px] text-xs font-bold"}>
+              {last ? (last.ok ? `Last backup ${when(new Date(last.at))} · ${last.file}` : `Last backup failed: ${last.error}`) : "No backup yet"}
+            </span>
+            <ActionButton variant="outline" size="sm" run={backUpNow}>
+              Back up now
+            </ActionButton>
+          </div>
         </Panel>
       </PageBody>
     </>

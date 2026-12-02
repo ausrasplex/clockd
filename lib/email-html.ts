@@ -83,7 +83,7 @@ export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: { a
       const a = totals ? showHours(r.normalMin ?? 0) : `${showTime(r.start)} – ${showTime(r.finish)}`
       const b = totals ? (r.otMin ? showHours(r.otMin) : "–") : r.breakMin != null ? (r.breakMin ? `${r.breakMin}m` : "–") : ""
       const dayOt = otByDay.get(r.date) ?? 0
-      const note = [r.note, !totals && r.note !== undefined && isLastOfDay(rows, r) && dayOt ? `${showHours(dayOt)}h overtime` : ""].filter(Boolean).join(" · ")
+      const note = [r.note, !totals && isLastOfDay(rows, r) && dayOt ? `${showHours(dayOt)}h overtime` : ""].filter(Boolean).join(" · ")
       return `<tr>
         <td valign="top" style="${border}padding:9px 8px 9px 0;font-weight:800;white-space:nowrap;">${newDay ? dayShort(r.date) : ""}</td>
         <td valign="top" style="${border}padding:9px 8px;"><div style="font-weight:700;">${esc(r.job)}</div>${note ? `<div style="font-size:12px;color:${C.muted};">${esc(note)}</div>` : ""}</td>

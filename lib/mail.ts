@@ -4,16 +4,16 @@ import { open } from "@/lib/secret"
 import { ICON_PNG_BASE64 } from "@/lib/icon-email"
 import type { SettingsRow } from "@/lib/settings"
 
-// Sends email through the SMTP server set in Settings › Email.
+// Sends email through the SMTP server set in Settings.
 
 export type Attachment = { filename: string; content: Buffer | string; contentType: string }
 
 export class MailError extends Error {}
 
 function transport(s: SettingsRow) {
-  if (!s.smtpHost || !s.mailFrom) throw new MailError("Email isn't set up yet: an admin needs to fill in Settings › Email.")
+  if (!s.smtpHost || !s.mailFrom) throw new MailError("Email isn't set up yet: an admin needs to fill in Settings.")
   const pass = open(s.smtpPassEnc)
-  if (pass === null) throw new MailError("The saved SMTP password can't be read (the server's secret key changed). Enter it again in Settings › Email.")
+  if (pass === null) throw new MailError("The saved SMTP password can't be read (the server's secret key changed). Enter it again in Settings.")
   return nodemailer.createTransport({
     host: s.smtpHost,
     port: s.smtpPort,

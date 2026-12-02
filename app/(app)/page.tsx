@@ -18,7 +18,8 @@ export default async function HomePage() {
   const monday = mondayOf(now)
   const sheet = await sheetFor(me.id, monday)
   const t = await totalsOf(sheet)
-  const sentBack = await db.timesheet.findMany({ where: { userId: me.id, status: "SENT_BACK" }, orderBy: { weekStart: "desc" } })
+  // the current week's card already covers it when it's this week that was sent back
+  const sentBack = await db.timesheet.findMany({ where: { userId: me.id, status: "SENT_BACK", weekStart: { not: toDb(monday) } }, orderBy: { weekStart: "desc" } })
   const past = await db.timesheet.findMany({
     where: { userId: me.id, weekStart: { lt: toDb(monday) }, status: { not: "DRAFT" } },
     orderBy: { weekStart: "desc" },
@@ -46,8 +47,8 @@ export default async function HomePage() {
 
         <Hero
           eyebrow={`Week of ${weekRange(monday)}`}
-          title={sent ? "Sent. Nice work." : days ? `Draft started. ${days} ${days === 1 ? "day" : "days"} logged.` : "Nothing logged yet this week."}
-          line={sent ? `Sent ${sheet.sentAt ? when(sheet.sentAt) : ""}.` : "Fill in the rest of the week, then press Send."}
+          title={sent ? "Sent. Nice work." : sheet.status === "SENT_BACK" ? "Sent back for a fix." : days ? `Draft started. ${days} ${days === 1 ? "day" : "days"} logged.` : "Nothing logged yet this week."}
+          line={sent ? `Sent ${sheet.sentAt ? when(sheet.sentAt) : ""}.` : sheet.status === "SENT_BACK" ? "Change it and press Send again." : "Fill in the rest of the week, then press Send."}
           action={
             <Button asChild variant="secondary" className="bg-surface text-ink">
               <Link href={sent ? `/timesheets/${sheet.id}` : "/week"}>

@@ -278,7 +278,7 @@ export async function saveEmailSettings(_: AdminState, f: FormData): Promise<Adm
 export async function sendTestEmail(): Promise<AdminState> {
   const me = await requireAdmin()
   const s = await getSettings()
-  const m = simpleEmail({ title: "Clockd can send email", lines: ["This is a test from Settings › Email. Timesheets will be sent the same way."] })
+  const m = simpleEmail({ title: "Clockd can send email", lines: ["This is a test from Settings. Timesheets will be sent the same way."] })
   try {
     await sendMail(s, { to: me.email, subject: "Clockd test email", ...m })
   } catch (e) {
@@ -317,4 +317,14 @@ export async function saveFieldSettings(_: AdminState, f: FormData): Promise<Adm
   for (const t of open) await retotal(t.id)
   revalidatePath("/admin/settings")
   return { ok: "Saved." }
+}
+
+// ---------- backups ----------
+
+export async function backUpNow(): Promise<AdminState> {
+  await requireAdmin()
+  const { runBackup } = await import("@/lib/backup")
+  const r = await runBackup()
+  revalidatePath("/admin/settings")
+  return r.ok ? { ok: `Backed up (${r.rows} rows).` } : { error: `The backup failed: ${r.error}` }
 }

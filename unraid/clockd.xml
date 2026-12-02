@@ -11,7 +11,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/ausrasplex/clockd/issues</Support>
   <Project>https://github.com/ausrasplex/clockd</Project>
-  <Overview>Clockd is a small timesheet app. Workers log their week on their phone and press Send; the timesheet is emailed to a set address (payroll) and kept in the app. Admins see every timesheet and can edit one or send it back. Invite-only accounts. Needs a PostgreSQL database and an SMTP mail server (set in Settings › Email).</Overview>
+  <Overview>Clockd is a small timesheet app. Workers log their week on their phone and press Send; the timesheet is emailed to a set address (payroll) and kept in the app. Admins see every timesheet and can edit one or send it back. Invite-only accounts. Needs a PostgreSQL database and an SMTP mail server (set in Settings).</Overview>
   <Category>Productivity: Tools:</Category>
   <WebUI>http://[IP]:[PORT:3000]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/ausrasplex/clockd/HEAD/unraid/clockd.xml</TemplateURL>
@@ -20,8 +20,8 @@
   <PostArgs/>
   <CPUset/>
   <Config Name="Web UI port" Target="3000" Default="3000" Mode="tcp" Description="The port Clockd is opened on." Type="Port" Display="always" Required="true" Mask="false">3000</Config>
-  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/clockd" Mode="rw" Description="Clockd's files: a copy of every timesheet PDF that was emailed." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/clockd</Config>
-  <Config Name="Backups" Target="/data/backups" Default="/mnt/user/backups/clockd" Mode="rw" Description="Where Clockd saves its nightly backups (every record and a copy of every PDF). Use a different share or disk from Data, and copy it off this server too." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/backups/clockd</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/clockd" Mode="rw" Description="Clockd's data folder. Very little is kept here: timesheets live in PostgreSQL, and nightly backups go to the Backups folder." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/clockd</Config>
+  <Config Name="Backups" Target="/data/backups" Default="/mnt/user/backups/clockd" Mode="rw" Description="Where Clockd saves its nightly backups (the whole database). Use a different share or disk from Data, and copy it off this server too." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/backups/clockd</Config>
   <Config Name="Database URL" Target="DATABASE_URL" Default="" Description="Clockd's PostgreSQL database: postgresql://USER:PASSWORD@UNRAID-IP:5432/clockd?schema=public (create an empty clockd database first)." Type="Variable" Display="always" Required="true" Mask="true"/>
   <Config Name="Secret key" Target="BETTER_AUTH_SECRET" Default="" Description="32 or more random characters (make one with: openssl rand -base64 32). Signs sign-in sessions and protects the saved SMTP password; changing it signs everyone out and the SMTP password must be entered again." Type="Variable" Display="always" Required="true" Mask="true"/>
   <Config Name="Clockd address" Target="BETTER_AUTH_URL" Default="" Description="The address people open Clockd on, used for sign-in and invite links, for example http://192.168.1.10:3000 or https://clockd.example.com." Type="Variable" Display="always" Required="true" Mask="false"/>

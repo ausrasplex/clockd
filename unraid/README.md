@@ -1,7 +1,5 @@
 # Clockd on Unraid
 
-> The app isn't built yet, so there's no image to pull. This template is ready for when `ghcr.io/ausrasplex/clockd` is published.
-
 ## Before You Start
 
 1. **PostgreSQL:** create an empty database for Clockd on your Postgres container, for example `clockd`, owned by a user Clockd can sign in as.
@@ -20,14 +18,14 @@
    - **Clockd address:** the address people open it on, such as `http://192.168.1.10:3000`. Behind a reverse proxy with a domain, use that (`https://clockd.example.com`) and list the LAN address under **Other addresses** if you also use it.
    - **Time zone:** sets where each Monday–Sunday week starts and ends.
 4. Apply. On start, Clockd waits for the database (up to two minutes), applies any database updates, then starts. Open the Web UI and create the first account; it becomes the admin.
-5. In **Settings** › **Email**, enter the Send-to address and your SMTP details, then press **Send test**.
-6. Invite your workers from **Settings** › **Invite Someone**.
+5. In **Settings**, enter the Send-to address and your SMTP details, then press **Send test**.
+6. Invite people from **People**. Add your jobs and sites in **Jobs & sites** so people can pick them.
 
 ## Backups
 
-Clockd backs itself up every night (from 3 am, or soon after it starts if it was off) into the **Backups** folder, `/mnt/user/backups/clockd` by default: every record as a `.json.gz` (the newest 14 kept, **Backups kept**) plus a copy of every emailed PDF. Keep it on a different disk from `appdata` if you can, and copy it off the server.
+Clockd backs itself up every night (from 3 am, or soon after it starts if it was off) into the **Backups** folder, `/mnt/user/backups/clockd` by default: the whole database as a `.json.gz` (the newest 14 kept, **Backups kept**). **Settings** › **Backups** shows the last one and has **Back up now**. Keep it on a different disk from `appdata` if you can, and copy it off the server.
 
-`docker exec -it Clockd node scripts/restore.mjs /data/backups/database/<file>.json.gz` loads one into an empty database.
+To restore: point **Database URL** at a new, empty database and start the container once (it creates the tables), then run `docker exec -it Clockd node scripts/restore.mjs /data/backups/database/<file>.json.gz`. It refuses a database that already has records, and loads everything or nothing. `--check` only reads a backup and says what it holds.
 
 ## Updating
 

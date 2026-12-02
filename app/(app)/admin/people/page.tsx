@@ -83,89 +83,89 @@ export default async function PeoplePage() {
               )}
             </Panel>
 
-            <Panel title="Everyone">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[620px] border-collapse text-[13px]">
-                  <thead>
-                    <tr className="text-left text-xs text-muted-foreground">
-                      <th className="py-2 pr-2 font-bold">Person</th>
-                      <th className="px-2 py-2 font-bold">Role</th>
-                      <th className="px-2 py-2 font-bold">Last timesheet</th>
-                      <th className="py-2 pl-2 text-right font-bold">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {people.map((p) => {
-                      const last = p.timesheets[0]
-                      const you = p.id === me.id
-                      return (
-                        <tr key={p.id} className="border-t border-line">
-                          <td className="py-2.5 pr-2">
-                            <span className="flex items-center gap-2.5">
-                              <Initials name={p.name} size={34} />
-                              <span className="flex min-w-0 flex-col">
-                                <span className="font-bold">
-                                  {p.name}
-                                  {you ? " (you)" : ""}
-                                </span>
-                                <span className="text-xs text-muted-foreground">{p.email}</span>
-                              </span>
-                            </span>
-                          </td>
-                          <td className="px-2 py-2.5">
-                            <span
-                              className={cn(
-                                "rounded-full px-2.5 py-1 text-xs font-bold",
-                                !p.active ? "bg-danger-soft text-danger" : p.role === "ADMIN" ? "bg-primary text-primary-foreground" : "bg-bg"
-                              )}
-                            >
-                              {!p.active ? "Switched off" : p.role === "ADMIN" ? "Admin" : "Worker"}
-                            </span>
-                          </td>
-                          <td className="px-2 py-2.5 text-muted-foreground">{last ? `w/e ${dateShort(weekEnding(fromDb(last.weekStart)))} · ${hoursLabel(last.totalMin)}` : "–"}</td>
-                          <td className="py-2.5 pl-2">
-                            <span className="flex flex-wrap justify-end gap-1">
-                              {p.active ? (
-                                <>
-                                  <ActionButton variant="outline" size="xs" run={setRole.bind(null, p.id, p.role === "ADMIN" ? "WORKER" : "ADMIN")}>
-                                    {p.role === "ADMIN" ? "Make worker" : "Make admin"}
-                                  </ActionButton>
-                                  {!you ? (
-                                    <ActionButton variant="ghost" size="xs" run={sendReset.bind(null, p.id)} confirm={`Email ${p.name} a link to set a new password?`}>
-                                      Reset password
-                                    </ActionButton>
-                                  ) : null}
-                                  {!you ? (
-                                    <ActionButton
-                                      variant="ghost"
-                                      size="xs"
-                                      className="text-danger"
-                                      run={setActive.bind(null, p.id, false)}
-                                      confirm={`Switch ${p.name} off? They won't be able to sign in; their timesheets stay.`}
-                                    >
-                                      Switch off
-                                    </ActionButton>
-                                  ) : null}
-                                </>
-                              ) : (
-                                <ActionButton variant="outline" size="xs" run={setActive.bind(null, p.id, true)}>
-                                  Switch on
-                                </ActionButton>
-                              )}
-                            </span>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                There&apos;s always at least one admin: the last one can&apos;t be made a worker or switched off. Switching someone off keeps their timesheets; they just can&apos;t sign in.
-              </p>
-            </Panel>
           </div>
         </div>
+        <Panel title="Everyone">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[620px] border-collapse text-[13px]">
+              <thead>
+                <tr className="text-left text-xs text-muted-foreground">
+                  <th className="py-2 pr-2 font-bold">Person</th>
+                  <th className="px-2 py-2 font-bold">Role</th>
+                  <th className="px-2 py-2 font-bold">Last timesheet</th>
+                  <th className="py-2 pl-2 text-right font-bold">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {people.map((p) => {
+                  const last = p.timesheets[0]
+                  const you = p.id === me.id
+                  return (
+                    <tr key={p.id} className="border-t border-line">
+                      <td className="py-2.5 pr-2">
+                        <span className="flex items-center gap-2.5">
+                          <Initials name={p.name} size={34} />
+                          <span className="flex min-w-0 flex-col">
+                            <span className="font-bold">
+                              {p.name}
+                              {you ? " (you)" : ""}
+                            </span>
+                            <span className="text-xs text-muted-foreground">{p.email}</span>
+                          </span>
+                        </span>
+                      </td>
+                      <td className="px-2 py-2.5">
+                        <span
+                          className={cn(
+                            "rounded-full px-2.5 py-1 text-xs font-bold",
+                            !p.active ? "bg-danger-soft text-danger" : p.role === "ADMIN" ? "bg-primary text-primary-foreground" : "bg-bg"
+                          )}
+                        >
+                          {!p.active ? "Switched off" : p.role === "ADMIN" ? "Admin" : "Worker"}
+                        </span>
+                      </td>
+                      <td className="px-2 py-2.5 text-muted-foreground">{last ? `w/e ${dateShort(weekEnding(fromDb(last.weekStart)))} · ${hoursLabel(last.totalMin)}` : "–"}</td>
+                      <td className="py-2.5 pl-2">
+                        <span className="flex flex-wrap justify-end gap-1">
+                          {p.active ? (
+                            <>
+                              <ActionButton variant="outline" size="xs" run={setRole.bind(null, p.id, p.role === "ADMIN" ? "WORKER" : "ADMIN")}>
+                                {p.role === "ADMIN" ? "Make worker" : "Make admin"}
+                              </ActionButton>
+                              {!you ? (
+                                <ActionButton variant="ghost" size="xs" run={sendReset.bind(null, p.id)} confirm={`Email ${p.name} a link to set a new password?`}>
+                                  Reset password
+                                </ActionButton>
+                              ) : null}
+                              {!you ? (
+                                <ActionButton
+                                  variant="ghost"
+                                  size="xs"
+                                  className="text-danger"
+                                  run={setActive.bind(null, p.id, false)}
+                                  confirm={`Switch ${p.name} off? They won't be able to sign in; their timesheets stay.`}
+                                >
+                                  Switch off
+                                </ActionButton>
+                              ) : null}
+                            </>
+                          ) : (
+                            <ActionButton variant="outline" size="xs" run={setActive.bind(null, p.id, true)}>
+                              Switch on
+                            </ActionButton>
+                          )}
+                        </span>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            There&apos;s always at least one admin: the last one can&apos;t be made a worker or switched off. Switching someone off keeps their timesheets; they just can&apos;t sign in.
+          </p>
+        </Panel>
       </PageBody>
     </>
   )

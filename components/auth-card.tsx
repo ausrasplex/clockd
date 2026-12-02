@@ -26,7 +26,7 @@ export function FormError({ message }: { message?: string | null }) {
 }
 
 export function Notice({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-[14px] bg-t3 px-3.5 py-3 text-sm font-semibold">{children}</p>
+  return <p className="rounded-[14px] bg-a3 px-3.5 py-3 text-sm font-semibold text-on-a">{children}</p>
 }
 
 export function AuthField({ label, ...props }: { label: string } & React.ComponentProps<"input">) {

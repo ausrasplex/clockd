@@ -19,7 +19,7 @@ export async function emailSheet(sheetId: string, kind: EmailKind, actorId: stri
 
   const to = addresses(s.sendTo)
   if (!to.length) {
-    await failed(sheetId, actorId, "No Send-to address is set (Settings › Email).")
+    await failed(sheetId, actorId, "No Send-to address is set (Settings).")
     return { ok: false as const, error: "No Send-to address is set yet. An admin needs to add one in Settings." }
   }
 

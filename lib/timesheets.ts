@@ -1,6 +1,6 @@
 import "server-only"
 import { db } from "@/lib/db"
-import { computeWeek, fromDb, isWeekend, toDb, weekDates, type DayIn, type Mode, type WeekResult } from "@/lib/hours"
+import { computeWeek, fromDb, isWeekend, showHours, toDb, weekDates, type DayIn, type Mode, type WeekResult } from "@/lib/hours"
 import { getSettings, rulesOf } from "@/lib/settings"
 
 // Loading, saving and totalling timesheets. Pages and actions go through these.
@@ -92,34 +92,44 @@ export type SheetRow = {
   breakMin: number | null // on the first row of a day only
   normalMin: number | null // TOTALS mode
   otMin: number | null
-  hoursMin: number // this row's hours (HOURS: its span; TOTALS: normal + overtime)
+  hoursMin: number // this row's hours: the day's (after the break) when it's the only job, else the job's own time
+  dayMin: number // the whole day's hours, after the break
   note: string
 }
 
 export function rowsOf(sheet: Sheet): SheetRow[] {
   const rows: SheetRow[] = []
+  const hoursMode = sheet.mode === "HOURS"
   for (const d of sheet.days) {
     const date = fromDb(d.date)
+    const spans = d.entries.map((e) =>
+      !hoursMode
+        ? (e.normalMin ?? 0) + (e.otMin ?? 0)
+        : e.startMin != null && e.finishMin != null
+          ? e.finishMin >= e.startMin
+            ? e.finishMin - e.startMin
+            : e.finishMin + 1440 - e.startMin
+          : 0
+    )
+    const breakMin = hoursMode && sheet.breaks ? d.breakMin : 0
+    const dayMin = Math.max(0, spans.reduce((t, m) => t + m, 0) - breakMin)
+    const split = d.entries.length > 1
     d.entries.forEach((e, i) => {
-      const hoursMin =
-        sheet.mode === "TOTALS"
-          ? (e.normalMin ?? 0) + (e.otMin ?? 0)
-          : e.startMin != null && e.finishMin != null
-            ? e.finishMin >= e.startMin
-              ? e.finishMin - e.startMin
-              : e.finishMin + 1440 - e.startMin
-            : 0
+      const last = i === d.entries.length - 1
+      // one job: its hours are the day's (after the break). Several: each job's own time, and the day's total underneath.
+      const dayNote = last && split && hoursMode ? `Day total ${showHours(dayMin)}h${breakMin ? " after break" : ""}` : ""
       rows.push({
         date,
         first: i === 0,
         job: e.jobLabel || "No job",
         start: e.startMin,
         finish: e.finishMin,
-        breakMin: i === 0 && sheet.mode === "HOURS" && sheet.breaks ? d.breakMin : null,
+        breakMin: i === 0 && hoursMode && sheet.breaks ? d.breakMin : null,
         normalMin: e.normalMin,
         otMin: e.otMin,
-        hoursMin,
-        note: i === d.entries.length - 1 ? d.notes : "",
+        hoursMin: split ? spans[i] : dayMin,
+        dayMin,
+        note: [last ? d.notes : "", dayNote].filter(Boolean).join(" · "),
       })
     })
   }

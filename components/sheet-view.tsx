@@ -23,7 +23,7 @@ export function SheetView({ sheet, t }: { sheet: Sheet; t: WeekResult }) {
         <Tile tone="a3" label="Overtime" value={hoursLabel(t.otMin)} caption={totals ? "As entered" : undefined} />
       </Hero>
       <Panel>
-        <div className="overflow-x-auto">
+        <div className="hidden overflow-x-auto sm:block">
           <table className="w-full min-w-[520px] border-collapse text-[13px]">
             <thead>
               <tr className="text-left text-xs text-muted-foreground">
@@ -68,6 +68,30 @@ export function SheetView({ sheet, t }: { sheet: Sheet; t: WeekResult }) {
             </tbody>
           </table>
         </div>
+        {/* phones: a card per day instead of the table */}
+        <ul className="flex flex-col sm:hidden">
+          {rows.map((r, i) => (
+            <li key={i} className={cn("flex gap-3 py-2.5", r.first && "border-t border-line first:border-t-0")}>
+              <span className="w-14 flex-none text-[13px] font-extrabold">{r.first ? dayShort(r.date) : ""}</span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-sm font-bold">{r.job}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {totals
+                    ? `${showHours(r.normalMin ?? 0)} normal${r.otMin ? ` · ${showHours(r.otMin)} overtime` : ""}`
+                    : `${showTime(r.start)} – ${showTime(r.finish)}${r.breakMin ? ` · ${r.breakMin} min break` : ""}`}
+                </span>
+                {r.note ? <span className="text-xs text-muted-foreground">{r.note}</span> : null}
+              </span>
+              <span className="text-sm font-extrabold tabular-nums">{showHours(r.hoursMin)}</span>
+            </li>
+          ))}
+          <li className="flex justify-between border-t-2 border-ink pt-3 font-extrabold">
+            <span>
+              Week total {t.otMin ? <span className="font-semibold text-muted-foreground">incl. {showHours(t.otMin)}h OT</span> : null}
+            </span>
+            <span className="text-base tabular-nums">{hoursLabel(t.totalMin)}</span>
+          </li>
+        </ul>
         {addons.length ? (
           <p className="text-sm">
             <span className="font-bold">Add-ons: </span>

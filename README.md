@@ -31,20 +31,57 @@ Mockups: https://claude.ai/artifact/XYCXfruWpRFREvwZuMZzCc
   - **Totals:** people type normal and overtime hours per job instead of times. No breaks or limits.
 - The email's summary shows total hours, days worked and overtime; its table shows Time/Break in Hours mode and Normal/Overtime in Totals mode.
 
-## Planned stack
+## Stack
 
 Same as Docket:
 
-- Next.js (App Router), TypeScript, Tailwind + shadcn/ui with the Soft tokens
-- Prisma + PostgreSQL
-- Better Auth, invite-only, roles Admin and Worker
-- Nodemailer over SMTP; PDF and CSV made on the server
-- One Docker image published to `ghcr.io/ausrasplex/clockd`, with an Unraid template; runs as `nobody:users` (99:100), applies migrations on start, health check at `/api/health`
+- Next.js 16 (App Router), TypeScript, Tailwind 4 + shadcn/ui with the Soft tokens (`app/globals.css`)
+- Prisma 7 + PostgreSQL
+- Better Auth: invite-only, roles Admin and Worker; the first account is the admin
+- Nodemailer over the SMTP server set in Settings; the PDF is made with react-pdf, the CSV by hand
+- Nightly database backups (`lib/backup.ts`) and `scripts/restore.mjs`
+- One Docker image, `ghcr.io/ausrasplex/clockd`, with an Unraid template; runs as `nobody:users` (99:100), applies database updates on start, health check at `/api/health`
+
+## Run it locally
+
+1. Create an empty PostgreSQL database.
+2. Copy `.env.example` to `.env` and fill it in.
+3. Install, set up the database and start:
+   ```
+   npm install
+   npm run db:deploy
+   npm run dev
+   ```
+4. Open http://localhost:3000 and create the first account (it's the admin). In Settings, add where timesheets go and your mail server, press **Send test to me**, then invite people from People.
+
+## Checks
+
+```
+npm test          # weeks, times and overtime (lib/hours.test.ts)
+npm run typecheck
+npm run lint
+npm run build
+```
 
 ## Docker and Unraid
 
-Unraid template: [`unraid/clockd.xml`](unraid/clockd.xml). Setup steps: [`unraid/README.md`](unraid/README.md).
+Unraid template: [`unraid/clockd.xml`](unraid/clockd.xml). Setup steps: [`unraid/README.md`](unraid/README.md). Pushing to GitHub runs `.github/workflows/docker.yml`, which publishes the image.
 
-## Status
+## Where things are
 
-Design stage. Nothing built yet.
+| Path | What it holds |
+| --- | --- |
+| `app/(app)` | Signed-in pages: Home, This week, My timesheets, Me, and `admin/` (All timesheets, People, Jobs & sites, Settings) |
+| `app/(auth)` | Sign in, first account, invite and password reset links |
+| `app/api` | Auth, health, a timesheet's PDF, the admin CSV export |
+| `components/week/week-editor.tsx` | The week: days, jobs, times or totals, breaks, add-ons, Send (and an admin's edit) |
+| `lib/hours.ts` | Weeks, times and overtime (no database; tested) |
+| `lib/timesheets.ts` | Loading, saving and totalling timesheets |
+| `lib/send.ts`, `lib/email-html.ts`, `lib/pdf.tsx`, `lib/csv.ts` | The email to payroll and its attachments |
+| `lib/notify.ts` | Invites, password resets and "your timesheet was changed / sent back" emails |
+| `prisma/schema.prisma` | The data model |
+
+## Not built yet
+
+- Light/dark follows the device; there's no theme picker.
+- Reminders (e.g. "you haven't sent last week") aren't sent.
