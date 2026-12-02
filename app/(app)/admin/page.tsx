@@ -8,7 +8,9 @@ import { Initials } from "@/components/shell/initials"
 import { StatusPill } from "@/components/status"
 import { db } from "@/lib/db"
 import { requireAdmin } from "@/lib/dal"
-import { addDays, dateShort, fromDb, hoursLabel, isDateStr, mondayOf, showHours, toDb, today, weekEnding, weekRange } from "@/lib/hours"
+import { addDays, dateShort, hoursLabel, isDateStr, periodEnd, periodRange, showHours, today } from "@/lib/hours"
+import { getSettings, periodOf } from "@/lib/settings"
+import { endOf, nearPeriod, overlaps, periodNoun } from "@/lib/timesheets"
 import { when } from "@/lib/email-html"
 import type { Prisma } from "@/generated/prisma/client"
 
@@ -26,13 +28,20 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   await requireAdmin()
   const sp = await searchParams
   const pick = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "")
-  const week = isDateStr(pick("w")) ? mondayOf(pick("w")) : pick("w") === "all" ? "all" : mondayOf(today())
+  const settings = await getSettings()
+  const now = today()
+  const thisPeriod = periodOf(settings, now)
+  // ?w= is any date in the period to show (by the current settings), or "all"
+  const all = pick("w") === "all"
+  const period = all ? thisPeriod : periodOf(settings, isDateStr(pick("w")) ? pick("w") : now)
+  const isThis = !all && period.start === thisPeriod.start
+  const noun = periodNoun(period.days)
   const person = pick("p")
   const status = pick("s")
   const q = pick("q").slice(0, 80)
 
   const where: Prisma.TimesheetWhereInput = {
-    ...(week !== "all" ? { weekStart: toDb(week) } : {}),
+    ...(!all ? nearPeriod(period) : {}),
     ...(person ? { userId: person } : {}),
     ...(status === "sent" ? { status: "SENT" } : status === "draft" ? { status: "DRAFT" } : status === "back" ? { status: "SENT_BACK" } : status === "failed" ? { emailStatus: "FAILED", status: "SENT" } : {}),
     ...(q
@@ -46,24 +55,27 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
     // drafts with nothing in them aren't worth listing
     NOT: { status: "DRAFT", totalMin: 0 },
   }
-  const [sheets, people] = await Promise.all([
+  const [found, people] = await Promise.all([
     db.timesheet.findMany({
       where,
-      orderBy: [{ weekStart: "desc" }, { sentAt: { sort: "desc", nulls: "last" } }],
+      orderBy: [{ periodStart: "desc" }, { sentAt: { sort: "desc", nulls: "last" } }],
       take: 300,
       include: { user: { select: { name: true } }, days: { select: { entries: { select: { jobLabel: true } } } } },
     }),
     db.user.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ])
 
-  // this week's summary (the week being looked at, or the current one)
-  const summaryWeek = week === "all" ? mondayOf(today()) : week
-  const weekSheets = await db.timesheet.findMany({ where: { weekStart: toDb(summaryWeek) }, select: { status: true, totalMin: true, otMin: true, emailStatus: true } })
+  const sheets = all ? found : found.filter((s) => overlaps(s, period))
+
+  // the summary: the period being looked at (or the current one, for all)
+  const weekSheets = (
+    await db.timesheet.findMany({ where: nearPeriod(period), select: { status: true, totalMin: true, otMin: true, periodStart: true, periodDays: true } })
+  ).filter((s) => overlaps(s, period))
   const sent = weekSheets.filter((s) => s.status === "SENT")
   const failed = await db.timesheet.count({ where: { status: "SENT", emailStatus: "FAILED" } })
 
   const link = (patch: Record<string, string>) => {
-    const p = new URLSearchParams({ ...(week !== mondayOf(today()) ? { w: week } : {}), ...(person ? { p: person } : {}), ...(status ? { s: status } : {}), ...(q ? { q } : {}), ...patch })
+    const p = new URLSearchParams({ ...(all ? { w: "all" } : !isThis ? { w: period.start } : {}), ...(person ? { p: person } : {}), ...(status ? { s: status } : {}), ...(q ? { q } : {}), ...patch })
     for (const [k, v] of [...p]) if (!v) p.delete(k)
     return `/admin${p.size ? `?${p}` : ""}`
   }
@@ -75,7 +87,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
         subtitle="Every timesheet anyone has sent, newest first."
         actions={
           <Button asChild variant="outline" size="sm">
-            <Link href={`/api/export?${new URLSearchParams({ w: week, ...(person ? { p: person } : {}) })}`} prefetch={false}>
+            <Link href={`/api/export?${new URLSearchParams({ w: all ? "all" : period.start, ...(person ? { p: person } : {}) })}`} prefetch={false}>
               <Download />
               Export CSV
             </Link>
@@ -83,15 +95,15 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
         }
       />
       <PageBody>
-        <Hero eyebrow={`Week of ${weekRange(summaryWeek)}`} title={`${sent.length} of ${people.length} in`} line={`${weekSheets.length - sent.length} still drafting or sent back`}>
-          <Tile tone="a1" label="Hours this week" value={hoursLabel(sent.reduce((t, s) => t + s.totalMin, 0))} caption="From sent timesheets" />
+        <Hero eyebrow={`${noun} of ${periodRange(period)}`} title={`${sent.length} of ${people.length} in`} line={`${weekSheets.length - sent.length} still drafting or sent back`}>
+          <Tile tone="a1" label={`Hours this ${noun.toLowerCase()}`} value={hoursLabel(sent.reduce((t, s) => t + s.totalMin, 0))} caption="From sent timesheets" />
           <Tile tone="a2" label="Overtime" value={hoursLabel(sent.reduce((t, s) => t + s.otMin, 0))} caption="From the overtime settings" />
           <Tile tone="a3" label="Emails" value={failed ? `${failed} failed` : "All sent"} caption={failed ? "Resend from the list" : "Nothing to fix"} href={failed ? link({ s: "failed", w: "all" }) : undefined} />
         </Hero>
 
         <Panel>
           <form className="flex flex-wrap items-center gap-2" action="/admin">
-            {week !== mondayOf(today()) ? <input type="hidden" name="w" value={week} /> : null}
+            {all ? <input type="hidden" name="w" value="all" /> : !isThis ? <input type="hidden" name="w" value={period.start} /> : null}
             <input
               name="q"
               defaultValue={q}
@@ -119,25 +131,27 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             </Button>
           </form>
           <div className="flex flex-wrap items-center gap-2">
-            {week !== "all" ? (
+            {!all ? (
               <>
-                <Button asChild variant="outline" size="icon-sm" aria-label="Week before">
-                  <Link href={link({ w: addDays(week, -7) })}>
+                <Button asChild variant="outline" size="icon-sm" aria-label={`${noun} before`}>
+                  <Link href={link({ w: addDays(period.start, -1) })}>
                     <ChevronLeft />
                   </Link>
                 </Button>
-                <span className="text-sm font-bold">Week ending {dateShort(weekEnding(week), true)}</span>
-                <Button asChild variant="outline" size="icon-sm" aria-label="Week after">
-                  <Link href={link({ w: addDays(week, 7) })}>
+                <span className="text-sm font-bold">
+                  {noun} ending {dateShort(periodEnd(period), true)}
+                </span>
+                <Button asChild variant="outline" size="icon-sm" aria-label={`${noun} after`}>
+                  <Link href={link({ w: addDays(periodEnd(period), 1) })}>
                     <ChevronRight />
                   </Link>
                 </Button>
               </>
             ) : (
-              <span className="text-sm font-bold">All weeks</span>
+              <span className="text-sm font-bold">All periods</span>
             )}
-            <Link href={link({ w: week === "all" ? "" : "all" })} className="ml-1 text-[13px] font-bold text-muted-foreground hover:text-ink">
-              {week === "all" ? "Just this week" : "All weeks"}
+            <Link href={link({ w: all ? "" : "all" })} className="ml-1 text-[13px] font-bold text-muted-foreground hover:text-ink">
+              {all ? `Just this ${noun.toLowerCase()}` : "All periods"}
             </Link>
           </div>
           <div className="overflow-x-auto">
@@ -145,7 +159,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
               <thead>
                 <tr className="text-left text-xs text-muted-foreground">
                   <th className="py-2 pr-2 font-bold">Person</th>
-                  <th className="px-2 py-2 font-bold">Week ending</th>
+                  <th className="px-2 py-2 font-bold">Period ending</th>
                   <th className="px-2 py-2 font-bold">Jobs</th>
                   <th className="px-2 py-2 text-right font-bold">Hours</th>
                   <th className="px-2 py-2 font-bold">Sent</th>
@@ -163,7 +177,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                           {s.user.name}
                         </Link>
                       </td>
-                      <td className="px-2 py-2.5 whitespace-nowrap">{dateShort(weekEnding(fromDb(s.weekStart)))}</td>
+                      <td className="px-2 py-2.5 whitespace-nowrap">{dateShort(endOf(s))}</td>
                       <td className="max-w-48 truncate px-2 py-2.5 text-muted-foreground">{jobs.join(", ") || "–"}</td>
                       <td className="px-2 py-2.5 text-right font-extrabold tabular-nums">
                         {showHours(s.totalMin)}
@@ -181,7 +195,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                 {!sheets.length ? (
                   <tr className="border-t border-line">
                     <td colSpan={6} className="py-4 text-muted-foreground">
-                      Nothing here{week !== "all" ? " for this week" : ""}.
+                      Nothing here{!all ? ` for this ${noun.toLowerCase()}` : ""}.
                     </td>
                   </tr>
                 ) : null}

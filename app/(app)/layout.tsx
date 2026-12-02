@@ -1,7 +1,13 @@
 import { AppShell } from "@/components/shell/app-shell"
 import { requireUser } from "@/lib/dal"
+import { getSettings } from "@/lib/settings"
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const me = await requireUser()
-  return <AppShell me={me}>{children}</AppShell>
+  const s = await getSettings()
+  return (
+    <AppShell me={me} noun={s.periodDays === 14 ? "Fortnight" : "Week"}>
+      {children}
+    </AppShell>
+  )
 }

@@ -9,8 +9,8 @@ import { StatusPill } from "@/components/status"
 import { Notice } from "@/components/auth-card"
 import { db } from "@/lib/db"
 import { requireAdmin } from "@/lib/dal"
-import { dateShort, fromDb, weekEnding } from "@/lib/hours"
-import { loadSheet, totalsOf } from "@/lib/timesheets"
+import { dateShort } from "@/lib/hours"
+import { endOf, loadSheet, totalsOf } from "@/lib/timesheets"
 import { resendSheet, sendBack } from "../../actions"
 import { ActionButton, ActionForm, SubmitButton } from "../../forms"
 
@@ -36,7 +36,7 @@ export default async function AdminSheetPage({ params, searchParams }: PageProps
             </Link>
           </Button>
         }
-        title={`${sheet.user.name} · w/e ${dateShort(weekEnding(fromDb(sheet.weekStart)))}`}
+        title={`${sheet.user.name} · ${sheet.periodDays === 14 ? "fortnight ending" : "w/e"} ${dateShort(endOf(sheet))}`}
         subtitle={sheet.user.email}
         actions={<StatusPill sheet={sheet} />}
       />

@@ -6,8 +6,8 @@ import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { StatusPill } from "@/components/status"
 import { db } from "@/lib/db"
 import { requireUser } from "@/lib/dal"
-import { dayLong, fromDb, hoursLabel, mondayOf, today, toDb, weekRange } from "@/lib/hours"
-import { sheetFor, totalsOf } from "@/lib/timesheets"
+import { dayLong, fromDb, hoursLabel, today } from "@/lib/hours"
+import { periodNoun, rangeOf, sheetFor, totalsOf } from "@/lib/timesheets"
 import { when } from "@/lib/email-html"
 
 export const metadata = { title: "Clock'd" }
@@ -15,14 +15,15 @@ export const metadata = { title: "Clock'd" }
 export default async function HomePage() {
   const me = await requireUser()
   const now = today()
-  const monday = mondayOf(now)
-  const sheet = await sheetFor(me.id, monday)
+  const sheet = await sheetFor(me.id, now)
+  const start = sheet.periodStart
+  const noun = periodNoun(sheet.periodDays)
   const t = await totalsOf(sheet)
-  // the current week's card already covers it when it's this week that was sent back
-  const sentBack = await db.timesheet.findMany({ where: { userId: me.id, status: "SENT_BACK", weekStart: { not: toDb(monday) } }, orderBy: { weekStart: "desc" } })
+  // the current period's card already covers it when it's this one that was sent back
+  const sentBack = await db.timesheet.findMany({ where: { userId: me.id, status: "SENT_BACK", periodStart: { not: start } }, orderBy: { periodStart: "desc" } })
   const past = await db.timesheet.findMany({
-    where: { userId: me.id, weekStart: { lt: toDb(monday) }, status: { not: "DRAFT" } },
-    orderBy: { weekStart: "desc" },
+    where: { userId: me.id, periodStart: { lt: start }, status: { not: "DRAFT" } },
+    orderBy: { periodStart: "desc" },
     take: 4,
   })
   const days = sheet.days.filter((d) => d.entries.length).length
@@ -36,19 +37,19 @@ export default async function HomePage() {
         {sentBack.map((s) => (
           <section key={s.id} className="flex flex-col gap-2.5 rounded-3xl bg-danger-soft p-5">
             <p className="text-xs font-extrabold tracking-[0.08em] text-danger uppercase">Sent back by an admin</p>
-            <p className="text-[20px] font-extrabold">Week of {weekRange(fromDb(s.weekStart))} needs a fix</p>
+            <p className="text-[20px] font-extrabold">{periodNoun(s.periodDays)} of {rangeOf(s)} needs a fix</p>
             {s.sendBackNote ? <p className="rounded-xl bg-surface px-3.5 py-3 text-sm">“{s.sendBackNote}”</p> : null}
             <p className="text-xs text-muted-foreground">It&apos;s unlocked again. Change it and press Send.</p>
             <Button asChild>
-              <Link href={`/week?w=${fromDb(s.weekStart)}`}>Fix and Resend</Link>
+              <Link href={`/week?w=${fromDb(s.periodStart)}`}>Fix and Resend</Link>
             </Button>
           </section>
         ))}
 
         <Hero
-          eyebrow={`Week of ${weekRange(monday)}`}
+          eyebrow={`${noun} of ${rangeOf(sheet)}`}
           title={sent ? "Sent. Nice work." : sheet.status === "SENT_BACK" ? "Sent back for a fix." : days ? `Draft started. ${days} ${days === 1 ? "day" : "days"} logged.` : "Nothing logged yet this week."}
-          line={sent ? `Sent ${sheet.sentAt ? when(sheet.sentAt) : ""}.` : sheet.status === "SENT_BACK" ? "Change it and press Send again." : "Fill in the rest of the week, then press Send."}
+          line={sent ? `Sent ${sheet.sentAt ? when(sheet.sentAt) : ""}.` : sheet.status === "SENT_BACK" ? "Change it and press Send again." : `Fill in the rest of the ${noun.toLowerCase()}, then press Send.`}
           action={
             <Button asChild variant="secondary" className="bg-surface text-ink">
               <Link href={sent ? `/timesheets/${sheet.id}` : "/week"}>
@@ -58,7 +59,7 @@ export default async function HomePage() {
             </Button>
           }
         >
-          <Tile tone="a1" label="This week" value={hoursLabel(t.totalMin)} />
+          <Tile tone="a1" label={`This ${noun.toLowerCase()}`} value={hoursLabel(t.totalMin)} />
           <Tile tone="a2" label="Overtime" value={hoursLabel(t.otMin)} />
           <Tile tone="a3" label="Jobs" value={String(jobs)} />
         </Hero>
@@ -80,7 +81,7 @@ export default async function HomePage() {
                       {s.emailStatus === "FAILED" ? <TriangleAlert className="size-5 text-danger" /> : <Mail className="size-5" />}
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="text-[15px] font-bold">{weekRange(fromDb(s.weekStart))}</span>
+                      <span className="text-[15px] font-bold">{rangeOf(s)}</span>
                       <span className="text-xs text-muted-foreground">{s.sentAt ? `Sent ${when(s.sentAt)}` : ""}</span>
                     </span>
                     <StatusPill sheet={s} className="hidden sm:inline-flex" />

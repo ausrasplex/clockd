@@ -1,11 +1,11 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react"
+import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { cn } from "cn"
 import { toast } from "sonner"
 import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, FileText, Loader2, Plus, Send, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { computeWeek, dayLong, hoursLabel, isWeekend, parseHours, parseTime, showHours, weekDates, weekday, type DayIn } from "@/lib/hours"
+import { addDays, computePeriod, dayLong, hoursLabel, isWeekend, parseHours, parseTime, periodDates, periodRange, periodWord, showHours, weekday, type DayIn } from "@/lib/hours"
 import type { DayState, EditorSetup, EntryState } from "./types"
 
 // The week, one card per day. Mon–Fri always show; Saturday and Sunday are optional.
@@ -35,7 +35,9 @@ type Props = {
 }
 
 export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpen }: Props) {
-  const dates = weekDates(setup.monday)
+  const dates = periodDates({ start: setup.periodStart, days: setup.periodDays })
+  const word = periodWord(setup.periodDays)
+  const split = setup.periodDays > 7
   const [days, setDays] = useState<Record<string, DayState>>(() => Object.fromEntries(setup.days.map((d) => [d.date, d])))
   const [open, setOpen] = useState<string | null>(initialOpen ?? null)
   const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "error">("idle")
@@ -49,7 +51,7 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
       breakMin: d.breakMin,
       entries: d.entries.map((e) => ({ startMin: parseTime(e.start), finishMin: parseTime(e.finish), normalMin: parseHours(e.normal) ?? 0, otMin: parseHours(e.ot) ?? 0 })),
     }))
-    return computeWeek(setup.mode, ins, setup.rules, setup.breaks)
+    return computePeriod(setup.mode, ins, setup.rules, setup.breaks)
   }, [days, setup.mode, setup.rules, setup.breaks])
   const dayTotal = (date: string) => totals.days.find((d) => d.date === date)
 
@@ -88,69 +90,79 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
 
   function copyYesterday(date: string) {
     const prev = dates.slice(0, dates.indexOf(date)).reverse().find((d) => days[d]?.entries.length)
-    if (!prev) return toast("Nothing earlier this week to copy.")
+    if (!prev) return toast(`Nothing earlier this ${word} to copy.`)
     const p = days[prev]
     update(date, (d) => ({ ...d, breakMin: p.breakMin, addons: [...p.addons], entries: p.entries.map((e) => ({ ...e, key: newKey() })) }))
   }
 
   const filled = dates.filter((d) => days[d]?.entries.length)
 
+  /** Hours in the week starting on this Monday (a fortnight's Week 1 or Week 2). */
+  const weekTotal = (monday: string) => totals.days.filter((d) => d.date >= monday && d.date <= addDays(monday, 6)).reduce((x, d) => x + d.workedMin, 0)
+
+  function renderDay(date: string) {
+    const d = days[date]
+    const isOpen = open === date
+    const t = dayTotal(date)
+    const weekend = isWeekend(date)
+    if (isOpen && d) {
+      return (
+        <DayEditor
+          key={date}
+          day={d}
+          setup={setup}
+          total={t?.workedMin ?? 0}
+          ot={t?.otMin ?? 0}
+          onChange={(fn) => update(date, fn)}
+          onClose={() => setOpen(null)}
+          onCopy={weekday(date) > 0 ? () => copyYesterday(date) : undefined}
+        />
+      )
+    }
+    if (d?.entries.length) {
+      return (
+        <button
+          key={date}
+          type="button"
+          onClick={() => setOpen(date)}
+          className="lift flex cursor-pointer items-center gap-3 rounded-xl bg-surface px-3.5 py-3 text-left"
+        >
+          <DateBadge date={date} />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-[15px] font-bold">{d.entries.map((e) => e.jobLabel || "No job").join(", ")}</span>
+            <span className="truncate text-xs text-muted-foreground">{summary(d, setup, t?.otMin ?? 0)}</span>
+          </span>
+          <span className="text-[15px] font-extrabold tabular-nums">{hoursLabel(t?.workedMin ?? 0)}</span>
+        </button>
+      )
+    }
+    return (
+      <button
+        key={date}
+        type="button"
+        onClick={() => startDay(date)}
+        className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_14%,transparent)] px-3.5 py-3 text-left hover:bg-surface"
+      >
+        <DateBadge date={date} plain />
+        <span className="flex-1 text-sm font-bold text-muted-foreground">{weekend ? "Add hours (optional)" : "Add hours"}</span>
+        <Plus className="size-5 text-muted-foreground" />
+      </button>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-3">
-      {dates.map((date) => {
-        const d = days[date]
-        const isOpen = open === date
-        const t = dayTotal(date)
-        const weekend = isWeekend(date)
-        if (isOpen && d) {
-          return (
-            <DayEditor
-              key={date}
-              day={d}
-              setup={setup}
-              total={t?.workedMin ?? 0}
-              ot={t?.otMin ?? 0}
-              onChange={(fn) => update(date, fn)}
-              onClose={() => setOpen(null)}
-              onCopy={weekday(date) > 0 ? () => copyYesterday(date) : undefined}
-            />
-          )
-        }
-        if (d?.entries.length) {
-          return (
-            <button
-              key={date}
-              type="button"
-              onClick={() => setOpen(date)}
-              className="lift flex cursor-pointer items-center gap-3 rounded-xl bg-surface px-3.5 py-3 text-left"
-            >
-              <DateBadge date={date} />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-[15px] font-bold">{d.entries.map((e) => e.jobLabel || "No job").join(", ")}</span>
-                <span className="truncate text-xs text-muted-foreground">{summary(d, setup, t?.otMin ?? 0)}</span>
-              </span>
-              <span className="text-[15px] font-extrabold tabular-nums">{hoursLabel(t?.workedMin ?? 0)}</span>
-            </button>
-          )
-        }
-        return (
-          <button
-            key={date}
-            type="button"
-            onClick={() => startDay(date)}
-            className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_14%,transparent)] px-3.5 py-3 text-left hover:bg-surface"
-          >
-            <DateBadge date={date} plain />
-            <span className="flex-1 text-sm font-bold text-muted-foreground">{weekend ? "Add hours (optional)" : "Add hours"}</span>
-            <Plus className="size-5 text-muted-foreground" />
-          </button>
-        )
-      })}
+      {dates.map((date, i) => (
+        <Fragment key={date}>
+          {split && i % 7 === 0 ? <WeekHead n={i / 7 + 1} start={date} totalMin={weekTotal(date)} /> : null}
+          {renderDay(date)}
+        </Fragment>
+      ))}
 
       <div className="sticky bottom-[76px] z-10 mt-2 flex flex-col gap-3 rounded-3xl bg-surface p-4 shadow-[0_-8px_24px_rgba(31,28,59,0.08)] desk:bottom-4">
         <div className="flex items-end justify-between gap-3">
           <span className="flex flex-col">
-            <span className="text-xs font-bold text-muted-foreground">Week total</span>
+            <span className="text-xs font-bold text-muted-foreground">{split ? "Fortnight" : "Week"} total</span>
             <span className="text-[26px] font-extrabold tabular-nums">{hoursLabel(totals.totalMin)}</span>
             <span className="text-xs text-muted-foreground">
               {filled.length} {filled.length === 1 ? "day" : "days"} · {showHours(totals.otMin)}h overtime
@@ -163,21 +175,21 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
             </span>
           ) : null}
         </div>
-        {send ? <SendBar sheetId={setup.sheetId} sendTo={sendTo} send={send} waiting={saving === "saving"} disabled={!filled.length} /> : null}
+        {send ? <SendBar sheetId={setup.sheetId} sendTo={sendTo} send={send} waiting={saving === "saving"} disabled={!filled.length} word={word} /> : null}
         {admin ? <AdminBar sheetId={setup.sheetId} days={days} changed={changed} save={adminSave!} /> : null}
       </div>
     </div>
   )
 }
 
-function SendBar({ sheetId, sendTo, send, waiting, disabled }: { sheetId: string; sendTo?: string; send: Props["send"]; waiting: boolean; disabled: boolean }) {
+function SendBar({ sheetId, sendTo, send, waiting, disabled, word }: { sheetId: string; sendTo?: string; send: Props["send"]; waiting: boolean; disabled: boolean; word: string }) {
   const [pending, start] = useTransition()
   const [confirm, setConfirm] = useState(false)
   return (
     <>
       {confirm ? (
         <p className="rounded-xl bg-t3 px-3.5 py-3 text-sm font-semibold">
-          Send this week to {sendTo || "payroll"}? It locks once sent; an admin can still change it.
+          Send this {word} to {sendTo || "payroll"}? It locks once sent; an admin can still change it.
         </p>
       ) : null}
       <div className="flex gap-2">
@@ -255,6 +267,17 @@ function AdminBar({ sheetId, days, changed, save }: { sheetId: string; days: Rec
         Save Changes
       </Button>
     </div>
+  )
+}
+
+function WeekHead({ n, start, totalMin }: { n: number; start: string; totalMin: number }) {
+  return (
+    <h2 className="mt-2 flex items-baseline justify-between px-1 text-xs font-extrabold tracking-[0.06em] text-muted-foreground uppercase first:mt-0">
+      <span>
+        Week {n} · {periodRange({ start, days: 7 })}
+      </span>
+      <span className="tabular-nums">{hoursLabel(totalMin)}</span>
+    </h2>
   )
 }
 

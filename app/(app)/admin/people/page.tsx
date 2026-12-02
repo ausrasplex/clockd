@@ -5,7 +5,8 @@ import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { Initials } from "@/components/shell/initials"
 import { db } from "@/lib/db"
 import { requireAdmin } from "@/lib/dal"
-import { dateShort, fromDb, hoursLabel, weekEnding } from "@/lib/hours"
+import { dateShort, fromDb, hoursLabel } from "@/lib/hours"
+import { endOf } from "@/lib/timesheets"
 import { getSettings, mailReady } from "@/lib/settings"
 import { when } from "@/lib/email-html"
 import { cancelInvite, invite, resendInvite, sendReset, setActive, setRole } from "../actions"
@@ -20,7 +21,7 @@ export default async function PeoplePage() {
   const [people, invites] = await Promise.all([
     db.user.findMany({
       orderBy: [{ active: "desc" }, { role: "asc" }, { name: "asc" }],
-      include: { timesheets: { where: { status: "SENT" }, orderBy: { weekStart: "desc" }, take: 1, select: { weekStart: true, totalMin: true } } },
+      include: { timesheets: { where: { status: "SENT" }, orderBy: { periodStart: "desc" }, take: 1, select: { periodStart: true, periodDays: true, totalMin: true } } },
     }),
     db.invite.findMany({ where: { usedAt: null, cancelledAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" }, include: { createdBy: { select: { id: true, name: true } } } }),
   ])
@@ -124,7 +125,7 @@ export default async function PeoplePage() {
                           {!p.active ? "Switched off" : p.role === "ADMIN" ? "Admin" : "Worker"}
                         </span>
                       </td>
-                      <td className="px-2 py-2.5 text-muted-foreground">{last ? `w/e ${dateShort(weekEnding(fromDb(last.weekStart)))} · ${hoursLabel(last.totalMin)}` : "–"}</td>
+                      <td className="px-2 py-2.5 text-muted-foreground">{last ? `ending ${dateShort(endOf(last))} · ${hoursLabel(last.totalMin)}` : "–"}</td>
                       <td className="py-2.5 pl-2">
                         <span className="flex flex-wrap justify-end gap-1">
                           {p.active ? (

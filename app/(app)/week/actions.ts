@@ -4,9 +4,8 @@ import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
 import { requireUser } from "@/lib/dal"
 import { checkDay, jobOptions } from "@/lib/editor-data"
-import { fromDb, weekDates } from "@/lib/hours"
 import { emailSheet } from "@/lib/send"
-import { canWorkerEdit, loadSheet, logHistory, saveDay } from "@/lib/timesheets"
+import { canWorkerEdit, loadSheet, logHistory, saveDay, sheetDates } from "@/lib/timesheets"
 import type { DayState } from "@/components/week/types"
 
 /** Saves one day of the signed-in person's own timesheet (the editor calls this as they type). */
@@ -16,7 +15,7 @@ export async function saveDayAction(sheetId: string, day: DayState) {
   if (!sheet || sheet.userId !== me.id) return { error: "That timesheet isn't yours." }
   if (!canWorkerEdit(sheet)) return { error: "This timesheet has been sent, so it's locked." }
   const jobs = new Map((await jobOptions()).map((j) => [j.id, j.label]))
-  const input = checkDay(day, sheet.mode, weekDates(fromDb(sheet.weekStart)), jobs)
+  const input = checkDay(day, sheet.mode, sheetDates(sheet), jobs)
   if ("error" in input) return { error: input.error }
   await saveDay(sheetId, input)
   return { ok: true as const }

@@ -1,8 +1,8 @@
 import "server-only"
 import path from "node:path"
 import { Document, Font, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer"
-import { addonLabel, addonsOf, daysWorked, rowsOf, type Sheet } from "@/lib/timesheets"
-import { dateShort, dayShort, fromDb, hoursLabel, showHours, showTime, weekEnding, type WeekResult } from "@/lib/hours"
+import { addonLabel, addonsOf, daysWorked, endOf, periodNoun, weeksOf, type Sheet } from "@/lib/timesheets"
+import { dateShort, dayShort, hoursLabel, periodWord, showHours, showTime, type WeekResult } from "@/lib/hours"
 import { when } from "@/lib/email-html"
 
 // The timesheet as an A4 PDF, attached to the email. Soft colours, kept light on ink so it prints well.
@@ -35,22 +35,22 @@ const s = StyleSheet.create({
   dayTop: { borderTopWidth: 0.5, borderTopColor: C.line },
   strong: { fontWeight: 800 },
   note: { fontSize: 7.5, color: C.muted, marginTop: 1 },
+  weekHead: { flexDirection: "row", borderTopWidth: 1, borderTopColor: C.line, paddingTop: 9, paddingBottom: 3, fontSize: 7.5, fontWeight: 800, color: C.muted, textTransform: "uppercase", letterSpacing: 0.5 },
   total: { flexDirection: "row", borderTopWidth: 1.25, borderTopColor: C.ink, paddingTop: 7, marginTop: 2, fontWeight: 800, fontSize: 11 },
   foot: { position: "absolute", bottom: 20, left: 36, right: 36, flexDirection: "row", justifyContent: "space-between", fontSize: 7.5, color: C.muted },
 })
 
 export async function pdfOf(sheet: Sheet, t: WeekResult, banner?: { tone: "amended" | "ignore" | "draft"; text: string }) {
-  const monday = fromDb(sheet.weekStart)
+  const end = endOf(sheet)
   const totals = sheet.mode === "TOTALS"
-  const rows = rowsOf(sheet)
   const addons = addonsOf(sheet)
   const doc = (
-    <Document title={`Timesheet ${sheet.user.name} w/e ${weekEnding(monday)}`} author="Clock'd">
+    <Document title={`Timesheet ${sheet.user.name} ${periodWord(sheet.periodDays)} ending ${end}`} author="Clock'd">
       <Page size="A4" style={s.page}>
         <Text style={s.brand}>Clock&apos;d</Text>
         {banner ? <Text style={[s.banner, { backgroundColor: banner.tone === "amended" ? C.peach : banner.tone === "draft" ? C.draft : C.red }]}>{banner.text}</Text> : null}
         <View style={s.hero}>
-          <Text style={s.eyebrow}>Timesheet · week ending {dateShort(weekEnding(monday), true)}</Text>
+          <Text style={s.eyebrow}>Timesheet · {periodWord(sheet.periodDays)} ending {dateShort(end, true)}</Text>
           <Text style={s.name}>{sheet.user.name}</Text>
           <Text style={s.meta}>
             {sheet.user.email}
@@ -71,23 +71,34 @@ export async function pdfOf(sheet: Sheet, t: WeekResult, banner?: { tone: "amend
           <Text style={{ width: W.b }}>{totals ? "Overtime" : "Break"}</Text>
           <Text style={{ width: W.hours, textAlign: "right" }}>Hours</Text>
         </View>
-        {rows.map((r, i) => {
-          const newDay = r.first
-          return (
-            <View key={i} style={[s.tr, newDay ? s.dayTop : {}]} wrap={false}>
-              <Text style={[{ width: W.day }, s.strong]}>{newDay ? dayShort(r.date) : ""}</Text>
-              <View style={{ flex: 1, paddingRight: 8 }}>
-                <Text style={{ fontWeight: 700 }}>{r.job}</Text>
-                {r.note ? <Text style={s.note}>{r.note}</Text> : null}
+        {weeksOf(sheet, t).map((w, _, all) => (
+          <View key={w.n}>
+            {all.length > 1 ? (
+              <View style={s.weekHead} wrap={false}>
+                <Text style={{ flex: 1 }}>{w.label}</Text>
+                <Text>{hoursLabel(w.totalMin)}</Text>
               </View>
-              <Text style={{ width: W.a }}>{totals ? showHours(r.normalMin ?? 0) : `${showTime(r.start)} – ${showTime(r.finish)}`}</Text>
-              <Text style={{ width: W.b, color: C.muted }}>{totals ? (r.otMin ? showHours(r.otMin) : "–") : r.breakMin != null ? (r.breakMin ? `${r.breakMin}m` : "–") : ""}</Text>
-              <Text style={[{ width: W.hours, textAlign: "right" }, s.strong]}>{showHours(r.hoursMin)}</Text>
-            </View>
-          )
-        })}
+            ) : null}
+            {w.rows.map((r, i) => {
+              const newDay = r.first
+              return (
+                <View key={i} style={[s.tr, newDay ? s.dayTop : {}]} wrap={false}>
+                  <Text style={[{ width: W.day }, s.strong]}>{newDay ? dayShort(r.date) : ""}</Text>
+                  <View style={{ flex: 1, paddingRight: 8 }}>
+                    <Text style={{ fontWeight: 700 }}>{r.job}</Text>
+                    {r.note ? <Text style={s.note}>{r.note}</Text> : null}
+                  </View>
+                  <Text style={{ width: W.a }}>{totals ? showHours(r.normalMin ?? 0) : `${showTime(r.start)} – ${showTime(r.finish)}`}</Text>
+                  <Text style={{ width: W.b, color: C.muted }}>{totals ? (r.otMin ? showHours(r.otMin) : "–") : r.breakMin != null ? (r.breakMin ? `${r.breakMin}m` : "–") : ""}</Text>
+                  <Text style={[{ width: W.hours, textAlign: "right" }, s.strong]}>{showHours(r.hoursMin)}</Text>
+                </View>
+              )
+            })}
+            {all.length > 1 && !w.rows.length ? <Text style={[s.note, { paddingVertical: 5 }]}>No hours</Text> : null}
+          </View>
+        ))}
         <View style={s.total}>
-          <Text style={{ flex: 1 }}>Week total{t.otMin ? `  (incl. ${showHours(t.otMin)}h overtime)` : ""}</Text>
+          <Text style={{ flex: 1 }}>{periodNoun(sheet.periodDays)} total{t.otMin ? `  (incl. ${showHours(t.otMin)}h overtime)` : ""}</Text>
           <Text>{hoursLabel(t.totalMin)}</Text>
         </View>
         {addons.length ? (

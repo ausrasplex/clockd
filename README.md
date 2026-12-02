@@ -28,8 +28,10 @@ Mockups: https://claude.ai/artifact/XYCXfruWpRFREvwZuMZzCc
 - **People:** invite by email address as a Worker or an Admin (the link sets their password, works once, expires after 7 days); resend or cancel waiting invites; make someone an admin or a worker; switch someone off (their timesheets stay). There's always at least one admin.
 - **The email:** branded with the Clock'd icon; summary (total hours, days, jobs), a row per job per day with times, break and hours, add-ons, and the PDF + CSV attached. Reply-to is the worker. Amended copies say what changed and why; a sent-back timesheet sends a "please ignore" email.
 - Settings: Send-to address, CC, worker copy, attachments, SMTP with a test send, invite people, jobs / sites list.
+- **Timesheet period** (Settings › Timesheet fields): weekly, or fortnightly from a chosen Monday that lines up with payroll. Days before that Monday stay weekly, and timesheets already started keep their period. A fortnight shows as Week 1 and Week 2 with subtotals, on screen and in the email and PDF.
+- **Calendar reminders:** everyone gets a private calendar link under **Me** (Apple Calendar, Google Calendar, Outlook). Each period has a "Timesheet due" event with an alert, which becomes "Timesheet sent ✓" once sent. Admins also get "Timesheets: 3 of 5 in" with who hasn't sent. The admin sets when timesheets are due and how early the alert goes off. Google Calendar ignores alerts in a link (people add their own there), and Google and Outlook can only reach the link if Clock'd has an address that works from the internet.
 - **How hours are entered** (Settings › Timesheet fields):
-  - **Hours:** start and finish per job; Clock'd works out overtime from limits the admin sets (hours a day and/or hours a week, whichever gives more; optionally all of Saturday and Sunday). Breaks can be turned on or off (with a default break); off means hours are finish minus start.
+  - **Hours:** start and finish per job; Clock'd works out overtime from limits the admin sets (hours a day, hours a week, and on fortnights hours a fortnight; with more than one, whichever gives the most; optionally all of Saturday and Sunday). The weekly limit applies to each week of a fortnight on its own. Breaks can be turned on or off (with a default break); off means hours are finish minus start.
   - **Totals:** people type normal and overtime hours per job instead of times. No breaks or limits.
 - The email's summary shows total hours, days worked and overtime; its table shows Time/Break in Hours mode and Normal/Overtime in Totals mode.
 
@@ -59,7 +61,7 @@ Same as Docket:
 ## Checks
 
 ```
-npm test          # weeks, times and overtime (lib/hours.test.ts)
+npm test          # periods, times, time zones and overtime (lib/hours.test.ts)
 npm run typecheck
 npm run lint
 npm run build
@@ -75,9 +77,10 @@ Unraid template: [`unraid/clockd.xml`](unraid/clockd.xml). Setup steps: [`unraid
 | --- | --- |
 | `app/(app)` | Signed-in pages: Home, This week, My timesheets, Me, and `admin/` (All timesheets, People, Jobs & sites, Settings) |
 | `app/(auth)` | Sign in, first account, invite and password reset links |
-| `app/api` | Auth, health, a timesheet's PDF, the admin CSV export |
+| `app/api` | Auth, health, a timesheet's PDF, the admin CSV export, the calendar link (`ical/`) |
 | `components/week/week-editor.tsx` | The week: days, jobs, times or totals, breaks, add-ons, Send (and an admin's edit) |
-| `lib/hours.ts` | Weeks, times and overtime (no database; tested) |
+| `lib/hours.ts` | Periods, times, time zones and overtime (no database; tested) |
+| `lib/ical.ts` | The calendar link: due events, alerts and admins' "who hasn't sent" |
 | `lib/timesheets.ts` | Loading, saving and totalling timesheets |
 | `lib/send.ts`, `lib/email-html.ts`, `lib/pdf.tsx`, `lib/csv.ts` | The email to payroll and its attachments |
 | `lib/notify.ts` | Invites, password resets and "your timesheet was changed / sent back" emails |
@@ -86,4 +89,4 @@ Unraid template: [`unraid/clockd.xml`](unraid/clockd.xml). Setup steps: [`unraid
 ## Not built yet
 
 - Light/dark follows the device; there's no theme picker.
-- Reminders (e.g. "you haven't sent last week") aren't sent.
+- Reminders by email (calendar alerts cover it for now).

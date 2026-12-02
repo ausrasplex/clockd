@@ -7,9 +7,9 @@ import { HistoryList, SheetView } from "@/components/sheet-view"
 import { StatusPill } from "@/components/status"
 import { db } from "@/lib/db"
 import { requireUser } from "@/lib/dal"
-import { fromDb, hoursLabel, weekRange } from "@/lib/hours"
+import { fromDb, hoursLabel } from "@/lib/hours"
 import { getSettings } from "@/lib/settings"
-import { loadSheet, totalsOf } from "@/lib/timesheets"
+import { loadSheet, periodNoun, rangeOf, totalsOf } from "@/lib/timesheets"
 
 export const metadata = { title: "Timesheet · Clock'd" }
 
@@ -22,12 +22,13 @@ export default async function TimesheetPage({ params, searchParams }: PageProps<
   const t = await totalsOf(sheet)
   const s = await getSettings()
   const history = await db.history.findMany({ where: { timesheetId: id }, orderBy: { createdAt: "desc" } })
-  const monday = fromDb(sheet.weekStart)
+  const monday = fromDb(sheet.periodStart)
+  const noun = periodNoun(sheet.periodDays)
   const mine = sheet.userId === me.id
 
   return (
     <>
-      <PageHeader title={`Week of ${weekRange(monday)}`} actions={<StatusPill sheet={sheet} />} />
+      <PageHeader title={`${noun} of ${rangeOf(sheet)}`} actions={<StatusPill sheet={sheet} />} />
       <PageBody className="max-w-[760px]">
         {sp.sent && sheet.status === "SENT" ? (
           sheet.emailStatus === "FAILED" ? (
@@ -42,7 +43,7 @@ export default async function TimesheetPage({ params, searchParams }: PageProps<
               </span>
               <p className="text-2xl font-extrabold tracking-[-0.02em]">Timesheet sent</p>
               <p className="text-sm">
-                {hoursLabel(t.totalMin)} for {weekRange(monday)} went to {s.sendTo || "payroll"}. It&apos;s locked now; ask your admin if something needs changing.
+                {hoursLabel(t.totalMin)} for {rangeOf(sheet)} went to {s.sendTo || "payroll"}. It&apos;s locked now; ask your admin if something needs changing.
               </p>
             </section>
           )

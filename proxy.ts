@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { getSessionCookie } from "better-auth/cookies"
 
 // Pages anyone can open. Everything else needs a session cookie.
-const PUBLIC = ["/signin", "/signup", "/invite/", "/reset/", "/api/auth/", "/api/health"]
+const PUBLIC = ["/signin", "/signup", "/invite/", "/reset/", "/api/auth/", "/api/health", "/api/ical/"]
 
 /** Fast, optimistic check: no session cookie → sign in. The real check happens on the server in lib/dal.ts. */
 export function proxy(req: NextRequest) {

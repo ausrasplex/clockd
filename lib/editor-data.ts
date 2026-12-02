@@ -16,11 +16,12 @@ export async function editorSetup(sheet: Sheet): Promise<EditorSetup> {
   const s = await getSettings()
   return {
     sheetId: sheet.id,
-    monday: fromDb(sheet.weekStart),
+    periodStart: fromDb(sheet.periodStart),
+    periodDays: sheet.periodDays,
     mode: sheet.mode,
     breaks: sheet.breaks,
     defaultBreakMin: s.defaultBreakMin,
-    rules: rulesOf(s),
+    rules: rulesOf(s, sheet.periodDays),
     jobs: await jobOptions(),
     days: sheet.days.map((d) => ({
       date: fromDb(d.date),
@@ -46,8 +47,8 @@ const pad = (t: string) => (t.length === 4 ? `0${t}` : t)
 const ADDON_IDS = new Set(["travel", "meal", "leave"])
 
 /** Checks a day from the editor. Returns the input to save, or an error to show. */
-export function checkDay(d: DayState, mode: "HOURS" | "TOTALS", weekDates: string[], knownJobs: Map<string, string>): DayInput | { error: string } {
-  if (!weekDates.includes(d.date)) return { error: "That day isn't in this week." }
+export function checkDay(d: DayState, mode: "HOURS" | "TOTALS", dates: string[], knownJobs: Map<string, string>): DayInput | { error: string } {
+  if (!dates.includes(d.date)) return { error: "That day isn't in this timesheet." }
   const breakMin = Math.round(Number(d.breakMin) || 0)
   if (breakMin < 0 || breakMin > 600) return { error: "The break should be between 0 and 10 hours." }
   const entries: DayInput["entries"] = []
