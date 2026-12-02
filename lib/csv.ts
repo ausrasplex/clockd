@@ -1,6 +1,6 @@
 import "server-only"
-import { fromDb, showHours, showTime, weekEnding } from "@/lib/hours"
-import { addonsOf, rowsOf, type Sheet } from "@/lib/timesheets"
+import { showHours, showTime } from "@/lib/hours"
+import { addonsOf, endOf, rowsOf, type Sheet } from "@/lib/timesheets"
 import type { WeekResult } from "@/lib/hours"
 
 // The CSV attached to each email, for payroll to import: one line per job per day, hours as decimals.
@@ -15,13 +15,13 @@ const cell = (v: string | number) => {
 export function csvOf(sheet: Sheet, t: WeekResult) {
   const otByDay = new Map(t.days.map((d) => [d.date, d.otMin]))
   const addons = addonsOf(sheet)
-  const head = ["Person", "Email", "Week ending", "Date", "Job", "Start", "Finish", "Break (min)", "Job hours", "Normal hours", "Overtime hours", "Day total", "Day overtime", "Add-ons", "Notes"]
+  const head = ["Person", "Email", "Period ending", "Date", "Job", "Start", "Finish", "Break (min)", "Job hours", "Normal hours", "Overtime hours", "Day total", "Day overtime", "Add-ons", "Notes"]
   const lines = [head]
   for (const r of rowsOf(sheet)) {
     lines.push([
       sheet.user.name,
       sheet.user.email,
-      weekEnding(fromDb(sheet.weekStart)),
+      endOf(sheet),
       r.date,
       r.job,
       showTime(r.start),

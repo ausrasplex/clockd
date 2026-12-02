@@ -1,7 +1,7 @@
 import "server-only"
 import { db } from "@/lib/db"
-import { computeWeek, fromDb, isWeekend, showHours, toDb, weekDates, type DayIn, type Mode, type WeekResult } from "@/lib/hours"
-import { getSettings, rulesOf } from "@/lib/settings"
+import { addDays, computePeriod, fromDb, periodDates, periodEnd, periodRange, showHours, toDb, type DayIn, type Mode, type Period, type WeekResult } from "@/lib/hours"
+import { getSettings, periodOf, rulesOf } from "@/lib/settings"
 
 // Loading, saving and totalling timesheets. Pages and actions go through these.
 
@@ -15,14 +15,27 @@ export async function loadSheet(id: string) {
 }
 export type Sheet = NonNullable<Awaited<ReturnType<typeof loadSheet>>>
 
-/** This person's timesheet for a week, started (empty, as a draft) if there isn't one yet. */
-export async function sheetFor(userId: string, monday: string) {
-  const found = await db.timesheet.findUnique({ where: { userId_weekStart: { userId, weekStart: toDb(monday) } }, include })
-  if (found) return found
+export const periodOfSheet = (s: { periodStart: Date; periodDays: number }): Period => ({ start: fromDb(s.periodStart), days: s.periodDays })
+
+/** This person's timesheets that overlap a run of dates. */
+async function overlapping(userId: string, from: string, to: string) {
+  const near = await db.timesheet.findMany({ where: { userId, periodStart: { gte: toDb(addDays(from, -13)), lte: toDb(to) } }, include })
+  return near.filter((t) => fromDb(t.periodStart) <= to && periodEnd(periodOfSheet(t)) >= from)
+}
+
+/**
+ * This person's timesheet covering a date, started (empty, as a draft) if there isn't one yet. A new one follows the
+ * period in Settings; if that would overlap one they already have (just after switching to fortnightly), it's a week.
+ */
+export async function sheetFor(userId: string, date: string) {
+  const covering = (await overlapping(userId, date, date))[0]
+  if (covering) return covering
   const s = await getSettings()
+  let p = periodOf(s, date)
+  if ((await overlapping(userId, p.start, periodEnd(p))).length) p = periodOf({ ...s, periodDays: 7 }, date)
   return db.timesheet.upsert({
-    where: { userId_weekStart: { userId, weekStart: toDb(monday) } },
-    create: { userId, weekStart: toDb(monday), mode: s.entryMode, breaks: s.breaksEnabled },
+    where: { userId_periodStart: { userId, periodStart: toDb(p.start) } },
+    create: { userId, periodStart: toDb(p.start), periodDays: p.days, mode: s.entryMode, breaks: s.breaksEnabled },
     update: {},
     include,
   })
@@ -40,7 +53,7 @@ export function dayIns(sheet: Sheet): DayIn[] {
 
 export async function totalsOf(sheet: Sheet): Promise<WeekResult> {
   const s = await getSettings()
-  return computeWeek(sheet.mode as Mode, dayIns(sheet), rulesOf(s), sheet.breaks)
+  return computePeriod(sheet.mode as Mode, dayIns(sheet), rulesOf(s, sheet.periodDays), sheet.breaks)
 }
 
 /** Works the totals out again and saves them on the timesheet (lists read them from there). */
@@ -136,6 +149,27 @@ export function rowsOf(sheet: Sheet): SheetRow[] {
   return rows
 }
 
+/**
+ * The period in weeks, each with its rows and totals: one for a weekly timesheet, two for a fortnight
+ * (the email, PDF and screens show "Week 1" and "Week 2" headings with subtotals).
+ */
+export function weeksOf(sheet: Sheet, t: WeekResult) {
+  const p = periodOfSheet(sheet)
+  const rows = rowsOf(sheet)
+  return Array.from({ length: Math.max(1, Math.round(p.days / 7)) }, (_, i) => {
+    const start = addDays(p.start, i * 7)
+    const end = addDays(start, 6)
+    const days = t.days.filter((d) => d.date >= start && d.date <= end)
+    return {
+      n: i + 1,
+      label: `Week ${i + 1} · ${periodRange({ start, days: 7 })}`,
+      totalMin: days.reduce((x, d) => x + d.workedMin, 0),
+      otMin: days.reduce((x, d) => x + d.otMin, 0),
+      rows: rows.filter((r) => r.date >= start && r.date <= end),
+    }
+  })
+}
+
 export function addonsOf(sheet: Sheet) {
   return sheet.days.flatMap((d) => d.addons.map((a) => ({ date: fromDb(d.date), addon: a })))
 }
@@ -144,7 +178,19 @@ export function daysWorked(sheet: Sheet) {
   return sheet.days.filter((d) => d.entries.length).length
 }
 
-export const weekDays = (monday: string) => weekDates(monday).map((date) => ({ date, weekend: isWeekend(date) }))
+export const sheetDates = (sheet: { periodStart: Date; periodDays: number }) => periodDates(periodOfSheet(sheet))
+
+/** "Week" or "Fortnight", for headings: "Fortnight ending 20 Dec". */
+export const periodNoun = (days: number) => (days === 14 ? "Fortnight" : "Week")
+
+/** Prisma's part of "timesheets overlapping this period" (finish with overlaps(), as a period's length varies). */
+export const nearPeriod = (p: Period) => ({ periodStart: { gte: toDb(addDays(p.start, -13)), lte: toDb(periodEnd(p)) } })
+export const overlaps = (sheet: { periodStart: Date; periodDays: number }, p: Period) =>
+  fromDb(sheet.periodStart) <= periodEnd(p) && endOf(sheet) >= p.start
+
+/** The last day of a timesheet's period, and "30 Nov – 13 Dec". */
+export const endOf = (sheet: { periodStart: Date; periodDays: number }) => periodEnd(periodOfSheet(sheet))
+export const rangeOf = (sheet: { periodStart: Date; periodDays: number }) => periodRange(periodOfSheet(sheet))
 
 export async function logHistory(timesheetId: string, userId: string | null, kind: string, summary: string) {
   await db.history.create({ data: { timesheetId, userId, kind, summary } })

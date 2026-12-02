@@ -4,8 +4,24 @@ import { useState } from "react"
 import { cn } from "cn"
 import { Input } from "@/components/ui/input"
 
-/** How hours are entered (Hours or Totals), with the parts that only apply to Hours shown when it's picked. */
-export function FieldsForm({ mode: initialMode, breaks: initialBreaks, defaultBreakMin, otDaily, otWeekly, weekendAllOt }: {
+/**
+ * The timesheet period (weekly or fortnightly) and how hours are entered (Hours or Totals), with the parts that only
+ * apply to one choice shown when it's picked.
+ */
+export function FieldsForm({
+  period: initialPeriod,
+  anchor,
+  mode: initialMode,
+  breaks: initialBreaks,
+  defaultBreakMin,
+  otDaily,
+  otWeekly,
+  otFortnight,
+  weekendAllOt,
+}: {
+  period: number
+  anchor: string // YYYY-MM-DD, a Monday
+  otFortnight: string
   mode: "HOURS" | "TOTALS"
   breaks: boolean
   defaultBreakMin: number
@@ -13,10 +29,41 @@ export function FieldsForm({ mode: initialMode, breaks: initialBreaks, defaultBr
   otWeekly: string
   weekendAllOt: boolean
 }) {
+  const [period, setPeriod] = useState(initialPeriod)
   const [mode, setMode] = useState(initialMode)
   const [breaks, setBreaks] = useState(initialBreaks)
   return (
     <>
+      <input type="hidden" name="periodDays" value={period} />
+      <fieldset className="flex flex-col gap-2">
+        <legend className="pb-2 text-sm font-bold">Timesheet period</legend>
+        <div className="grid grid-cols-2 gap-1 rounded-full bg-bg p-1">
+          {[7, 14].map((p) => (
+            <button
+              key={p}
+              type="button"
+              aria-pressed={period === p}
+              onClick={() => setPeriod(p)}
+              className={cn("min-h-10 cursor-pointer rounded-full text-sm font-extrabold", period === p ? "bg-primary text-primary-foreground" : "text-ink")}
+            >
+              {p === 14 ? "Fortnightly" : "Weekly"}
+            </button>
+          ))}
+        </div>
+        {period === 14 ? (
+          <label className="flex flex-col gap-1.5 text-xs font-bold">
+            First fortnight starts
+            <Input type="date" name="periodAnchor" defaultValue={anchor} required />
+            <span className="font-medium text-muted-foreground">
+              Pick a Monday that starts one of payroll&apos;s fortnights (another day moves to its Monday). Days before it stay weekly, and timesheets already started keep their
+              period.
+            </span>
+          </label>
+        ) : (
+          <input type="hidden" name="periodAnchor" value={anchor} />
+        )}
+      </fieldset>
+
       <input type="hidden" name="entryMode" value={mode} />
       <fieldset className="flex flex-col gap-2">
         <legend className="pb-2 text-sm font-bold">How hours are entered</legend>
@@ -38,7 +85,7 @@ export function FieldsForm({ mode: initialMode, breaks: initialBreaks, defaultBr
           <br />
           <b className="text-ink">Totals:</b> people type normal and overtime hours themselves; no times, breaks or limits.
           <br />
-          Weeks that already have hours in them keep the way they were started.
+          Timesheets that already have hours in them keep the way they were started.
         </p>
       </fieldset>
 
@@ -46,21 +93,31 @@ export function FieldsForm({ mode: initialMode, breaks: initialBreaks, defaultBr
         <>
           <div className="flex flex-col gap-2.5 rounded-xl bg-surface2 p-3.5">
             <span className="text-[13px] font-extrabold">Overtime starts after</span>
-            <div className="grid grid-cols-2 gap-2">
+            <div className={cn("grid gap-2", period === 14 ? "grid-cols-3" : "grid-cols-2")}>
               <label className="flex flex-col gap-1.5 text-xs font-bold">
                 Hours a day
-                <Input name="otDaily" defaultValue={otDaily} inputMode="decimal" placeholder="No daily limit" className="bg-surface" />
+                <Input name="otDaily" defaultValue={otDaily} inputMode="decimal" placeholder="None" className="bg-surface" />
               </label>
               <label className="flex flex-col gap-1.5 text-xs font-bold">
                 Hours a week
-                <Input name="otWeekly" defaultValue={otWeekly} inputMode="decimal" placeholder="No weekly limit" className="bg-surface" />
+                <Input name="otWeekly" defaultValue={otWeekly} inputMode="decimal" placeholder="None" className="bg-surface" />
               </label>
+              {period === 14 ? (
+                <label className="flex flex-col gap-1.5 text-xs font-bold">
+                  Hours a fortnight
+                  <Input name="otFortnight" defaultValue={otFortnight} inputMode="decimal" placeholder="None" className="bg-surface" />
+                </label>
+              ) : (
+                <input type="hidden" name="otFortnight" value={otFortnight} />
+              )}
             </div>
             <label className="flex items-center gap-2.5 text-[13px] font-semibold">
               <input type="checkbox" name="weekendAllOt" defaultChecked={weekendAllOt} className="size-[18px] accent-primary" />
               Saturday and Sunday are all overtime
             </label>
-            <span className="text-xs text-muted-foreground">Leave one blank to use only the other. With both, whichever gives more overtime wins.</span>
+            <span className="text-xs text-muted-foreground">
+              Leave any blank to not use it. With more than one, whichever gives the most overtime wins.{period === 14 ? " The weekly limit applies to each week of the fortnight on its own." : ""}
+            </span>
           </div>
           <label className="flex items-center gap-3">
             <span className="flex flex-1 flex-col">
@@ -82,6 +139,7 @@ export function FieldsForm({ mode: initialMode, breaks: initialBreaks, defaultBr
         <>
           <input type="hidden" name="otDaily" value={otDaily} />
           <input type="hidden" name="otWeekly" value={otWeekly} />
+          <input type="hidden" name="otFortnight" value={otFortnight} />
           {weekendAllOt ? <input type="hidden" name="weekendAllOt" value="on" /> : null}
           {breaks ? <input type="hidden" name="breaksEnabled" value="on" /> : null}
           <input type="hidden" name="defaultBreakMin" value={defaultBreakMin} />

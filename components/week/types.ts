@@ -16,11 +16,12 @@ export type DayState = { date: string; breakMin: number; notes: string; addons: 
 
 export type EditorSetup = {
   sheetId: string
-  monday: string
+  periodStart: string // a Monday
+  periodDays: number // 7 or 14
   mode: "HOURS" | "TOTALS"
   breaks: boolean
   defaultBreakMin: number
-  rules: { dailyMin: number | null; weeklyMin: number | null; weekendAllOt: boolean }
+  rules: { dailyMin: number | null; weeklyMin: number | null; fortnightMin?: number | null; weekendAllOt: boolean }
   jobs: JobOption[]
   days: DayState[] // only days with something in them
 }

@@ -2,15 +2,36 @@ import { Input } from "@/components/ui/input"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { Notice } from "@/components/auth-card"
 import { requireAdmin } from "@/lib/dal"
-import { showHours } from "@/lib/hours"
+import { addDays, fromDb, mondayOf, showHours, showTime, today } from "@/lib/hours"
 import { getSettings } from "@/lib/settings"
 import { when } from "@/lib/email-html"
-import { backUpNow, saveEmailSettings, saveFieldSettings, sendTestEmail } from "../actions"
+import { backUpNow, saveDueSettings, saveEmailSettings, saveFieldSettings, sendTestEmail } from "../actions"
 import { backupSettings, backupStatus } from "@/lib/backup"
 import { ActionButton, ActionForm, SubmitButton } from "../forms"
 import { FieldsForm } from "./fields"
 
 export const metadata = { title: "Settings · Clock'd" }
+
+const SELECT = "h-11 w-full rounded-md border border-outline bg-surface px-3 text-[15px] font-medium text-ink"
+const pad = (t: string) => (t.length === 4 ? `0${t}` : t)
+
+/** Days from the period's last day (a Sunday). */
+const DUE_DAYS = [
+  { v: -3, label: "The last Thursday" },
+  { v: -2, label: "The last Friday" },
+  { v: -1, label: "The last Saturday" },
+  { v: 0, label: "The last Sunday" },
+  { v: 1, label: "The Monday after" },
+  { v: 2, label: "The Tuesday after" },
+]
+const REMIND = [
+  { v: 0, label: "At the time" },
+  { v: 30, label: "30 min before" },
+  { v: 60, label: "1 hour before" },
+  { v: 120, label: "2 hours before" },
+  { v: 240, label: "4 hours before" },
+  { v: 1440, label: "1 day before" },
+]
 
 function Check({ name, label, checked }: { name: string; label: string; checked: boolean }) {
   return (
@@ -97,6 +118,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
         <Panel title="Timesheet fields">
           <ActionForm action={saveFieldSettings}>
             <FieldsForm
+              period={s.periodDays}
+              anchor={s.periodAnchor ? fromDb(s.periodAnchor) : addDays(mondayOf(today()), 7)}
+              otFortnight={s.otFortnightMin != null ? showHours(s.otFortnightMin).replace(/\.0$/, "") : ""}
               mode={s.entryMode}
               breaks={s.breaksEnabled}
               defaultBreakMin={s.defaultBreakMin}
@@ -107,6 +131,39 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
             <SubmitButton>Save</SubmitButton>
           </ActionForm>
         </Panel>
+        <Panel title="When timesheets are due">
+          <p className="text-[13px] leading-normal text-muted-foreground">
+            Used for the calendar link everyone finds under Me: a &ldquo;Timesheet due&rdquo; event with an alert, which turns into &ldquo;Timesheet sent&rdquo; once it&apos;s sent. Admins also get
+            who hasn&apos;t sent yet.
+          </p>
+          <ActionForm action={saveDueSettings}>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr_1.4fr]">
+              <Field label="Due by">
+                <select name="dueOffsetDays" defaultValue={String(s.dueOffsetDays)} className={SELECT}>
+                  {DUE_DAYS.map((d) => (
+                    <option key={d.v} value={d.v}>
+                      {d.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="At">
+                <Input type="time" name="dueTime" defaultValue={pad(showTime(s.dueMinute))} required />
+              </Field>
+              <Field label="Alert">
+                <select name="remindMin" defaultValue={String(s.remindMin)} className={SELECT}>
+                  {REMIND.map((r) => (
+                    <option key={r.v} value={r.v}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <SubmitButton>Save</SubmitButton>
+          </ActionForm>
+        </Panel>
+
         <Panel title="Backups">
           <p className="text-[13px] leading-normal text-muted-foreground">
             {b.enabled ? `Every night from ${b.hour}:00, the whole database is saved to ${b.dir} (the newest ${b.keep} are kept). Copy that folder off this server too.` : "Nightly backups are switched off (BACKUP_DISABLED)."}

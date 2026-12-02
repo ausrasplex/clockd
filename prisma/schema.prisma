@@ -1,7 +1,7 @@
 // Clockd: workers fill in their week and press Send; it's emailed to payroll and kept here.
 //
 // Shape of the data:
-//   User (role ADMIN | WORKER) ── Timesheet (one per person per week) ── Day ── Entry (a job's hours)
+//   User (role ADMIN | WORKER) ── Timesheet (one per person per period: a week or a fortnight) ── Day ── Entry
 //                                     └─ History (sent, emailed, edited, sent back …)
 //   Invite (by email, as a worker or an admin)   Job (job / site list)   Settings (one row)
 //
@@ -51,6 +51,9 @@ model User {
 
   role   Role    @default(WORKER)
   active Boolean @default(true) // switched off: can't sign in; their timesheets stay
+
+  /// The secret in this person's calendar link (/api/ical/<token>). Kept as is so the link can be shown again; Reset makes a new one.
+  icalToken String? @unique
 
   sessions       Session[]
   accounts       Account[]
@@ -156,7 +159,19 @@ model Settings {
   defaultBreakMin Int       @default(30)
   otDailyMin      Int?      @default(480) // overtime after this many minutes a day (null: no daily limit)
   otWeeklyMin     Int?      @default(2280) // … or a week (38h)
+  otFortnightMin  Int? // … or a fortnight (76h); fortnightly periods only
   weekendAllOt    Boolean   @default(false)
+
+  // timesheet period: a week, or a fortnight from periodAnchor (a Monday). Dates before the anchor stay weekly,
+  // so switching to fortnightly starts cleanly and earlier timesheets keep their weeks.
+  periodDays   Int       @default(7)
+  periodAnchor DateTime? @db.Date
+
+  // when timesheets are due, for the calendar link: days from the period's last day (Sunday): -2 = the Friday before,
+  // 1 = the Monday after; at dueMinute (minutes after midnight); the alert remindMin before
+  dueOffsetDays Int @default(-2)
+  dueMinute     Int @default(900)
+  remindMin     Int @default(120)
 
   sendTo     String  @default("")
   cc         String  @default("")
@@ -177,15 +192,16 @@ model Settings {
   updatedAt DateTime @updatedAt
 }
 
-/// One person's week. weekStart is the Monday (a date, no time).
+/// One person's period: a week or a fortnight. periodStart is its Monday (a date, no time); periodDays is 7 or 14.
 model Timesheet {
-  id        String      @id @default(cuid())
-  userId    String
-  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  weekStart DateTime    @db.Date
-  status    SheetStatus @default(DRAFT)
-  mode      EntryMode   @default(HOURS) // the entry mode when it was started (kept if the setting changes)
-  breaks    Boolean     @default(true)
+  id          String      @id @default(cuid())
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  periodStart DateTime    @db.Date
+  periodDays  Int         @default(7)
+  status      SheetStatus @default(DRAFT)
+  mode        EntryMode   @default(HOURS) // the entry mode when it was started (kept if the setting changes)
+  breaks      Boolean     @default(true)
 
   // worked out on every save, so lists and totals don't recalculate
   totalMin  Int @default(0)
@@ -205,8 +221,8 @@ model Timesheet {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([userId, weekStart])
-  @@index([weekStart])
+  @@unique([userId, periodStart])
+  @@index([periodStart])
   @@index([status])
 }
 

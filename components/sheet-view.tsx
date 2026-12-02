@@ -1,20 +1,23 @@
 import { cn } from "cn"
 import { Hero, Tile } from "@/components/shell/hero"
 import { Panel } from "@/components/shell/page-header"
-import { dateShort, dayShort, fromDb, hoursLabel, showHours, showTime, weekEnding, type WeekResult } from "@/lib/hours"
-import { addonLabel, addonsOf, daysWorked, rowsOf, type Sheet } from "@/lib/timesheets"
+import { Fragment } from "react"
+import { dateShort, dayShort, hoursLabel, periodWord, showHours, showTime, type WeekResult } from "@/lib/hours"
+import { addonLabel, addonsOf, daysWorked, endOf, periodNoun, rowsOf, weeksOf, type Sheet } from "@/lib/timesheets"
 import { when } from "@/lib/email-html"
 
 /** A timesheet laid out to read: the summary card, then a row per job per day (as in the email). */
 export function SheetView({ sheet, t }: { sheet: Sheet; t: WeekResult }) {
-  const monday = fromDb(sheet.weekStart)
+  const word = periodWord(sheet.periodDays)
+  const weeks = weeksOf(sheet, t)
+  const split = weeks.length > 1
   const totals = sheet.mode === "TOTALS"
   const rows = rowsOf(sheet)
   const addons = addonsOf(sheet)
   return (
     <>
       <Hero
-        eyebrow={`Timesheet · week ending ${dateShort(weekEnding(monday), true)}`}
+        eyebrow={`Timesheet · ${word} ending ${dateShort(endOf(sheet), true)}`}
         title={sheet.user.name}
         line={[sheet.sentAt ? `Sent ${when(sheet.sentAt)}` : "Not sent yet", sheet.amendedAt ? `amended ${when(sheet.amendedAt)}` : ""].filter(Boolean).join(" · ")}
       >
@@ -35,7 +38,17 @@ export function SheetView({ sheet, t }: { sheet: Sheet; t: WeekResult }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r, i) => {
+              {weeks.map((w) => (
+                <Fragment key={w.n}>
+                  {split ? (
+                    <tr className="border-t-2 border-line">
+                      <td colSpan={4} className="pt-3.5 pb-1 text-xs font-extrabold tracking-[0.06em] text-muted-foreground uppercase">
+                        {w.label}
+                      </td>
+                      <td className="pt-3.5 pb-1 pl-2 text-right text-xs font-extrabold text-muted-foreground tabular-nums">{hoursLabel(w.totalMin)}</td>
+                    </tr>
+                  ) : null}
+              {w.rows.map((r, i) => {
                 const newDay = r.first
                 return (
                   <tr key={i} className={cn(newDay && "border-t border-line")}>
@@ -52,16 +65,18 @@ export function SheetView({ sheet, t }: { sheet: Sheet; t: WeekResult }) {
                   </tr>
                 )
               })}
+                </Fragment>
+              ))}
               {!rows.length ? (
                 <tr className="border-t border-line">
                   <td colSpan={5} className="py-3 text-muted-foreground">
-                    No hours this week.
+                    No hours this {word}.
                   </td>
                 </tr>
               ) : null}
               <tr className="border-t-2 border-ink">
                 <td colSpan={4} className="pt-3 pr-2 font-extrabold">
-                  Week total {t.otMin ? <span className="font-semibold text-muted-foreground">incl. {showHours(t.otMin)}h overtime</span> : null}
+                  {periodNoun(sheet.periodDays)} total {t.otMin ? <span className="font-semibold text-muted-foreground">incl. {showHours(t.otMin)}h overtime</span> : null}
                 </td>
                 <td className="pt-3 pl-2 text-right text-base font-extrabold tabular-nums">{hoursLabel(t.totalMin)}</td>
               </tr>
@@ -70,7 +85,15 @@ export function SheetView({ sheet, t }: { sheet: Sheet; t: WeekResult }) {
         </div>
         {/* phones: a card per day instead of the table */}
         <ul className="flex flex-col sm:hidden">
-          {rows.map((r, i) => (
+          {weeks.map((w) => (
+            <Fragment key={w.n}>
+              {split ? (
+                <li className="flex justify-between border-t-2 border-line pt-3 pb-1 text-xs font-extrabold tracking-[0.06em] text-muted-foreground uppercase first:border-t-0 first:pt-0">
+                  <span>{w.label}</span>
+                  <span className="tabular-nums">{hoursLabel(w.totalMin)}</span>
+                </li>
+              ) : null}
+          {w.rows.map((r, i) => (
             <li key={i} className={cn("flex gap-3 py-2.5", r.first && "border-t border-line first:border-t-0")}>
               <span className="w-14 flex-none text-[13px] font-extrabold">{r.first ? dayShort(r.date) : ""}</span>
               <span className="flex min-w-0 flex-1 flex-col">
@@ -85,9 +108,11 @@ export function SheetView({ sheet, t }: { sheet: Sheet; t: WeekResult }) {
               <span className="text-sm font-extrabold tabular-nums">{showHours(r.hoursMin)}</span>
             </li>
           ))}
+            </Fragment>
+          ))}
           <li className="flex justify-between border-t-2 border-ink pt-3 font-extrabold">
             <span>
-              Week total {t.otMin ? <span className="font-semibold text-muted-foreground">incl. {showHours(t.otMin)}h OT</span> : null}
+              {periodNoun(sheet.periodDays)} total {t.otMin ? <span className="font-semibold text-muted-foreground">incl. {showHours(t.otMin)}h OT</span> : null}
             </span>
             <span className="text-base tabular-nums">{hoursLabel(t.totalMin)}</span>
           </li>

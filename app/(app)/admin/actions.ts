@@ -5,7 +5,7 @@ import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
 import { requireAdmin } from "@/lib/dal"
 import { checkDay, describeChanges, jobOptions } from "@/lib/editor-data"
-import { dayShort, fromDb, parseHours, weekDates, weekRange } from "@/lib/hours"
+import { dayShort, fromDb, isDateStr, mondayOf, parseHours, parseTime, toDb } from "@/lib/hours"
 import { addresses, isEmail, MailError, sendMail } from "@/lib/mail"
 import { sendInviteEmail, sendResetEmail, simpleEmail, tellWorker } from "@/lib/notify"
 import { seal } from "@/lib/secret"
@@ -13,7 +13,7 @@ import { emailSheet } from "@/lib/send"
 import { getSettings } from "@/lib/settings"
 import { newToken, hashToken } from "@/lib/tokens"
 import { INVITE_DAYS } from "@/lib/invites"
-import { loadSheet, logHistory, retotal, saveDay, type DayInput } from "@/lib/timesheets"
+import { loadSheet, logHistory, rangeOf, retotal, saveDay, sheetDates, type DayInput } from "@/lib/timesheets"
 import type { DayState } from "@/components/week/types"
 
 export type AdminState = { error?: string; ok?: string } | undefined
@@ -29,7 +29,7 @@ export async function amendSheet(sheetId: string, days: DayState[], reason: stri
   const sheet = await loadSheet(sheetId)
   if (!sheet) return { error: "That timesheet doesn't exist." }
   if (!reason.trim()) return { error: "Add a reason for the change." }
-  const dates = weekDates(fromDb(sheet.weekStart))
+  const dates = sheetDates(sheet)
   const jobs = new Map((await jobOptions()).map((j) => [j.id, j.label]))
 
   const before = new Map<string, DayInput>()
@@ -79,7 +79,7 @@ export async function amendSheet(sheetId: string, days: DayState[], reason: stri
   if (wasSent && emailPayroll) await emailSheet(sheetId, { kind: "amended", changes, reason, previousSentAt }, me.id)
   if (tell) {
     try {
-      await tellWorker(s, sheet.user.email, sheetId, `Your timesheet for ${weekRange(fromDb(sheet.weekStart))} was changed`, [
+      await tellWorker(s, sheet.user.email, sheetId, `Your timesheet for ${rangeOf(sheet)} was changed`, [
         `${me.name} changed your timesheet.`,
         `What changed: ${changes.join("; ")}.`,
         `Reason: ${reason}`,
@@ -104,7 +104,7 @@ export async function sendBack(sheetId: string, _: AdminState, f: FormData): Pro
   await logHistory(sheetId, me.id, "sent_back", `Sent back by ${me.name}: ${note}`)
   if (sheet.emailStatus === "DELIVERED") await emailSheet(sheetId, { kind: "ignore", note, previousSentAt }, me.id)
   try {
-    await tellWorker(await getSettings(), sheet.user.email, sheetId, `Your timesheet for ${weekRange(fromDb(sheet.weekStart))} needs a fix`, [
+    await tellWorker(await getSettings(), sheet.user.email, sheetId, `Your timesheet for ${rangeOf(sheet)} needs a fix`, [
       `${me.name} sent it back to you.`,
       `What needs fixing: ${note}`,
       "It's unlocked again. Change it and press Send.",
@@ -303,18 +303,49 @@ export async function saveFieldSettings(_: AdminState, f: FormData): Promise<Adm
   }
   const daily = limit("otDaily")
   const weekly = limit("otWeekly")
-  if (daily === undefined || weekly === undefined) return { error: "Use hours like 8 or 7.6 for the overtime limits." }
+  const fortnight = limit("otFortnight")
+  if (daily === undefined || weekly === undefined || fortnight === undefined) return { error: "Use hours like 8 or 7.6 for the overtime limits." }
+  const periodDays = str(f, "periodDays") === "14" ? 14 : 7
+  const anchorIn = str(f, "periodAnchor")
+  if (periodDays === 14 && !isDateStr(anchorIn)) return { error: "Pick the date the first fortnight starts." }
+  const anchor = isDateStr(anchorIn) ? mondayOf(anchorIn) : null
+  const before = await getSettings()
   const defaultBreakMin = Math.round(Number(str(f, "defaultBreakMin") || 0))
   if (!(defaultBreakMin >= 0 && defaultBreakMin <= 240)) return { error: "The default break should be between 0 and 240 minutes." }
   await db.settings.update({
     where: { id: 1 },
-    data: { entryMode: mode, breaksEnabled: on(f, "breaksEnabled"), defaultBreakMin, otDailyMin: daily, otWeeklyMin: weekly, weekendAllOt: on(f, "weekendAllOt") },
+    data: {
+      entryMode: mode,
+      breaksEnabled: on(f, "breaksEnabled"),
+      defaultBreakMin,
+      otDailyMin: daily,
+      otWeeklyMin: weekly,
+      otFortnightMin: fortnight,
+      weekendAllOt: on(f, "weekendAllOt"),
+      periodDays,
+      periodAnchor: anchor ? toDb(anchor) : null,
+    },
   })
+  // a new period: drafts nobody has started are dropped, so they're made again with it (ones with hours keep theirs)
+  if (before.periodDays !== periodDays || (before.periodAnchor ? fromDb(before.periodAnchor) : null) !== anchor) {
+    await db.timesheet.deleteMany({ where: { status: "DRAFT", days: { none: {} } } })
+  }
   // drafts not yet touched follow the new way of entering hours; ones with hours keep theirs
   await db.timesheet.updateMany({ where: { status: "DRAFT", days: { none: {} } }, data: { mode, breaks: on(f, "breaksEnabled") } })
   await db.timesheet.updateMany({ where: { status: { in: ["DRAFT", "SENT_BACK"] } }, data: { breaks: on(f, "breaksEnabled") } })
   const open = await db.timesheet.findMany({ where: { status: { in: ["DRAFT", "SENT_BACK"] } }, select: { id: true } })
   for (const t of open) await retotal(t.id)
+  revalidatePath("/admin/settings")
+  return { ok: "Saved." }
+}
+
+export async function saveDueSettings(_: AdminState, f: FormData): Promise<AdminState> {
+  await requireAdmin()
+  const dueOffsetDays = Math.round(Number(str(f, "dueOffsetDays")))
+  const dueMinute = parseTime(str(f, "dueTime"))
+  const remindMin = Math.round(Number(str(f, "remindMin")))
+  if (!(dueOffsetDays >= -6 && dueOffsetDays <= 6) || dueMinute == null || !(remindMin >= 0 && remindMin <= 10080)) return { error: "Check the due day, time and alert." }
+  await db.settings.update({ where: { id: 1 }, data: { dueOffsetDays, dueMinute, remindMin } })
   revalidatePath("/admin/settings")
   return { ok: "Saved." }
 }

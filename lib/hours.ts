@@ -9,7 +9,8 @@ export type DayIn = { date: string; breakMin: number; entries: EntryIn[] }
 
 export type Rules = {
   dailyMin: number | null // overtime after this many minutes in a day
-  weeklyMin: number | null // … or this many in a week
+  weeklyMin: number | null // … or this many in a week (each week of a fortnight on its own)
+  fortnightMin?: number | null // … or this many across a fortnight (fortnightly timesheets only)
   weekendAllOt: boolean // every minute on Saturday and Sunday is overtime
 }
 
@@ -56,9 +57,56 @@ export function weekDates(monday: string) {
   return Array.from({ length: 7 }, (_, i) => addDays(monday, i))
 }
 
+// ---------- periods ----------
+
+/** A timesheet's period: it starts on a Monday and runs 7 days (a week) or 14 (a fortnight). */
+export type Period = { start: string; days: number }
+
+/**
+ * The period a date falls in. Weekly: its Monday. Fortnightly: counted in fortnights from the anchor (a Monday);
+ * dates before the anchor stay weekly, so switching to fortnightly doesn't cut into weeks already started.
+ */
+export function periodFor(date: string, periodDays: number, anchor: string | null): Period {
+  const monday = mondayOf(date)
+  if (periodDays !== 14 || !anchor) return { start: monday, days: 7 }
+  const a = mondayOf(anchor)
+  if (monday < a) return { start: monday, days: 7 }
+  const weeks = Math.round((parse(monday).getTime() - parse(a).getTime()) / (7 * 864e5))
+  return { start: addDays(a, (weeks - (weeks % 2)) * 7), days: 14 }
+}
+
+export const periodDates = (p: Period) => Array.from({ length: p.days }, (_, i) => addDays(p.start, i))
+export const periodEnd = (p: Period) => addDays(p.start, p.days - 1)
+export const periodWord = (days: number) => (days === 14 ? "fortnight" : "week")
+/** "30 Nov – 13 Dec" */
+export const periodRange = (p: Period) => {
+  const end = periodEnd(p)
+  const a = parse(p.start)
+  const b = parse(end)
+  return a.getUTCMonth() === b.getUTCMonth() ? `${a.getUTCDate()} – ${dateShort(end)}` : `${dateShort(p.start)} – ${dateShort(end)}`
+}
+
 /** Today in the server's time zone (TZ), as YYYY-MM-DD. */
 export function today(now = new Date(), timeZone = process.env.TZ || "Australia/Melbourne") {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now)
+}
+
+/** The moment a local date and time (in the server's time zone) happens, in UTC. */
+export function zonedToUtc(date: string, minute: number, timeZone = process.env.TZ || "Australia/Melbourne") {
+  const [y, m, d] = date.split("-").map(Number)
+  const guess = Date.UTC(y, m - 1, d, Math.floor(minute / 60), minute % 60)
+  // the zone's offset at that moment; twice, in case the guess lands across a daylight-saving change
+  const offset = (at: number) => {
+    const p = Object.fromEntries(
+      new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+        .formatToParts(new Date(at))
+        .map((x) => [x.type, x.value])
+    )
+    return Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute)) - at
+  }
+  let utc = guess - offset(guess)
+  utc = guess - offset(utc)
+  return new Date(utc)
 }
 
 /** A @db.Date value from Prisma (UTC midnight) as YYYY-MM-DD, and back. */
@@ -84,12 +132,7 @@ export function dateShort(d: string, year = false) {
   return `${x.getUTCDate()} ${MONTH[x.getUTCMonth()]}${year ? ` ${x.getUTCFullYear()}` : ""}`
 }
 /** "30 Nov – 6 Dec" */
-export function weekRange(monday: string) {
-  const end = addDays(monday, 6)
-  const a = parse(monday)
-  const b = parse(end)
-  return a.getUTCMonth() === b.getUTCMonth() ? `${a.getUTCDate()} – ${dateShort(end)}` : `${dateShort(monday)} – ${dateShort(end)}`
-}
+export const weekRange = (monday: string) => periodRange({ start: monday, days: 7 })
 export const weekEnding = (monday: string) => addDays(monday, 6)
 
 // ---------- times ----------
@@ -159,10 +202,11 @@ export function dayWorked(day: DayIn, breaks: boolean) {
 }
 
 /**
- * Totals for a week. TOTALS mode adds up what people typed. HOURS mode works out overtime from the rules:
- * with a daily limit, a weekly limit, or both (whichever gives more overtime); weekend days can be all overtime.
+ * Totals for a period. TOTALS mode adds up what people typed. HOURS mode works out overtime from the rules:
+ * a daily limit, a weekly limit (each week on its own) and, for fortnights, a fortnightly limit. With more than one,
+ * whichever gives the most overtime wins. Weekend days can be all overtime.
  */
-export function computeWeek(mode: Mode, days: DayIn[], rules: Rules, breaks: boolean): WeekResult {
+export function computePeriod(mode: Mode, days: DayIn[], rules: Rules, breaks: boolean): WeekResult {
   const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date))
 
   if (mode === "TOTALS") {
@@ -176,32 +220,42 @@ export function computeWeek(mode: Mode, days: DayIn[], rules: Rules, breaks: boo
 
   const worked = sorted.map((d) => ({ date: d.date, workedMin: dayWorked(d, breaks) }))
   const weekendOt = (d: { date: string; workedMin: number }) => (rules.weekendAllOt && isWeekend(d.date) ? d.workedMin : 0)
+  const base = () => worked.map((d) => ({ ...d, otMin: weekendOt(d) }))
 
-  // by the day: past the daily limit (and weekend days, if set)
-  const byDay = worked.map((d) => {
-    const w = weekendOt(d)
-    const ot = w || (rules.dailyMin != null ? Math.max(0, d.workedMin - rules.dailyMin) : 0)
-    return { ...d, otMin: ot }
-  })
+  /** Overtime past a limit across a group of days, counted from the last day back. */
+  function overLimit(out: ReturnType<typeof base>, idx: number[], limit: number) {
+    const ordinary = idx.reduce((t, i) => t + (out[i].otMin ? 0 : out[i].workedMin), 0)
+    let left = Math.max(0, ordinary - limit)
+    for (let k = idx.length - 1; k >= 0 && left > 0; k--) {
+      const d = out[idx[k]]
+      if (d.otMin) continue // weekend overtime already
+      const take = Math.min(left, d.workedMin)
+      d.otMin += take
+      left -= take
+    }
+    return out
+  }
 
-  // by the week: past the weekly limit, counted from the last day back (and weekend days, if set)
-  let left = 0
+  const options: ReturnType<typeof base>[] = []
+  if (rules.dailyMin != null) {
+    options.push(worked.map((d) => ({ ...d, otMin: weekendOt(d) || Math.max(0, d.workedMin - rules.dailyMin!) })))
+  }
   if (rules.weeklyMin != null) {
-    const ordinary = worked.reduce((t, d) => t + (weekendOt(d) ? 0 : d.workedMin), 0)
-    left = Math.max(0, ordinary - rules.weeklyMin)
+    const out = base()
+    const weeks = new Map<string, number[]>()
+    worked.forEach((d, i) => weeks.set(mondayOf(d.date), [...(weeks.get(mondayOf(d.date)) ?? []), i]))
+    for (const idx of weeks.values()) overLimit(out, idx, rules.weeklyMin)
+    options.push(out)
   }
-  const byWeek = worked.map((d) => ({ ...d, otMin: weekendOt(d) }))
-  for (let i = byWeek.length - 1; i >= 0 && left > 0; i--) {
-    if (weekendOt(byWeek[i])) continue
-    const take = Math.min(left, byWeek[i].workedMin)
-    byWeek[i].otMin += take
-    left -= take
-  }
+  if (rules.fortnightMin != null) options.push(overLimit(base(), worked.map((_, i) => i), rules.fortnightMin))
+  if (!options.length) options.push(base())
 
   const total = (xs: { otMin: number }[]) => xs.reduce((t, d) => t + d.otMin, 0)
-  const pick = rules.weeklyMin == null ? byDay : rules.dailyMin == null ? byWeek : total(byWeek) > total(byDay) ? byWeek : byDay
+  // the most overtime wins; on a tie, the earlier option (daily, then weekly, then fortnightly)
+  const pick = options.reduce((best, o) => (total(o) > total(best) ? o : best))
   return sum(pick.map((d) => ({ date: d.date, workedMin: d.workedMin, otMin: d.otMin, normalMin: d.workedMin - d.otMin })))
 }
+
 
 function sum(days: DayResult[]): WeekResult {
   return {
