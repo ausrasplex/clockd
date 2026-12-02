@@ -1,0 +1,252 @@
+// Clockd: workers fill in their week and press Send; it's emailed to payroll and kept here.
+//
+// Shape of the data:
+//   User (role ADMIN | WORKER) ── Timesheet (one per person per week) ── Day ── Entry (a job's hours)
+//                                     └─ History (sent, emailed, edited, sent back …)
+//   Invite (by email, as a worker or an admin)   Job (job / site list)   Settings (one row)
+//
+// Times and durations are whole minutes (Int): exact, no rounding. A start or finish is minutes after midnight.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  WORKER
+}
+
+enum EntryMode {
+  HOURS // start and finish per job; overtime worked out from the limits in Settings
+  TOTALS // normal and overtime hours typed per job
+}
+
+enum SheetStatus {
+  DRAFT
+  SENT // locked; emailed (or the email failed: see emailStatus)
+  SENT_BACK // an admin sent it back: unlocked for the worker to fix and send again
+}
+
+enum EmailStatus {
+  PENDING
+  DELIVERED
+  FAILED
+}
+
+// ---------- Better Auth ----------
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  role   Role    @default(WORKER)
+  active Boolean @default(true) // switched off: can't sign in; their timesheets stay
+
+  sessions       Session[]
+  accounts       Account[]
+  timesheets     Timesheet[]
+  history        History[]
+  invitesCreated Invite[]    @relation("InviteCreatedBy")
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ---------- Clockd ----------
+
+/// An emailed invite. The link carries a token; only its hash is stored. Works once, for 7 days.
+model Invite {
+  id          String    @id @default(cuid())
+  tokenHash   String    @unique
+  email       String
+  name        String?
+  role        Role      @default(WORKER)
+  createdById String?
+  createdBy   User?     @relation("InviteCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  cancelledAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([email])
+}
+
+/// A password reset link an admin makes for someone (sent to their email).
+model ResetLink {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+/// The job / site list people pick from.
+model Job {
+  id         String    @id @default(cuid())
+  code       String // J-2214
+  name       String // 18 Collins St fit-out
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  entries    Entry[]
+}
+
+/// Everything an admin sets, in one row (id 1).
+model Settings {
+  id Int @id @default(1)
+
+  entryMode       EntryMode @default(HOURS)
+  breaksEnabled   Boolean   @default(true)
+  defaultBreakMin Int       @default(30)
+  otDailyMin      Int?      @default(480) // overtime after this many minutes a day (null: no daily limit)
+  otWeeklyMin     Int?      @default(2280) // … or a week (38h)
+  weekendAllOt    Boolean   @default(false)
+
+  sendTo     String  @default("")
+  cc         String  @default("")
+  copyWorker Boolean @default(true)
+  attachPdf  Boolean @default(true)
+  attachCsv  Boolean @default(true)
+
+  smtpHost     String    @default("")
+  smtpPort     Int       @default(587)
+  smtpSecure   Boolean   @default(false) // true: TLS from the start (port 465); false: STARTTLS
+  smtpUser     String    @default("")
+  smtpPassEnc  String    @default("") // encrypted with BETTER_AUTH_SECRET (lib/secret.ts)
+  mailFrom     String    @default("") // timesheets@yourcompany.com.au
+  lastTestAt   DateTime?
+  lastTestOk   Boolean?
+  lastTestNote String?
+
+  updatedAt DateTime @updatedAt
+}
+
+/// One person's week. weekStart is the Monday (a date, no time).
+model Timesheet {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weekStart DateTime    @db.Date
+  status    SheetStatus @default(DRAFT)
+  mode      EntryMode   @default(HOURS) // the entry mode when it was started (kept if the setting changes)
+  breaks    Boolean     @default(true)
+
+  // worked out on every save, so lists and totals don't recalculate
+  totalMin  Int @default(0)
+  normalMin Int @default(0)
+  otMin     Int @default(0)
+
+  sentAt       DateTime?
+  amendedAt    DateTime?
+  sentBackAt   DateTime?
+  sendBackNote String?
+  emailStatus  EmailStatus?
+  emailError   String?
+
+  days    Day[]
+  history History[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, weekStart])
+  @@index([weekStart])
+  @@index([status])
+}
+
+model Day {
+  id          String    @id @default(cuid())
+  timesheetId String
+  timesheet   Timesheet @relation(fields: [timesheetId], references: [id], onDelete: Cascade)
+  date        DateTime  @db.Date
+  breakMin    Int       @default(0)
+  notes       String    @default("")
+  addons      String[] // "travel", "meal", "leave"
+  entries     Entry[]
+
+  @@unique([timesheetId, date])
+}
+
+/// A block of work on one job on one day.
+model Entry {
+  id        String  @id @default(cuid())
+  dayId     String
+  day       Day     @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  position  Int     @default(0)
+  jobId     String?
+  job       Job?    @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  jobLabel  String  @default("") // the job as it read when entered (kept if the job is renamed)
+  startMin  Int? // HOURS mode
+  finishMin Int?
+  normalMin Int? // TOTALS mode
+  otMin     Int?
+}
+
+model History {
+  id          String    @id @default(cuid())
+  timesheetId String
+  timesheet   Timesheet @relation(fields: [timesheetId], references: [id], onDelete: Cascade)
+  userId      String?
+  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  kind        String // sent, emailed, email_failed, edited, sent_back, resent
+  summary     String
+  createdAt   DateTime  @default(now())
+
+  @@index([timesheetId])
+}

@@ -1,0 +1,320 @@
+"use server"
+
+import { revalidatePath } from "next/cache"
+import { redirect } from "next/navigation"
+import { db } from "@/lib/db"
+import { requireAdmin } from "@/lib/dal"
+import { checkDay, describeChanges, jobOptions } from "@/lib/editor-data"
+import { dayShort, fromDb, parseHours, weekDates, weekRange } from "@/lib/hours"
+import { addresses, isEmail, MailError, sendMail } from "@/lib/mail"
+import { sendInviteEmail, sendResetEmail, simpleEmail, tellWorker } from "@/lib/notify"
+import { seal } from "@/lib/secret"
+import { emailSheet } from "@/lib/send"
+import { getSettings } from "@/lib/settings"
+import { newToken, hashToken } from "@/lib/tokens"
+import { INVITE_DAYS } from "@/lib/invites"
+import { loadSheet, logHistory, retotal, saveDay, type DayInput } from "@/lib/timesheets"
+import type { DayState } from "@/components/week/types"
+
+export type AdminState = { error?: string; ok?: string } | undefined
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim()
+const on = (f: FormData, k: string) => f.get(k) === "on"
+
+// ---------- timesheets ----------
+
+/** An admin's edit: saves every day, records what changed and why, emails payroll an AMENDED copy and tells the worker. */
+export async function amendSheet(sheetId: string, days: DayState[], reason: string, emailPayroll: boolean, tell: boolean) {
+  const me = await requireAdmin()
+  const sheet = await loadSheet(sheetId)
+  if (!sheet) return { error: "That timesheet doesn't exist." }
+  if (!reason.trim()) return { error: "Add a reason for the change." }
+  const dates = weekDates(fromDb(sheet.weekStart))
+  const jobs = new Map((await jobOptions()).map((j) => [j.id, j.label]))
+
+  const before = new Map<string, DayInput>()
+  for (const d of sheet.days) {
+    const input = checkDay(
+      {
+        date: fromDb(d.date),
+        breakMin: d.breakMin,
+        notes: d.notes,
+        addons: d.addons,
+        entries: d.entries.map((e) => ({
+          key: e.id,
+          jobId: e.jobId,
+          jobLabel: e.jobLabel,
+          start: e.startMin != null ? `${Math.floor(e.startMin / 60)}:${String(e.startMin % 60).padStart(2, "0")}` : "",
+          finish: e.finishMin != null ? `${Math.floor(e.finishMin / 60)}:${String(e.finishMin % 60).padStart(2, "0")}` : "",
+          normal: e.normalMin != null ? String(e.normalMin / 60) : "",
+          ot: e.otMin != null ? String(e.otMin / 60) : "",
+        })),
+      },
+      sheet.mode,
+      dates,
+      jobs
+    )
+    if (!("error" in input)) before.set(input.date, input)
+  }
+  const after = new Map<string, DayInput>()
+  for (const d of days) {
+    const input = checkDay(d, sheet.mode, dates, jobs)
+    if ("error" in input) return { error: `${dayShort(d.date)}: ${input.error}` }
+    after.set(input.date, input)
+  }
+
+  const changes = dates.flatMap((date) => describeChanges(before.get(date), after.get(date), sheet.mode, dayShort(date).split(" ")[0]))
+  if (!changes.length) return { error: "Nothing has changed." }
+
+  for (const date of dates) {
+    const a = after.get(date) ?? { date, breakMin: 0, notes: "", addons: [], entries: [] }
+    if (after.has(date) || before.has(date)) await saveDay(sheetId, a)
+  }
+  const previousSentAt = sheet.sentAt
+  const wasSent = sheet.status === "SENT"
+  await db.timesheet.update({ where: { id: sheetId }, data: wasSent ? { amendedAt: new Date() } : {} })
+  await logHistory(sheetId, me.id, "edited", `Edited by ${me.name}: ${changes.join("; ")}. Reason: ${reason}`)
+
+  const s = await getSettings()
+  if (wasSent && emailPayroll) await emailSheet(sheetId, { kind: "amended", changes, reason, previousSentAt }, me.id)
+  if (tell) {
+    try {
+      await tellWorker(s, sheet.user.email, sheetId, `Your timesheet for ${weekRange(fromDb(sheet.weekStart))} was changed`, [
+        `${me.name} changed your timesheet.`,
+        `What changed: ${changes.join("; ")}.`,
+        `Reason: ${reason}`,
+      ])
+    } catch {
+      // telling them is a courtesy; the change is saved either way
+    }
+  }
+  revalidatePath("/admin")
+  redirect(`/admin/timesheets/${sheetId}?saved=1`)
+}
+
+/** Sends a timesheet back: unlocks it for the worker, emails payroll to ignore it, and tells the worker what to fix. */
+export async function sendBack(sheetId: string, _: AdminState, f: FormData): Promise<AdminState> {
+  const me = await requireAdmin()
+  const note = str(f, "note").slice(0, 1000)
+  if (!note) return { error: "Say what needs fixing." }
+  const sheet = await loadSheet(sheetId)
+  if (!sheet || sheet.status !== "SENT") return { error: "Only a sent timesheet can be sent back." }
+  const previousSentAt = sheet.sentAt
+  await db.timesheet.update({ where: { id: sheetId }, data: { status: "SENT_BACK", sentBackAt: new Date(), sendBackNote: note } })
+  await logHistory(sheetId, me.id, "sent_back", `Sent back by ${me.name}: ${note}`)
+  if (sheet.emailStatus === "DELIVERED") await emailSheet(sheetId, { kind: "ignore", note, previousSentAt }, me.id)
+  try {
+    await tellWorker(await getSettings(), sheet.user.email, sheetId, `Your timesheet for ${weekRange(fromDb(sheet.weekStart))} needs a fix`, [
+      `${me.name} sent it back to you.`,
+      `What needs fixing: ${note}`,
+      "It's unlocked again. Change it and press Send.",
+    ])
+  } catch {
+    // they'll still see it on their home screen
+  }
+  revalidatePath("/admin")
+  redirect(`/admin/timesheets/${sheetId}?back=1`)
+}
+
+/** Emails a sent timesheet to payroll again (after a failure, say). */
+export async function resendSheet(sheetId: string): Promise<AdminState> {
+  const me = await requireAdmin()
+  const sheet = await loadSheet(sheetId)
+  if (!sheet || sheet.status !== "SENT") return { error: "Only a sent timesheet can be emailed." }
+  await logHistory(sheetId, me.id, "resent", `Resent by ${me.name}`)
+  const res = await emailSheet(sheetId, sheet.amendedAt ? { kind: "amended", changes: [], reason: "", previousSentAt: sheet.sentAt } : { kind: "sent" }, me.id)
+  revalidatePath(`/admin/timesheets/${sheetId}`)
+  revalidatePath("/admin")
+  return res.ok ? { ok: "Emailed." } : { error: res.error }
+}
+
+// ---------- people ----------
+
+async function lastAdminGuard(userId: string) {
+  const target = await db.user.findUnique({ where: { id: userId } })
+  if (!target) return { error: "That person doesn't exist." } as const
+  if (target.role === "ADMIN") {
+    const admins = await db.user.count({ where: { role: "ADMIN", active: true } })
+    if (admins <= 1 && target.active) return { error: "There has to be at least one admin." } as const
+  }
+  return { target } as const
+}
+
+export async function invite(_: AdminState, f: FormData): Promise<AdminState> {
+  const me = await requireAdmin()
+  const email = str(f, "email").toLowerCase()
+  const name = str(f, "name").slice(0, 100)
+  const role = str(f, "role") === "ADMIN" ? "ADMIN" : "WORKER"
+  if (!isEmail(email)) return { error: "Enter an email address." }
+  if (await db.user.findUnique({ where: { email } })) return { error: "That person already has an account." }
+  const s = await getSettings()
+  const token = newToken()
+  // one waiting invite per address: a new one replaces any before it
+  await db.invite.updateMany({ where: { email, usedAt: null, cancelledAt: null }, data: { cancelledAt: new Date() } })
+  const inv = await db.invite.create({
+    data: { email, name: name || null, role, tokenHash: hashToken(token), createdById: me.id, expiresAt: new Date(Date.now() + INVITE_DAYS * 864e5) },
+  })
+  try {
+    await sendInviteEmail(s, email, token, role, me.name)
+  } catch (e) {
+    await db.invite.update({ where: { id: inv.id }, data: { cancelledAt: new Date() } })
+    return { error: e instanceof MailError ? `The invite email couldn't be sent: ${e.message}` : "The invite email couldn't be sent." }
+  }
+  revalidatePath("/admin/people")
+  return { ok: `Invite sent to ${email}.` }
+}
+
+export async function resendInvite(inviteId: string): Promise<AdminState> {
+  const me = await requireAdmin()
+  const old = await db.invite.findUnique({ where: { id: inviteId } })
+  if (!old || old.usedAt) return { error: "That invite has already been used." }
+  const token = newToken()
+  await db.invite.update({ where: { id: inviteId }, data: { tokenHash: hashToken(token), cancelledAt: null, expiresAt: new Date(Date.now() + INVITE_DAYS * 864e5) } })
+  try {
+    await sendInviteEmail(await getSettings(), old.email, token, old.role, me.name)
+  } catch (e) {
+    return { error: e instanceof MailError ? e.message : "The email couldn't be sent." }
+  }
+  revalidatePath("/admin/people")
+  return { ok: `Sent again to ${old.email}.` }
+}
+
+export async function cancelInvite(inviteId: string) {
+  await requireAdmin()
+  await db.invite.updateMany({ where: { id: inviteId, usedAt: null }, data: { cancelledAt: new Date() } })
+  revalidatePath("/admin/people")
+}
+
+export async function setRole(userId: string, role: "ADMIN" | "WORKER"): Promise<AdminState> {
+  await requireAdmin()
+  if (role === "WORKER") {
+    const g = await lastAdminGuard(userId)
+    if ("error" in g) return { error: g.error }
+  }
+  await db.user.update({ where: { id: userId }, data: { role } })
+  revalidatePath("/admin/people")
+  return { ok: role === "ADMIN" ? "Made an admin." : "Made a worker." }
+}
+
+export async function setActive(userId: string, active: boolean): Promise<AdminState> {
+  const me = await requireAdmin()
+  if (!active) {
+    if (userId === me.id) return { error: "You can't switch yourself off." }
+    const g = await lastAdminGuard(userId)
+    if ("error" in g) return { error: g.error }
+    await db.session.deleteMany({ where: { userId } })
+  }
+  await db.user.update({ where: { id: userId }, data: { active } })
+  revalidatePath("/admin/people")
+  return { ok: active ? "Switched on." : "Switched off. Their timesheets stay." }
+}
+
+export async function sendReset(userId: string): Promise<AdminState> {
+  await requireAdmin()
+  const user = await db.user.findUnique({ where: { id: userId } })
+  if (!user) return { error: "That person doesn't exist." }
+  const token = newToken()
+  await db.resetLink.create({ data: { userId, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + 864e5) } })
+  try {
+    await sendResetEmail(await getSettings(), user.email, token)
+  } catch (e) {
+    return { error: e instanceof MailError ? e.message : "The email couldn't be sent." }
+  }
+  return { ok: `Reset link sent to ${user.email}.` }
+}
+
+// ---------- jobs ----------
+
+export async function addJob(_: AdminState, f: FormData): Promise<AdminState> {
+  await requireAdmin()
+  const code = str(f, "code").slice(0, 40)
+  const name = str(f, "name").slice(0, 160)
+  if (!code && !name) return { error: "Add a job number or a name." }
+  await db.job.create({ data: { code, name } })
+  revalidatePath("/admin/jobs")
+  return { ok: "Added." }
+}
+
+export async function archiveJob(jobId: string, archived: boolean) {
+  await requireAdmin()
+  await db.job.update({ where: { id: jobId }, data: { archivedAt: archived ? new Date() : null } })
+  revalidatePath("/admin/jobs")
+}
+
+// ---------- settings ----------
+
+export async function saveEmailSettings(_: AdminState, f: FormData): Promise<AdminState> {
+  await requireAdmin()
+  const sendTo = addresses(str(f, "sendTo"))
+  const cc = addresses(str(f, "cc"))
+  if (!sendTo.length) return { error: "Add the address timesheets are sent to." }
+  if ([...sendTo, ...cc].some((a) => !isEmail(a))) return { error: "One of the addresses doesn't look right." }
+  const port = Number(str(f, "smtpPort") || 587)
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return { error: "The SMTP port should be a number like 587 or 465." }
+  const mailFrom = str(f, "mailFrom")
+  if (mailFrom && !isEmail(mailFrom)) return { error: "The From address doesn't look right." }
+  const pass = String(f.get("smtpPass") ?? "")
+  await db.settings.update({
+    where: { id: 1 },
+    data: {
+      sendTo: sendTo.join(", "),
+      cc: cc.join(", "),
+      copyWorker: on(f, "copyWorker"),
+      attachPdf: on(f, "attachPdf"),
+      attachCsv: on(f, "attachCsv"),
+      smtpHost: str(f, "smtpHost"),
+      smtpPort: port,
+      smtpSecure: on(f, "smtpSecure"),
+      smtpUser: str(f, "smtpUser"),
+      mailFrom,
+      // a blank password box keeps the saved one; "clear" removes it
+      ...(on(f, "clearPass") ? { smtpPassEnc: "" } : pass ? { smtpPassEnc: seal(pass) } : {}),
+    },
+  })
+  revalidatePath("/admin/settings")
+  return { ok: "Saved." }
+}
+
+export async function sendTestEmail(): Promise<AdminState> {
+  const me = await requireAdmin()
+  const s = await getSettings()
+  const m = simpleEmail({ title: "Clockd can send email", lines: ["This is a test from Settings › Email. Timesheets will be sent the same way."] })
+  try {
+    await sendMail(s, { to: me.email, subject: "Clockd test email", ...m })
+  } catch (e) {
+    const note = e instanceof Error ? e.message : String(e)
+    await db.settings.update({ where: { id: 1 }, data: { lastTestAt: new Date(), lastTestOk: false, lastTestNote: note.slice(0, 300) } })
+    revalidatePath("/admin/settings")
+    return { error: `It didn't send: ${note}` }
+  }
+  await db.settings.update({ where: { id: 1 }, data: { lastTestAt: new Date(), lastTestOk: true, lastTestNote: null } })
+  revalidatePath("/admin/settings")
+  return { ok: `Test sent to ${me.email}.` }
+}
+
+export async function saveFieldSettings(_: AdminState, f: FormData): Promise<AdminState> {
+  await requireAdmin()
+  const mode = str(f, "entryMode") === "TOTALS" ? "TOTALS" : "HOURS"
+  const limit = (k: string) => {
+    const v = str(f, k)
+    if (!v) return null
+    const m = parseHours(v)
+    return m == null ? undefined : m
+  }
+  const daily = limit("otDaily")
+  const weekly = limit("otWeekly")
+  if (daily === undefined || weekly === undefined) return { error: "Use hours like 8 or 7.6 for the overtime limits." }
+  const defaultBreakMin = Math.round(Number(str(f, "defaultBreakMin") || 0))
+  if (!(defaultBreakMin >= 0 && defaultBreakMin <= 240)) return { error: "The default break should be between 0 and 240 minutes." }
+  await db.settings.update({
+    where: { id: 1 },
+    data: { entryMode: mode, breaksEnabled: on(f, "breaksEnabled"), defaultBreakMin, otDailyMin: daily, otWeeklyMin: weekly, weekendAllOt: on(f, "weekendAllOt") },
+  })
+  // drafts not yet touched follow the new way of entering hours; ones with hours keep theirs
+  await db.timesheet.updateMany({ where: { status: "DRAFT", days: { none: {} } }, data: { mode, breaks: on(f, "breaksEnabled") } })
+  await db.timesheet.updateMany({ where: { status: { in: ["DRAFT", "SENT_BACK"] } }, data: { breaks: on(f, "breaksEnabled") } })
+  const open = await db.timesheet.findMany({ where: { status: { in: ["DRAFT", "SENT_BACK"] } }, select: { id: true } })
+  for (const t of open) await retotal(t.id)
+  revalidatePath("/admin/settings")
+  return { ok: "Saved." }
+}

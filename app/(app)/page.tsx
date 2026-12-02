@@ -1,0 +1,98 @@
+import Link from "next/link"
+import { ChevronRight, Mail, TriangleAlert } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Hero, Tile } from "@/components/shell/hero"
+import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
+import { StatusPill } from "@/components/status"
+import { db } from "@/lib/db"
+import { requireUser } from "@/lib/dal"
+import { dayLong, fromDb, hoursLabel, mondayOf, today, toDb, weekRange } from "@/lib/hours"
+import { sheetFor, totalsOf } from "@/lib/timesheets"
+import { when } from "@/lib/email-html"
+
+export const metadata = { title: "Clockd" }
+
+export default async function HomePage() {
+  const me = await requireUser()
+  const now = today()
+  const monday = mondayOf(now)
+  const sheet = await sheetFor(me.id, monday)
+  const t = await totalsOf(sheet)
+  const sentBack = await db.timesheet.findMany({ where: { userId: me.id, status: "SENT_BACK" }, orderBy: { weekStart: "desc" } })
+  const past = await db.timesheet.findMany({
+    where: { userId: me.id, weekStart: { lt: toDb(monday) }, status: { not: "DRAFT" } },
+    orderBy: { weekStart: "desc" },
+    take: 4,
+  })
+  const days = sheet.days.filter((d) => d.entries.length).length
+  const jobs = new Set(sheet.days.flatMap((d) => d.entries.map((e) => e.jobId ?? e.jobLabel))).size
+  const sent = sheet.status === "SENT"
+
+  return (
+    <>
+      <PageHeader title={`Hi, ${me.name.split(" ")[0]}`} subtitle={dayLong(now)} />
+      <PageBody>
+        {sentBack.map((s) => (
+          <section key={s.id} className="flex flex-col gap-2.5 rounded-3xl bg-danger-soft p-5">
+            <p className="text-xs font-extrabold tracking-[0.08em] text-danger uppercase">Sent back by an admin</p>
+            <p className="text-[20px] font-extrabold">Week of {weekRange(fromDb(s.weekStart))} needs a fix</p>
+            {s.sendBackNote ? <p className="rounded-xl bg-surface px-3.5 py-3 text-sm">“{s.sendBackNote}”</p> : null}
+            <p className="text-xs text-muted-foreground">It&apos;s unlocked again. Change it and press Send.</p>
+            <Button asChild>
+              <Link href={`/week?w=${fromDb(s.weekStart)}`}>Fix and resend</Link>
+            </Button>
+          </section>
+        ))}
+
+        <Hero
+          eyebrow={`Week of ${weekRange(monday)}`}
+          title={sent ? "Sent. Nice work." : days ? `Draft started. ${days} ${days === 1 ? "day" : "days"} logged.` : "Nothing logged yet this week."}
+          line={sent ? `Sent ${sheet.sentAt ? when(sheet.sentAt) : ""}.` : "Fill in the rest of the week, then press Send."}
+          action={
+            <Button asChild variant="secondary" className="bg-surface text-ink">
+              <Link href={sent ? `/timesheets/${sheet.id}` : "/week"}>
+                {sent ? "See what was sent" : days ? "Continue this week" : "Start this week"}
+                <ChevronRight />
+              </Link>
+            </Button>
+          }
+        >
+          <Tile tone="a1" label="This week" value={hoursLabel(t.totalMin)} />
+          <Tile tone="a2" label="Overtime" value={hoursLabel(t.otMin)} />
+          <Tile tone="a3" label="Jobs" value={String(jobs)} />
+        </Hero>
+
+        <Panel
+          title="My timesheets"
+          action={
+            <Link href="/timesheets" className="text-[13px] font-bold text-muted-foreground hover:text-ink">
+              See all
+            </Link>
+          }
+        >
+          {past.length ? (
+            <ul className="flex flex-col">
+              {past.map((s) => (
+                <li key={s.id} className="border-t border-line first:border-t-0">
+                  <Link href={`/timesheets/${s.id}`} className="lift flex items-center gap-3 py-3">
+                    <span className="flex size-10 flex-none items-center justify-center rounded-full bg-surface2">
+                      {s.emailStatus === "FAILED" ? <TriangleAlert className="size-5 text-danger" /> : <Mail className="size-5" />}
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="text-[15px] font-bold">{weekRange(fromDb(s.weekStart))}</span>
+                      <span className="text-xs text-muted-foreground">{s.sentAt ? `Sent ${when(s.sentAt)}` : ""}</span>
+                    </span>
+                    <StatusPill sheet={s} className="hidden sm:inline-flex" />
+                    <span className="text-[15px] font-extrabold tabular-nums">{hoursLabel(s.totalMin)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">Timesheets you send show up here.</p>
+          )}
+        </Panel>
+      </PageBody>
+    </>
+  )
+}

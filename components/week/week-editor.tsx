@@ -1,0 +1,482 @@
+"use client"
+
+import { useEffect, useMemo, useRef, useState, useTransition } from "react"
+import { cn } from "cn"
+import { toast } from "sonner"
+import { Check, ChevronDown, Copy, Loader2, Plus, Send, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { computeWeek, dayLong, hoursLabel, isWeekend, parseHours, parseTime, showHours, weekDates, weekday, type DayIn } from "@/lib/hours"
+import type { DayState, EditorSetup, EntryState } from "./types"
+
+// The week, one card per day. Mon–Fri always show; Saturday and Sunday are optional.
+// Workers' changes save as they type (a day at a time). Admins edit the lot and save once, with a reason.
+
+const ADDONS = [
+  { id: "travel", label: "Travel" },
+  { id: "meal", label: "Meal allowance" },
+  { id: "leave", label: "Sick / leave" },
+]
+const TONES = ["bg-a1", "bg-a2", "bg-a3"]
+const DAY = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+
+let keySeq = 0
+const newKey = () => `n${++keySeq}`
+
+type Props = {
+  setup: EditorSetup
+  sendTo?: string
+  /** Worker: saves a day as it changes. */
+  saveDay?: (sheetId: string, day: DayState) => Promise<{ ok?: true; error?: string }>
+  /** Worker: the Send button. */
+  send?: (sheetId: string) => Promise<{ error?: string } | void>
+  /** Admin: saves every day at once, with a reason. */
+  adminSave?: (sheetId: string, days: DayState[], reason: string, emailPayroll: boolean, tellWorker: boolean) => Promise<{ error?: string } | void>
+  initialOpen?: string | null
+}
+
+export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpen }: Props) {
+  const dates = weekDates(setup.monday)
+  const [days, setDays] = useState<Record<string, DayState>>(() => Object.fromEntries(setup.days.map((d) => [d.date, d])))
+  const [open, setOpen] = useState<string | null>(initialOpen ?? null)
+  const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "error">("idle")
+  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
+  const admin = !!adminSave
+  const [changed, setChanged] = useState(false)
+
+  const totals = useMemo(() => {
+    const ins: DayIn[] = Object.values(days).map((d) => ({
+      date: d.date,
+      breakMin: d.breakMin,
+      entries: d.entries.map((e) => ({ startMin: parseTime(e.start), finishMin: parseTime(e.finish), normalMin: parseHours(e.normal) ?? 0, otMin: parseHours(e.ot) ?? 0 })),
+    }))
+    return computeWeek(setup.mode, ins, setup.rules, setup.breaks)
+  }, [days, setup.mode, setup.rules, setup.breaks])
+  const dayTotal = (date: string) => totals.days.find((d) => d.date === date)
+
+  function update(date: string, fn: (d: DayState) => DayState) {
+    setDays((all) => {
+      const cur = all[date] ?? { date, breakMin: setup.breaks && setup.mode === "HOURS" ? setup.defaultBreakMin : 0, notes: "", addons: [], entries: [] }
+      const next = fn(cur)
+      if (saveDay) queueSave(next)
+      return { ...all, [date]: next }
+    })
+    setChanged(true)
+  }
+
+  function queueSave(day: DayState) {
+    clearTimeout(timers.current[day.date])
+    setSaving("saving")
+    timers.current[day.date] = setTimeout(async () => {
+      const res = await saveDay!(setup.sheetId, day)
+      if (res?.error) {
+        setSaving("error")
+        toast.error(res.error)
+      } else setSaving("saved")
+    }, 700)
+  }
+
+  // save anything still waiting before the page is left
+  useEffect(() => {
+    const t = timers.current
+    return () => Object.values(t).forEach(clearTimeout)
+  }, [])
+
+  function startDay(date: string) {
+    if (!days[date]?.entries.length) update(date, (d) => ({ ...d, entries: d.entries.length ? d.entries : [blankEntry(lastJob(days, date))] }))
+    setOpen(date)
+  }
+
+  function copyYesterday(date: string) {
+    const prev = dates.slice(0, dates.indexOf(date)).reverse().find((d) => days[d]?.entries.length)
+    if (!prev) return toast("Nothing earlier this week to copy.")
+    const p = days[prev]
+    update(date, (d) => ({ ...d, breakMin: p.breakMin, addons: [...p.addons], entries: p.entries.map((e) => ({ ...e, key: newKey() })) }))
+  }
+
+  const filled = dates.filter((d) => days[d]?.entries.length)
+
+  return (
+    <div className="flex flex-col gap-3">
+      {dates.map((date) => {
+        const d = days[date]
+        const isOpen = open === date
+        const t = dayTotal(date)
+        const weekend = isWeekend(date)
+        if (isOpen && d) {
+          return (
+            <DayEditor
+              key={date}
+              day={d}
+              setup={setup}
+              total={t?.workedMin ?? 0}
+              ot={t?.otMin ?? 0}
+              onChange={(fn) => update(date, fn)}
+              onClose={() => setOpen(null)}
+              onCopy={weekday(date) > 0 ? () => copyYesterday(date) : undefined}
+            />
+          )
+        }
+        if (d?.entries.length) {
+          return (
+            <button
+              key={date}
+              type="button"
+              onClick={() => setOpen(date)}
+              className="lift flex cursor-pointer items-center gap-3 rounded-xl bg-surface px-3.5 py-3 text-left"
+            >
+              <DateBadge date={date} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-[15px] font-bold">{d.entries.map((e) => e.jobLabel || "No job").join(", ")}</span>
+                <span className="truncate text-xs text-muted-foreground">{summary(d, setup, t?.otMin ?? 0)}</span>
+              </span>
+              <span className="text-[15px] font-extrabold tabular-nums">{hoursLabel(t?.workedMin ?? 0)}</span>
+            </button>
+          )
+        }
+        return (
+          <button
+            key={date}
+            type="button"
+            onClick={() => startDay(date)}
+            className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_14%,transparent)] px-3.5 py-3 text-left hover:bg-surface"
+          >
+            <DateBadge date={date} plain />
+            <span className="flex-1 text-sm font-bold text-muted-foreground">{weekend ? "Add hours (optional)" : "Add hours"}</span>
+            <Plus className="size-5 text-muted-foreground" />
+          </button>
+        )
+      })}
+
+      <div className="sticky bottom-[76px] z-10 mt-2 flex flex-col gap-3 rounded-3xl bg-surface p-4 shadow-[0_-8px_24px_rgba(31,28,59,0.08)] desk:bottom-4">
+        <div className="flex items-end justify-between gap-3">
+          <span className="flex flex-col">
+            <span className="text-xs font-bold text-muted-foreground">Week total</span>
+            <span className="text-[26px] font-extrabold tabular-nums">{hoursLabel(totals.totalMin)}</span>
+            <span className="text-xs text-muted-foreground">
+              {filled.length} {filled.length === 1 ? "day" : "days"} · {showHours(totals.otMin)}h overtime
+            </span>
+          </span>
+          {saveDay ? (
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground" aria-live="polite">
+              {saving === "saving" ? <Loader2 className="size-3.5 animate-spin" /> : saving === "saved" ? <Check className="size-3.5" /> : null}
+              {saving === "saving" ? "Saving" : saving === "saved" ? "Saved" : saving === "error" ? "Not saved" : "Saves as you go"}
+            </span>
+          ) : null}
+        </div>
+        {send ? <SendBar sheetId={setup.sheetId} sendTo={sendTo} send={send} waiting={saving === "saving"} disabled={!filled.length} /> : null}
+        {admin ? <AdminBar sheetId={setup.sheetId} days={days} changed={changed} save={adminSave!} /> : null}
+      </div>
+    </div>
+  )
+}
+
+function SendBar({ sheetId, sendTo, send, waiting, disabled }: { sheetId: string; sendTo?: string; send: Props["send"]; waiting: boolean; disabled: boolean }) {
+  const [pending, start] = useTransition()
+  const [confirm, setConfirm] = useState(false)
+  return (
+    <>
+      {confirm ? (
+        <p className="rounded-xl bg-t3 px-3.5 py-3 text-sm font-semibold">
+          Send this week to {sendTo || "payroll"}? It locks once sent; an admin can still change it.
+        </p>
+      ) : null}
+      <div className="flex gap-2">
+        {confirm ? (
+          <Button variant="outline" className="flex-1" onClick={() => setConfirm(false)} disabled={pending}>
+            Not yet
+          </Button>
+        ) : null}
+        <Button
+          className="flex-[2] text-base"
+          disabled={disabled || pending || waiting}
+          onClick={() => {
+            if (!confirm) return setConfirm(true)
+            start(async () => {
+              const res = await send!(sheetId)
+              if (res && "error" in res && res.error) toast.error(res.error)
+            })
+          }}
+        >
+          {pending ? <Loader2 className="animate-spin" /> : <Send className="text-a3" />}
+          {confirm ? "Yes, send it" : "Send timesheet"}
+        </Button>
+      </div>
+      {!confirm && sendTo ? <p className="-mt-1 text-center text-xs text-muted-foreground">Goes to {sendTo}</p> : null}
+    </>
+  )
+}
+
+function AdminBar({ sheetId, days, changed, save }: { sheetId: string; days: Record<string, DayState>; changed: boolean; save: NonNullable<Props["adminSave"]> }) {
+  const [reason, setReason] = useState("")
+  const [emailPayroll, setEmailPayroll] = useState(true)
+  const [tell, setTell] = useState(true)
+  const [pending, start] = useTransition()
+  return (
+    <div className="flex flex-col gap-3">
+      <label className="flex flex-col gap-1.5 text-xs font-bold">
+        Reason for the change (they see this)
+        <input
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="e.g. Site sign-out sheet shows a 3:30 pm finish"
+          className="h-12 rounded-md border border-line bg-surface2 px-3.5 text-base font-medium outline-none focus-visible:border-sel focus-visible:ring-2 focus-visible:ring-sel-soft"
+        />
+      </label>
+      <label className="flex items-center gap-2.5 text-[13px] font-semibold">
+        <input type="checkbox" checked={emailPayroll} onChange={(e) => setEmailPayroll(e.target.checked)} className="size-[18px] accent-primary" />
+        Email payroll the corrected timesheet, marked AMENDED
+      </label>
+      <label className="flex items-center gap-2.5 text-[13px] font-semibold">
+        <input type="checkbox" checked={tell} onChange={(e) => setTell(e.target.checked)} className="size-[18px] accent-primary" />
+        Tell them it was changed
+      </label>
+      <Button
+        disabled={!changed || !reason.trim() || pending}
+        onClick={() =>
+          start(async () => {
+            const res = await save(sheetId, Object.values(days), reason.trim(), emailPayroll, tell)
+            if (res && "error" in res && res.error) toast.error(res.error)
+          })
+        }
+      >
+        {pending ? <Loader2 className="animate-spin" /> : null}
+        Save changes
+      </Button>
+    </div>
+  )
+}
+
+function DateBadge({ date, plain }: { date: string; plain?: boolean }) {
+  return (
+    <span className={cn("flex w-11 flex-none flex-col items-center rounded-md py-1.5", !plain && "bg-surface2")}>
+      <span className="text-[11px] font-bold text-muted-foreground">{DAY[weekday(date)]}</span>
+      <span className="text-[17px] font-extrabold">{Number(date.slice(8))}</span>
+    </span>
+  )
+}
+
+function summary(d: DayState, setup: EditorSetup, otMin: number) {
+  if (setup.mode === "TOTALS") {
+    const n = d.entries.reduce((t, e) => t + (parseHours(e.normal) ?? 0), 0)
+    const o = d.entries.reduce((t, e) => t + (parseHours(e.ot) ?? 0), 0)
+    return `${showHours(n)} normal${o ? ` · ${showHours(o)} overtime` : ""}`
+  }
+  const starts = d.entries.map((e) => parseTime(e.start)).filter((x): x is number => x != null)
+  const finishes = d.entries.map((e) => parseTime(e.finish)).filter((x): x is number => x != null)
+  const range = starts.length && finishes.length ? `${fmt(Math.min(...starts))} – ${fmt(Math.max(...finishes))}` : "Times to fill in"
+  return [range, setup.breaks && d.breakMin ? `${d.breakMin} min break` : "", otMin ? `${showHours(otMin)}h overtime` : ""].filter(Boolean).join(" · ")
+}
+const fmt = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`
+
+function blankEntry(job?: { jobId: string | null; jobLabel: string }): EntryState {
+  return { key: newKey(), jobId: job?.jobId ?? null, jobLabel: job?.jobLabel ?? "", start: "", finish: "", normal: "", ot: "" }
+}
+
+/** The job used most recently before this day, to start a new day on. */
+function lastJob(days: Record<string, DayState>, date: string) {
+  const before = Object.values(days)
+    .filter((d) => d.date < date && d.entries.length)
+    .sort((a, b) => b.date.localeCompare(a.date))[0]
+  const e = before?.entries.at(-1)
+  return e ? { jobId: e.jobId, jobLabel: e.jobLabel } : undefined
+}
+
+function DayEditor({
+  day,
+  setup,
+  total,
+  ot,
+  onChange,
+  onClose,
+  onCopy,
+}: {
+  day: DayState
+  setup: EditorSetup
+  total: number
+  ot: number
+  onChange: (fn: (d: DayState) => DayState) => void
+  onClose: () => void
+  onCopy?: () => void
+}) {
+  const hours = setup.mode === "HOURS"
+  const setEntry = (key: string, patch: Partial<EntryState>) => onChange((d) => ({ ...d, entries: d.entries.map((e) => (e.key === key ? { ...e, ...patch } : e)) }))
+  const entryHours = (e: EntryState) => {
+    if (!hours) return (parseHours(e.normal) ?? 0) + (parseHours(e.ot) ?? 0)
+    const s = parseTime(e.start)
+    const f = parseTime(e.finish)
+    return s != null && f != null ? (f >= s ? f - s : f + 1440 - s) : 0
+  }
+
+  return (
+    <section className="flex flex-col gap-3 rounded-3xl bg-surface p-4 ring-2 ring-a1" aria-label={dayLong(day.date)}>
+      <div className="flex items-center gap-2">
+        <h2 className="flex-1 text-base font-extrabold">{dayLong(day.date)}</h2>
+        <span className="rounded-full bg-a3 px-2.5 py-1 text-xs font-extrabold text-on-a tabular-nums">{hoursLabel(total)}</span>
+        <Button variant="ghost" size="icon-sm" aria-label="Close this day" onClick={onClose}>
+          <ChevronDown className="rotate-180" />
+        </Button>
+      </div>
+
+      {day.entries.map((e, i) => (
+        <div key={e.key} className="flex flex-col gap-2.5 rounded-xl bg-surface2 p-3">
+          <div className="flex items-center gap-2">
+            <span className={cn("flex size-[26px] flex-none items-center justify-center rounded-full text-xs font-extrabold text-on-a", TONES[i % 3])}>{i + 1}</span>
+            <span className="flex-1 text-[13px] font-extrabold">Job {i + 1}</span>
+            <span className="text-[13px] font-extrabold tabular-nums">{hoursLabel(entryHours(e))}</span>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={`Remove job ${i + 1}`}
+              onClick={() => onChange((d) => ({ ...d, entries: d.entries.filter((x) => x.key !== e.key) }))}
+            >
+              <X />
+            </Button>
+          </div>
+          <JobPicker entry={e} jobs={setup.jobs} onPick={(jobId, jobLabel) => setEntry(e.key, { jobId, jobLabel })} />
+          <div className="grid grid-cols-2 gap-2">
+            {hours ? (
+              <>
+                <Field label="Start">
+                  <input type="time" value={e.start} onChange={(x) => setEntry(e.key, { start: x.target.value })} className={INPUT} />
+                </Field>
+                <Field label="Finish">
+                  <input type="time" value={e.finish} onChange={(x) => setEntry(e.key, { finish: x.target.value })} className={INPUT} />
+                </Field>
+              </>
+            ) : (
+              <>
+                <Field label="Normal hours">
+                  <input inputMode="decimal" placeholder="0" value={e.normal} onChange={(x) => setEntry(e.key, { normal: x.target.value })} className={INPUT} />
+                </Field>
+                <Field label="Overtime hours">
+                  <input inputMode="decimal" placeholder="0" value={e.ot} onChange={(x) => setEntry(e.key, { ot: x.target.value })} className={INPUT} />
+                </Field>
+              </>
+            )}
+          </div>
+        </div>
+      ))}
+
+      <button
+        type="button"
+        onClick={() => onChange((d) => ({ ...d, entries: [...d.entries, blankEntry()] }))}
+        className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_14%,transparent)] text-sm font-bold hover:bg-surface2"
+      >
+        <Plus className="size-[18px]" />
+        Add {day.entries.length ? "another" : "a"} job
+      </button>
+
+      {hours && setup.breaks ? (
+        <label className="flex items-center gap-3">
+          <span className="flex flex-1 flex-col">
+            <span className="text-[13px] font-extrabold">Break for the day</span>
+            <span className="text-xs text-muted-foreground">Taken off the day&apos;s total</span>
+          </span>
+          <select
+            value={day.breakMin}
+            onChange={(x) => onChange((d) => ({ ...d, breakMin: Number(x.target.value) }))}
+            className={cn(INPUT, "w-32")}
+          >
+            {[0, 15, 20, 30, 45, 60, 90].concat(BREAKS_EXTRA(day.breakMin)).map((m) => (
+              <option key={m} value={m}>
+                {m ? `${m} min` : "No break"}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+
+      <div className="flex flex-col gap-2">
+        <span className="text-xs font-bold text-muted-foreground">Add-ons</span>
+        <div className="flex flex-wrap gap-2">
+          {ADDONS.map((a) => {
+            const on = day.addons.includes(a.id)
+            return (
+              <button
+                key={a.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => onChange((d) => ({ ...d, addons: on ? d.addons.filter((x) => x !== a.id) : [...d.addons, a.id] }))}
+                className={cn("min-h-9 cursor-pointer rounded-full px-3.5 text-[13px] font-bold", on ? "bg-primary text-primary-foreground" : "border border-outline bg-surface hover:bg-surface2")}
+              >
+                {a.label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      <Field label="Notes">
+        <textarea rows={2} value={day.notes} onChange={(x) => onChange((d) => ({ ...d, notes: x.target.value }))} className={cn(INPUT, "h-auto resize-none py-2.5")} />
+      </Field>
+
+      {ot ? <p className="text-xs font-semibold text-muted-foreground">{showHours(ot)}h of this day counts as overtime.</p> : null}
+
+      <div className="flex gap-2">
+        {onCopy ? (
+          <Button variant="outline" className="flex-1" onClick={onCopy}>
+            <Copy />
+            Copy the day before
+          </Button>
+        ) : null}
+        <Button variant="secondary" className="flex-1" onClick={onClose}>
+          Done
+        </Button>
+      </div>
+    </section>
+  )
+}
+
+const BREAKS_EXTRA = (m: number) => ([0, 15, 20, 30, 45, 60, 90].includes(m) ? [] : [m])
+
+const INPUT =
+  "h-12 w-full min-w-0 rounded-md border border-[color-mix(in_srgb,var(--ink)_20%,transparent)] bg-surface px-3 text-base text-ink outline-none focus-visible:border-sel focus-visible:ring-2 focus-visible:ring-sel-soft"
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="flex min-w-0 flex-col gap-1.5 text-xs font-bold">
+      {label}
+      {children}
+    </label>
+  )
+}
+
+/** Pick from the job list, or type one in when it isn't there. */
+function JobPicker({ entry, jobs, onPick }: { entry: EntryState; jobs: EditorSetup["jobs"]; onPick: (jobId: string | null, label: string) => void }) {
+  const [typing, setTyping] = useState(!entry.jobId && (!!entry.jobLabel || !jobs.length))
+  if (typing || !jobs.length) {
+    return (
+      <Field label="Job / site">
+        <span className="flex gap-2">
+          <input value={entry.jobLabel} onChange={(x) => onPick(null, x.target.value)} placeholder="Job number or site" className={INPUT} />
+          {jobs.length ? (
+            <Button variant="outline" size="sm" onClick={() => setTyping(false)}>
+              List
+            </Button>
+          ) : null}
+        </span>
+      </Field>
+    )
+  }
+  return (
+    <Field label="Job / site">
+      <select
+        value={entry.jobId ?? ""}
+        onChange={(x) => {
+          if (x.target.value === "__other") return setTyping(true)
+          const j = jobs.find((j) => j.id === x.target.value)
+          onPick(j?.id ?? null, j?.label ?? "")
+        }}
+        className={INPUT}
+      >
+        <option value="">Choose a job…</option>
+        {jobs.map((j) => (
+          <option key={j.id} value={j.id}>
+            {j.label}
+          </option>
+        ))}
+        <option value="__other">Not listed: type it in</option>
+      </select>
+    </Field>
+  )
+}

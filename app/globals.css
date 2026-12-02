@@ -1,0 +1,219 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * Clockd design system: the Soft look shared with Grid, Docket and Folio (Folio's Lilac theme).
+ * Every component reads the tokens below. Dark mode: class "dark" on <html>.
+ * The shadcn variables (--background, --primary, …) are mapped onto the Folio tokens at the bottom,
+ * so stock shadcn/Radix components pick up the theme too.
+ */
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  /* Folio tokens as Tailwind colours: bg-surface, text-ink, bg-a1, bg-hero, ring-sel … */
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface2: var(--surface2);
+  --color-ink: var(--ink);
+  --color-line: var(--line);
+  --color-hero: var(--hero);
+  --color-hero-ink: var(--heroInk);
+  --color-hero-muted: var(--heroMuted);
+  --color-a1: var(--a1);
+  --color-a2: var(--a2);
+  --color-a3: var(--a3);
+  --color-t1: var(--t1);
+  --color-t2: var(--t2);
+  --color-t3: var(--t3);
+  --color-on-a: var(--onA);
+  --color-on-a-muted: var(--onAMuted);
+  --color-sel: var(--sel);
+  --color-sel-soft: var(--selSoft);
+  /* Folio's "base" (chart baseline grey) is named baseline here: --color-base would make Tailwind's text-base
+     font-size class also set this grey colour */
+  --color-baseline: var(--base);
+  --color-outline: var(--outline);
+  --color-nav-on: var(--navOn);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--dangerSoft);
+  --color-add: var(--add);
+  --color-add-ink: var(--addInk);
+
+  /* shadcn colours */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-heading: "Plus Jakarta Sans", system-ui, sans-serif;
+
+  /* Folio shapes: inputs 12px, option rows 16px, hero cards 18px, menus 20px, page cards 24px */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
+  --radius-2xl: 18px;
+  --radius-3xl: 24px;
+  --radius-4xl: 28px;
+
+  /* Folio elevation: flat by default, shadows only on floating layers */
+  --shadow-menu: 0 12px 32px rgba(0, 0, 0, 0.18);
+  --shadow-drawer: 0 12px 40px rgba(0, 0, 0, 0.28);
+  --shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.3);
+  --shadow-raised: 0 6px 16px rgba(0, 0, 0, 0.22);
+
+  --breakpoint-desk: 861px;
+}
+
+/* ---------- Themes (values from Folio's SPEC token table) ---------- */
+
+:root {
+  --bg: #f1f1f4; --surface: #ffffff; --surface2: #f7f7fa; --ink: #1f1c3b; --mutedInk: #6b6985; --line: #ececf2;
+  --hero: #2b2849; --heroInk: #ffffff; --heroMuted: #c9c6e6; --primary: #2b2849; --primaryInk: #ffffff;
+  --a1: #b8a5fa; --a2: #fddcb4; --a3: #e8fb4f; --onA: #1f1c3b; --onAMuted: #3b3760;
+  --sel: #7b5cf5; --base: #a3a1b8; --hist: #2b2849;
+}
+:root.dark {
+  --bg: #14122a; --surface: #1f1d3a; --surface2: #28254a; --ink: #f1f0fb; --mutedInk: #a9a7c2; --line: #302d52;
+  --hero: #34306a; --heroInk: #ffffff; --heroMuted: #cfcbf0; --primary: #b8a5fa; --primaryInk: #1f1c3b;
+  --a1: #b8a5fa; --a2: #fddcb4; --a3: #e8fb4f; --onA: #1f1c3b; --onAMuted: #3b3760;
+  --sel: #b8a5fa; --base: #6d6a8f; --hist: #f1f0fb;
+}
+
+/* ---------- Derived tokens (Folio: computed, not stored per theme) ---------- */
+:root {
+  --danger: #c9352f;
+  --t1: color-mix(in srgb, var(--a1) 26%, var(--surface));
+  --t2: color-mix(in srgb, var(--a2) 26%, var(--surface));
+  --t3: color-mix(in srgb, var(--a3) 26%, var(--surface));
+  --outline: color-mix(in srgb, var(--ink) 20%, transparent);
+  --trackA: color-mix(in srgb, var(--onA) 18%, transparent);
+  --navOn: color-mix(in srgb, var(--a1) 30%, var(--surface));
+  --selSoft: color-mix(in srgb, var(--sel) 16%, transparent);
+  --dangerSoft: color-mix(in srgb, var(--danger) 14%, transparent);
+  --add: var(--a3);
+  --addInk: var(--hero);
+
+  /* shadcn variables mapped onto Folio tokens */
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary-foreground: var(--primaryInk);
+  --secondary: var(--surface2);
+  --secondary-foreground: var(--ink);
+  --muted-foreground: var(--mutedInk);
+  --muted: var(--surface2);
+  --accent: var(--surface2);
+  --accent-foreground: var(--ink);
+  --destructive: var(--danger);
+  --border: var(--line);
+  --input: var(--outline);
+  --ring: var(--sel);
+  --chart-1: var(--hist);
+  --chart-2: var(--sel);
+  --chart-3: var(--a1);
+  --chart-4: var(--a2);
+  --chart-5: var(--base);
+  --radius: 14px;
+}
+.dark:root {
+  --danger: #ff8f8f;
+}
+/* Folio's "muted" (secondary text) is --mutedInk here, since shadcn uses --muted for a fill colour. */
+
+/* Radix's scroll lock adds a scrollbar-width margin-right to <body> to stand in for the hidden scrollbar.
+   html's scrollbar-gutter: stable already keeps that space, so the margin doubles it and the page shifts
+   left whenever a menu or dialog opens. Unlayered and more specific than the injected rule so it wins. */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+}
+
+/* ---------- Base ---------- */
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    /* Keep the scrollbar's space reserved so pages don't shift. No overflow-y here: with it set, Radix's
+       scroll lock (body overflow: hidden) turns <body> into its own scroll box and the sticky sidebar and
+       top bar jump off-screen when a menu or dialog opens while scrolled. */
+    scrollbar-gutter: stable;
+    @apply font-sans;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  button, input, select, textarea { font-family: inherit; }
+  a { color: inherit; text-decoration: none; }
+  :is(button, a, input, summary, [role="button"]):focus-visible {
+    outline: 2px solid var(--sel);
+    outline-offset: 2px;
+  }
+  h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
+  h2 { font-size: 18px; font-weight: 700; margin: 0; }
+  .tabular, time, [data-money] { font-variant-numeric: tabular-nums; }
+}
+
+/* Hover only on devices that can hover, 0.15s like Folio */
+@media (hover: hover) {
+  a, button, summary { transition: background-color .15s ease, box-shadow .15s ease, border-color .15s ease, transform .15s ease, color .15s ease; }
+  .lift:hover { transform: translateY(-2px); }
+  .lift:hover .cardarrow { transform: translateX(4px); color: var(--ink); }
+}
+.cardarrow { transition: transform .15s ease, color .15s linear; }
+
+@keyframes addpulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--add) 85%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 16px color-mix(in srgb, var(--add) 0%, transparent); }
+}
+.addpulse { animation: addpulse 1.8s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .addpulse { animation: none; box-shadow: 0 0 0 5px var(--add); }
+}
+
+/* Printing: the light colours whatever the theme, and no app chrome */
+@media print {
+  :root,
+  :root.dark {
+    --bg: #fff !important;
+    --surface: #fff !important;
+    --surface2: #f3f3f6 !important;
+    --ink: #15151a !important;
+    --mutedInk: #5b5b66 !important;
+    --line: #d8d8de !important;
+    color-scheme: light;
+  }
+  @page {
+    margin: 14mm 12mm;
+  }
+}

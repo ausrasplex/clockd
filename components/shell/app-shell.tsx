@@ -1,0 +1,47 @@
+import Link from "next/link"
+import { Logo, Mark } from "@/components/brand/logo"
+import { Initials } from "./initials"
+import { SideNav, TabNav } from "./nav-links"
+import type { Me } from "@/lib/dal"
+
+const VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "0.1.0"
+
+/**
+ * The Soft layout (as in Docket and Folio): a 224px sidebar on desktop, a bottom tab bar on phones.
+ * Content is capped at 1100px; padding 32px on desktop, 16px on phones.
+ */
+export function AppShell({ me, children }: { me: Me; children: React.ReactNode }) {
+  const admin = me.role === "ADMIN"
+  return (
+    <div className="flex min-h-screen flex-col bg-bg text-ink desk:flex-row">
+      <aside className="sticky top-0 z-30 hidden h-screen w-56 flex-none flex-col gap-7 self-start border-r border-line px-[18px] py-7 print:hidden! desk:flex">
+        <Link href="/" className="px-2" aria-label="Clockd home">
+          <Logo />
+        </Link>
+        <nav aria-label="Main">
+          <SideNav admin={admin} />
+        </nav>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <main className="flex-1 px-4 pb-6 desk:px-8 desk:pb-12 print:p-0">
+          <header className="sticky top-0 z-20 -mx-4 mb-1 flex items-center gap-2.5 border-b border-line bg-[color-mix(in_srgb,var(--bg)_72%,transparent)] px-4 py-2.5 backdrop-blur-[16px] desk:hidden print:hidden">
+            <Link href="/" aria-label="Clockd home">
+              <Mark size={40} />
+            </Link>
+            <span className="text-lg font-bold">Clockd</span>
+            <Link href="/me" aria-label="Me" className="ml-auto rounded-full">
+              <Initials name={me.name} size={40} />
+            </Link>
+          </header>
+          {children}
+        </main>
+        <footer className="mx-4 border-t border-line py-4 text-center text-xs font-medium text-muted-foreground print:hidden desk:mx-8">Clockd © v{VERSION}</footer>
+      </div>
+
+      <nav aria-label="Main" className="sticky bottom-0 z-25 border-t border-line bg-surface px-2 py-1.5 print:hidden desk:hidden">
+        <TabNav admin={admin} />
+      </nav>
+    </div>
+  )
+}
