@@ -1,4 +1,5 @@
 import "server-only"
+import { titleCase } from "@/lib/names"
 import { db } from "@/lib/db"
 import { fromDb, parseHours, parseTime, showHours, showTime } from "@/lib/hours"
 import { getSettings, rulesOf } from "@/lib/settings"
@@ -55,7 +56,7 @@ export function checkDay(d: DayState, mode: "HOURS" | "TOTALS", dates: string[],
   const entries: DayInput["entries"] = []
   for (const e of (d.entries ?? []).slice(0, 30)) {
     const jobId = e.jobId && knownJobs.has(e.jobId) ? e.jobId : null
-    const jobLabel = (jobId ? knownJobs.get(jobId)! : String(e.jobLabel ?? "")).trim().slice(0, 200)
+    const jobLabel = (jobId ? knownJobs.get(jobId)! : titleCase(String(e.jobLabel ?? ""))).slice(0, 200)
     if (mode === "HOURS") {
       const s = e.start ? parseTime(e.start) : null
       const f = e.finish ? parseTime(e.finish) : null

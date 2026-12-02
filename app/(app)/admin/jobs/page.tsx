@@ -2,7 +2,8 @@ import { Input } from "@/components/ui/input"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { db } from "@/lib/db"
 import { requireAdmin } from "@/lib/dal"
-import { addJob, archiveJob } from "../actions"
+import { addJob, archiveJob, editJob } from "../actions"
+import { EditJob } from "./edit-job"
 import { ActionButton, ActionForm, SubmitButton } from "../forms"
 
 export const metadata = { title: "Jobs & sites · Clock'd" }
@@ -12,7 +13,7 @@ export default async function JobsPage() {
   const jobs = await db.job.findMany({ orderBy: [{ archivedAt: { sort: "asc", nulls: "first" } }, { code: "asc" }, { name: "asc" }], include: { _count: { select: { entries: true } } } })
   return (
     <>
-      <PageHeader title="Jobs & sites" subtitle="The list people pick from. Anyone can still type in a job that isn't on it." />
+      <PageHeader title="Jobs & sites" subtitle="The list people pick from. A job or site typed into a timesheet that isn't here is added when the timesheet is sent." />
       <PageBody className="max-w-[760px]">
         <Panel title="Add a job">
           <ActionForm action={addJob} className="flex flex-col gap-3">
@@ -35,6 +36,7 @@ export default async function JobsPage() {
                       {j.archivedAt ? " · hidden from the list" : ""}
                     </span>
                   </span>
+                  <EditJob code={j.code} name={j.name} action={editJob.bind(null, j.id)} />
                   <ActionButton variant="outline" size="xs" run={archiveJob.bind(null, j.id, !j.archivedAt)}>
                     {j.archivedAt ? "Show Again" : "Hide"}
                   </ActionButton>

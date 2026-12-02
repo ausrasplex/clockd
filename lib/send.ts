@@ -1,4 +1,5 @@
 import "server-only"
+import { linkSites } from "@/lib/sites"
 import { db } from "@/lib/db"
 import { addresses, appUrl, MailError, sendMail, type Attachment } from "@/lib/mail"
 import { getSettings } from "@/lib/settings"
@@ -11,6 +12,7 @@ import { loadSheet, logHistory, retotal, totalsOf } from "@/lib/timesheets"
 // and when an admin resends one whose email failed. The email's result is kept on the timesheet.
 
 export async function emailSheet(sheetId: string, kind: EmailKind, actorId: string | null) {
+  await linkSites(sheetId)
   await retotal(sheetId)
   const sheet = await loadSheet(sheetId)
   if (!sheet) throw new Error("That timesheet doesn't exist.")
