@@ -20,7 +20,7 @@ const nextConfig: NextConfig = {
   output: process.env.CLOCKD_STANDALONE ? "standalone" : undefined,
   // the timesheet PDF loads its fonts by path
   outputFileTracingIncludes: {
-    "/**": ["./node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-*-normal.woff"],
+    "/**": ["./node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-*-normal.woff", "./docs/pdf-layouts.md"],
   },
   // react-pdf lays out the PDF; it's left to Node, with its layout engine's WebAssembly
   serverExternalPackages: ["@react-pdf/renderer"],

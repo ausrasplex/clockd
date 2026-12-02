@@ -36,6 +36,7 @@ export async function editorSetup(sheet: Sheet): Promise<EditorSetup> {
         finish: e.finishMin != null ? pad(showTime(e.finishMin)) : "",
         normal: e.normalMin != null ? showHours(e.normalMin) : "",
         ot: e.otMin != null && e.otMin > 0 ? showHours(e.otMin) : "",
+        ot2: e.ot2Min != null && e.ot2Min > 0 ? showHours(e.ot2Min) : "",
       })),
     })),
   }
@@ -60,14 +61,15 @@ export function checkDay(d: DayState, mode: "HOURS" | "TOTALS", dates: string[],
       const f = e.finish ? parseTime(e.finish) : null
       if ((e.start && s == null) || (e.finish && f == null)) return { error: "Use times like 7:00 or 15:30." }
       if (s == null && f == null && !jobLabel) continue // an empty block
-      entries.push({ jobId, jobLabel, startMin: s, finishMin: f, normalMin: null, otMin: null })
+      entries.push({ jobId, jobLabel, startMin: s, finishMin: f, normalMin: null, otMin: null, ot2Min: null })
     } else {
       const n = parseHours(e.normal ?? "")
       const o = parseHours(e.ot ?? "")
-      if (n == null || o == null) return { error: "Use hours like 7.5 or 7:30." }
-      if (n > 24 * 60 || o > 24 * 60) return { error: "That's more than 24 hours on one job." }
-      if (!n && !o && !jobLabel) continue
-      entries.push({ jobId, jobLabel, startMin: null, finishMin: null, normalMin: n, otMin: o })
+      const o2 = parseHours(e.ot2 ?? "")
+      if (n == null || o == null || o2 == null) return { error: "Use hours like 7.5 or 7:30." }
+      if (n + o + o2 > 24 * 60) return { error: "That's more than 24 hours on one job." }
+      if (!n && !o && !o2 && !jobLabel) continue
+      entries.push({ jobId, jobLabel, startMin: null, finishMin: null, normalMin: n, otMin: o, ot2Min: o2 || null })
     }
   }
   return {
@@ -88,7 +90,7 @@ export function describeChanges(before: DayInput | undefined, after: DayInput | 
           .map((e) =>
             mode === "HOURS"
               ? `${e.jobLabel || "no job"} ${showTime(e.startMin)}–${showTime(e.finishMin)}`
-              : `${e.jobLabel || "no job"} ${showHours(e.normalMin ?? 0)}+${showHours(e.otMin ?? 0)}OT`
+              : `${e.jobLabel || "no job"} ${showHours(e.normalMin ?? 0)}+${showHours(e.otMin ?? 0)}OT${e.ot2Min ? `+${showHours(e.ot2Min)}×2` : ""}`
           )
           .join(", ")
   const out: string[] = []

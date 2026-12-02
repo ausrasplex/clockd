@@ -4,7 +4,8 @@
 
 export type Mode = "HOURS" | "TOTALS"
 
-export type EntryIn = { startMin?: number | null; finishMin?: number | null; normalMin?: number | null; otMin?: number | null }
+/** A job's hours. HOURS mode: start and finish. TOTALS mode: normal and overtime (with split overtime, otMin is 1.5× and ot2Min 2×). */
+export type EntryIn = { startMin?: number | null; finishMin?: number | null; normalMin?: number | null; otMin?: number | null; ot2Min?: number | null }
 export type DayIn = { date: string; breakMin: number; entries: EntryIn[] }
 
 export type Rules = {
@@ -12,10 +13,13 @@ export type Rules = {
   weeklyMin: number | null // … or this many in a week (each week of a fortnight on its own)
   fortnightMin?: number | null // … or this many across a fortnight (fortnightly timesheets only)
   weekendAllOt: boolean // every minute on Saturday and Sunday is overtime
+  /** Split overtime into time and a half and double time: each day's first tier1Min of overtime at 1.5×, the rest at 2×; with sundayDouble, all of Sunday is 2×. */
+  split?: { tier1Min: number; sundayDouble: boolean } | null
 }
 
-export type DayResult = { date: string; workedMin: number; normalMin: number; otMin: number }
-export type WeekResult = { days: DayResult[]; totalMin: number; normalMin: number; otMin: number }
+/** otMin is all overtime; ot15Min and ot2Min are its split (with split overtime off, it's all in ot15Min). */
+export type DayResult = { date: string; workedMin: number; normalMin: number; otMin: number; ot15Min: number; ot2Min: number }
+export type WeekResult = { days: DayResult[]; totalMin: number; normalMin: number; otMin: number; ot15Min: number; ot2Min: number }
 
 // ---------- dates ----------
 
@@ -212,8 +216,9 @@ export function computePeriod(mode: Mode, days: DayIn[], rules: Rules, breaks: b
   if (mode === "TOTALS") {
     const out = sorted.map((d) => {
       const normalMin = d.entries.reduce((t, e) => t + (e.normalMin ?? 0), 0)
-      const otMin = d.entries.reduce((t, e) => t + (e.otMin ?? 0), 0)
-      return { date: d.date, workedMin: normalMin + otMin, normalMin, otMin }
+      const ot15Min = d.entries.reduce((t, e) => t + (e.otMin ?? 0), 0)
+      const ot2Min = rules.split ? d.entries.reduce((t, e) => t + (e.ot2Min ?? 0), 0) : 0
+      return { date: d.date, workedMin: normalMin + ot15Min + ot2Min, normalMin, otMin: ot15Min + ot2Min, ot15Min, ot2Min }
     })
     return sum(out)
   }
@@ -253,7 +258,20 @@ export function computePeriod(mode: Mode, days: DayIn[], rules: Rules, breaks: b
   const total = (xs: { otMin: number }[]) => xs.reduce((t, d) => t + d.otMin, 0)
   // the most overtime wins; on a tie, the earlier option (daily, then weekly, then fortnightly)
   const pick = options.reduce((best, o) => (total(o) > total(best) ? o : best))
-  return sum(pick.map((d) => ({ date: d.date, workedMin: d.workedMin, otMin: d.otMin, normalMin: d.workedMin - d.otMin })))
+  return sum(
+    pick.map((d) => {
+      let otMin = d.otMin
+      let ot2Min = 0
+      if (rules.split) {
+        if (rules.split.sundayDouble && weekday(d.date) === 6) {
+          otMin = ot2Min = d.workedMin // all of Sunday at double time
+        } else {
+          ot2Min = Math.max(0, otMin - rules.split.tier1Min)
+        }
+      }
+      return { date: d.date, workedMin: d.workedMin, normalMin: d.workedMin - otMin, otMin, ot15Min: otMin - ot2Min, ot2Min }
+    })
+  )
 }
 
 
@@ -263,5 +281,7 @@ function sum(days: DayResult[]): WeekResult {
     totalMin: days.reduce((t, d) => t + d.workedMin, 0),
     normalMin: days.reduce((t, d) => t + d.normalMin, 0),
     otMin: days.reduce((t, d) => t + d.otMin, 0),
+    ot15Min: days.reduce((t, d) => t + d.ot15Min, 0),
+    ot2Min: days.reduce((t, d) => t + d.ot2Min, 0),
   }
 }

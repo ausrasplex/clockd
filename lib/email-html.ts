@@ -37,7 +37,7 @@ export function fileBase(sheet: Sheet) {
   return `${name}-${endOf(sheet)}`
 }
 
-export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: { appUrl: string; files: string[] }) {
+export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: { appUrl: string; files: string[]; split?: boolean }) {
   const end = endOf(sheet)
   const word = periodWord(sheet.periodDays)
   const totals = sheet.mode === "TOTALS"
@@ -45,7 +45,9 @@ export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: { a
   const rows = rowsOf(sheet)
   const addons = addonsOf(sheet)
   const otByDay = new Map(t.days.map((d) => [d.date, d.otMin]))
-  const otLine = totals
+  const otLine = opts.split
+    ? `1.5× ${showHours(t.ot15Min)} · 2× ${showHours(t.ot2Min)}`
+    : totals
     ? "As entered"
     : t.days
         .filter((d) => d.otMin)

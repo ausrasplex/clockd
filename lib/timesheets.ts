@@ -47,7 +47,7 @@ export function dayIns(sheet: Sheet): DayIn[] {
   return sheet.days.map((d) => ({
     date: fromDb(d.date),
     breakMin: d.breakMin,
-    entries: d.entries.map((e) => ({ startMin: e.startMin, finishMin: e.finishMin, normalMin: e.normalMin, otMin: e.otMin })),
+    entries: d.entries.map((e) => ({ startMin: e.startMin, finishMin: e.finishMin, normalMin: e.normalMin, otMin: e.otMin, ot2Min: e.ot2Min })),
   }))
 }
 
@@ -61,11 +61,19 @@ export async function retotal(id: string) {
   const sheet = await loadSheet(id)
   if (!sheet) return null
   const t = await totalsOf(sheet)
-  await db.timesheet.update({ where: { id }, data: { totalMin: t.totalMin, normalMin: t.normalMin, otMin: t.otMin } })
+  await db.timesheet.update({ where: { id }, data: { totalMin: t.totalMin, normalMin: t.normalMin, otMin: t.otMin, ot15Min: t.ot15Min, ot2Min: t.ot2Min } })
   return t
 }
 
-export type EntryInput = { jobId: string | null; jobLabel: string; startMin: number | null; finishMin: number | null; normalMin: number | null; otMin: number | null }
+export type EntryInput = {
+  jobId: string | null
+  jobLabel: string
+  startMin: number | null
+  finishMin: number | null
+  normalMin: number | null
+  otMin: number | null
+  ot2Min: number | null
+}
 export type DayInput = { date: string; breakMin: number; notes: string; addons: string[]; entries: EntryInput[] }
 
 /** Replaces one day's jobs, break, notes and add-ons. A day with nothing in it is removed. */
@@ -105,6 +113,7 @@ export type SheetRow = {
   breakMin: number | null // on the first row of a day only
   normalMin: number | null // TOTALS mode
   otMin: number | null
+  ot2Min: number | null
   hoursMin: number // this row's hours: the day's (after the break) when it's the only job, else the job's own time
   dayMin: number // the whole day's hours, after the break
   note: string
@@ -117,7 +126,7 @@ export function rowsOf(sheet: Sheet): SheetRow[] {
     const date = fromDb(d.date)
     const spans = d.entries.map((e) =>
       !hoursMode
-        ? (e.normalMin ?? 0) + (e.otMin ?? 0)
+        ? (e.normalMin ?? 0) + (e.otMin ?? 0) + (e.ot2Min ?? 0)
         : e.startMin != null && e.finishMin != null
           ? e.finishMin >= e.startMin
             ? e.finishMin - e.startMin
@@ -140,6 +149,7 @@ export function rowsOf(sheet: Sheet): SheetRow[] {
         breakMin: i === 0 && hoursMode && sheet.breaks ? d.breakMin : null,
         normalMin: e.normalMin,
         otMin: e.otMin,
+        ot2Min: e.ot2Min,
         hoursMin: split ? spans[i] : dayMin,
         dayMin,
         note: [last ? d.notes : "", dayNote].filter(Boolean).join(" · "),

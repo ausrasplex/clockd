@@ -48,6 +48,7 @@ export async function amendSheet(sheetId: string, days: DayState[], reason: stri
           finish: e.finishMin != null ? `${Math.floor(e.finishMin / 60)}:${String(e.finishMin % 60).padStart(2, "0")}` : "",
           normal: e.normalMin != null ? String(e.normalMin / 60) : "",
           ot: e.otMin != null ? String(e.otMin / 60) : "",
+          ot2: e.ot2Min != null ? String(e.ot2Min / 60) : "",
         })),
       },
       sheet.mode,
@@ -305,6 +306,8 @@ export async function saveFieldSettings(_: AdminState, f: FormData): Promise<Adm
   const weekly = limit("otWeekly")
   const fortnight = limit("otFortnight")
   if (daily === undefined || weekly === undefined || fortnight === undefined) return { error: "Use hours like 8 or 7.6 for the overtime limits." }
+  const otTier1 = limit("otTier1")
+  if (otTier1 === undefined || otTier1 === null) return { error: "Use hours like 2 for the time-and-a-half hours." }
   const periodDays = str(f, "periodDays") === "14" ? 14 : 7
   const anchorIn = str(f, "periodAnchor")
   if (periodDays === 14 && !isDateStr(anchorIn)) return { error: "Pick the date the first fortnight starts." }
@@ -324,6 +327,9 @@ export async function saveFieldSettings(_: AdminState, f: FormData): Promise<Adm
       weekendAllOt: on(f, "weekendAllOt"),
       periodDays,
       periodAnchor: anchor ? toDb(anchor) : null,
+      otSplit: on(f, "otSplit"),
+      otTier1Min: otTier1,
+      sundayDouble: on(f, "sundayDouble"),
     },
   })
   // a new period: drafts nobody has started are dropped, so they're made again with it (ones with hours keep theirs)
