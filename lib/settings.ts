@@ -10,7 +10,13 @@ export type SettingsRow = Awaited<ReturnType<typeof getSettings>>
 
 /** The overtime rules for a timesheet of this length (the fortnightly limit only counts on fortnights). */
 export function rulesOf(s: SettingsRow, periodDays = 7): Rules {
-  return { dailyMin: s.otDailyMin, weeklyMin: s.otWeeklyMin, fortnightMin: periodDays === 14 ? s.otFortnightMin : null, weekendAllOt: s.weekendAllOt }
+  return {
+    dailyMin: s.otDailyMin,
+    weeklyMin: s.otWeeklyMin,
+    fortnightMin: periodDays === 14 ? s.otFortnightMin : null,
+    weekendAllOt: s.weekendAllOt,
+    split: s.otSplit ? { tier1Min: s.otTier1Min, sundayDouble: s.sundayDouble } : null,
+  }
 }
 
 /** The period a date falls in, by the current settings (a new timesheet starts on this). */

@@ -30,6 +30,8 @@ Mockups: https://claude.ai/artifact/XYCXfruWpRFREvwZuMZzCc
 - Settings: Send-to address, CC, worker copy, attachments, SMTP with a test send, invite people, jobs / sites list.
 - **Timesheet period** (Settings › Timesheet fields): weekly, or fortnightly from a chosen Monday that lines up with payroll. Days before that Monday stay weekly, and timesheets already started keep their period. A fortnight shows as Week 1 and Week 2 with subtotals, on screen and in the email and PDF.
 - **Calendar reminders:** everyone gets a private calendar link under **Me** (Apple Calendar, Google Calendar, Outlook). Each period has a "Timesheet due" event with an alert, which becomes "Timesheet sent ✓" once sent. Admins also get "Timesheets: 3 of 5 in" with who hasn't sent. The admin sets when timesheets are due and how early the alert goes off. Google Calendar ignores alerts in a link (people add their own there), and Google and Outlook can only reach the link if Clock'd has an address that works from the internet.
+- **Split overtime** (Settings › Timesheet fields): overtime as time and a half and double time. The first hours of each day's overtime (2 by default) at 1.5×, then 2×; optionally all of Sunday at 2×. In Totals mode people type 1.5× and 2× hours.
+- **PDF layouts** (Settings › PDF Layouts): Soft, Soft compact, Classic form (like a paper timesheet book), Payroll ledger (landscape) and Hours by job. Preview any of them with sample hours or the latest timesheet, pick the one in use, copy, export, import and delete. A company name, logo and colour show on the layouts that use them. Layouts are JSON (no code), so they're safe to import; **Copy AI Instructions** gives an AI everything it needs to write a new one. The format: [`docs/pdf-layouts.md`](docs/pdf-layouts.md).
 - **How hours are entered** (Settings › Timesheet fields):
   - **Hours:** start and finish per job; Clock'd works out overtime from limits the admin sets (hours a day, hours a week, and on fortnights hours a fortnight; with more than one, whichever gives the most; optionally all of Saturday and Sunday). The weekly limit applies to each week of a fortnight on its own. Breaks can be turned on or off (with a default break); off means hours are finish minus start.
   - **Totals:** people type normal and overtime hours per job instead of times. No breaks or limits.
@@ -82,7 +84,8 @@ Unraid template: [`unraid/clockd.xml`](unraid/clockd.xml). Setup steps: [`unraid
 | `lib/hours.ts` | Periods, times, time zones and overtime (no database; tested) |
 | `lib/ical.ts` | The calendar link: due events, alerts and admins' "who hasn't sent" |
 | `lib/timesheets.ts` | Loading, saving and totalling timesheets |
-| `lib/send.ts`, `lib/email-html.ts`, `lib/pdf.tsx`, `lib/csv.ts` | The email to payroll and its attachments |
+| `lib/send.ts`, `lib/email-html.ts`, `lib/csv.ts` | The email to payroll and its attachments |
+| `lib/pdf/` | PDF layouts: the format (`spec.ts`), the built-ins, the data (`model.ts`) and the drawing (`render.tsx`) |
 | `lib/notify.ts` | Invites, password resets and "your timesheet was changed / sent back" emails |
 | `prisma/schema.prisma` | The data model |
 

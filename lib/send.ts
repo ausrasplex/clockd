@@ -37,11 +37,11 @@ export async function emailSheet(sheetId: string, kind: EmailKind, actorId: stri
     files.push(`${base}.pdf`)
   }
   if (s.attachCsv && kind.kind !== "ignore") {
-    attachments.push({ filename: `${base}.csv`, content: csvOf(sheet, t), contentType: "text/csv" })
+    attachments.push({ filename: `${base}.csv`, content: csvOf(sheet, t, s.otSplit), contentType: "text/csv" })
     files.push(`${base}.csv`)
   }
 
-  const mail = renderEmail(sheet, t, kind, { appUrl: appUrl(), files })
+  const mail = renderEmail(sheet, t, kind, { appUrl: appUrl(), files, split: s.otSplit })
   const cc = [...addresses(s.cc), ...(s.copyWorker ? [sheet.user.email] : [])]
   try {
     await sendMail(s, { to, cc, replyTo: `${sheet.user.name} <${sheet.user.email}>`, subject: mail.subject, html: mail.html, text: mail.text, attachments })

@@ -49,7 +49,13 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
     const ins: DayIn[] = Object.values(days).map((d) => ({
       date: d.date,
       breakMin: d.breakMin,
-      entries: d.entries.map((e) => ({ startMin: parseTime(e.start), finishMin: parseTime(e.finish), normalMin: parseHours(e.normal) ?? 0, otMin: parseHours(e.ot) ?? 0 })),
+      entries: d.entries.map((e) => ({
+        startMin: parseTime(e.start),
+        finishMin: parseTime(e.finish),
+        normalMin: parseHours(e.normal) ?? 0,
+        otMin: parseHours(e.ot) ?? 0,
+        ot2Min: parseHours(e.ot2) ?? 0,
+      })),
     }))
     return computePeriod(setup.mode, ins, setup.rules, setup.breaks)
   }, [days, setup.mode, setup.rules, setup.breaks])
@@ -294,6 +300,8 @@ function summary(d: DayState, setup: EditorSetup, otMin: number) {
   if (setup.mode === "TOTALS") {
     const n = d.entries.reduce((t, e) => t + (parseHours(e.normal) ?? 0), 0)
     const o = d.entries.reduce((t, e) => t + (parseHours(e.ot) ?? 0), 0)
+    const o2 = setup.rules.split ? d.entries.reduce((t, e) => t + (parseHours(e.ot2) ?? 0), 0) : 0
+    if (setup.rules.split) return [`${showHours(n)} normal`, o ? `${showHours(o)} at 1.5×` : "", o2 ? `${showHours(o2)} at 2×` : ""].filter(Boolean).join(" · ")
     return `${showHours(n)} normal${o ? ` · ${showHours(o)} overtime` : ""}`
   }
   const starts = d.entries.map((e) => parseTime(e.start)).filter((x): x is number => x != null)
@@ -304,7 +312,7 @@ function summary(d: DayState, setup: EditorSetup, otMin: number) {
 const fmt = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`
 
 function blankEntry(job?: { jobId: string | null; jobLabel: string }): EntryState {
-  return { key: newKey(), jobId: job?.jobId ?? null, jobLabel: job?.jobLabel ?? "", start: "", finish: "", normal: "", ot: "" }
+  return { key: newKey(), jobId: job?.jobId ?? null, jobLabel: job?.jobLabel ?? "", start: "", finish: "", normal: "", ot: "", ot2: "" }
 }
 
 /** The job used most recently before this day, to start a new day on. */
@@ -334,6 +342,7 @@ function DayEditor({
   onCopy?: () => void
 }) {
   const hours = setup.mode === "HOURS"
+  const split = !!setup.rules.split
   // moves a job up (-1) or down (+1) within the day; the order is kept as entered, in the email and PDF too
   const move = (from: number, by: -1 | 1) =>
     onChange((d) => {
@@ -345,7 +354,7 @@ function DayEditor({
     })
   const setEntry = (key: string, patch: Partial<EntryState>) => onChange((d) => ({ ...d, entries: d.entries.map((e) => (e.key === key ? { ...e, ...patch } : e)) }))
   const entryHours = (e: EntryState) => {
-    if (!hours) return (parseHours(e.normal) ?? 0) + (parseHours(e.ot) ?? 0)
+    if (!hours) return (parseHours(e.normal) ?? 0) + (parseHours(e.ot) ?? 0) + (split ? (parseHours(e.ot2) ?? 0) : 0)
     const s = parseTime(e.start)
     const f = parseTime(e.finish)
     return s != null && f != null ? (f >= s ? f - s : f + 1440 - s) : 0
@@ -402,9 +411,20 @@ function DayEditor({
                 <Field label="Normal hours">
                   <input inputMode="decimal" placeholder="0" value={e.normal} onChange={(x) => setEntry(e.key, { normal: x.target.value })} className={INPUT} />
                 </Field>
-                <Field label="Overtime hours">
-                  <input inputMode="decimal" placeholder="0" value={e.ot} onChange={(x) => setEntry(e.key, { ot: x.target.value })} className={INPUT} />
-                </Field>
+                {split ? (
+                  <div className="col-span-2 grid grid-cols-2 gap-2 sm:col-span-1">
+                    <Field label="Overtime 1.5×">
+                      <input inputMode="decimal" placeholder="0" value={e.ot} onChange={(x) => setEntry(e.key, { ot: x.target.value })} className={INPUT} />
+                    </Field>
+                    <Field label="Overtime 2×">
+                      <input inputMode="decimal" placeholder="0" value={e.ot2} onChange={(x) => setEntry(e.key, { ot2: x.target.value })} className={INPUT} />
+                    </Field>
+                  </div>
+                ) : (
+                  <Field label="Overtime hours">
+                    <input inputMode="decimal" placeholder="0" value={e.ot} onChange={(x) => setEntry(e.key, { ot: x.target.value })} className={INPUT} />
+                  </Field>
+                )}
               </>
             )}
           </div>

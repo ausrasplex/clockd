@@ -138,3 +138,40 @@ test("due times convert from Melbourne time to UTC, either side of daylight savi
   assert.equal(zonedToUtc("2026-04-10", 9 * 60, "Australia/Melbourne").toISOString(), "2026-04-09T23:00:00.000Z")
   assert.equal(zonedToUtc("2026-12-04", 15 * 60, "Australia/Perth").toISOString(), "2026-12-04T07:00:00.000Z")
 })
+
+test("split overtime: the first 2h of a day's overtime at 1.5×, the rest at 2×", () => {
+  const rules = { dailyMin: 480, weeklyMin: null, weekendAllOt: true, split: { tier1Min: 120, sundayDouble: true } }
+  const r = computeWeek(
+    "HOURS",
+    [
+      day("2026-12-01", [[6, 18.5]]), // 12h worked: 4h over → 2h at 1.5, 2h at 2
+      day("2026-12-02", [[7, 16]]), // 8.5h: 0.5h at 1.5
+      day("2026-12-05", [[7, 10]], 0), // Saturday, all overtime: 3h → 2h at 1.5, 1h at 2
+      day("2026-12-06", [[7, 9]], 0), // Sunday: all double time
+    ],
+    rules,
+    true
+  )
+  assert.deepEqual(
+    r.days.map((d) => [d.otMin / 60, d.ot15Min / 60, d.ot2Min / 60]),
+    [[4, 2, 2], [0.5, 0.5, 0], [3, 2, 1], [2, 0, 2]]
+  )
+  assert.equal(r.ot15Min, 4.5 * 60)
+  assert.equal(r.ot2Min, 5 * 60)
+  assert.equal(r.normalMin + r.otMin, r.totalMin)
+})
+
+test("split overtime: Sunday is all double time even without weekend overtime", () => {
+  const r = computeWeek("HOURS", [day("2026-12-06", [[7, 11]], 0)], { dailyMin: 480, weeklyMin: null, weekendAllOt: false, split: { tier1Min: 120, sundayDouble: true } }, true)
+  assert.deepEqual([r.normalMin, r.ot15Min, r.ot2Min], [0, 0, 240])
+})
+
+test("split overtime in totals mode keeps what was typed", () => {
+  const r = computeWeek(
+    "TOTALS",
+    [{ date: "2026-12-01", breakMin: 0, entries: [{ normalMin: 480, otMin: 120, ot2Min: 60 }] }],
+    { dailyMin: null, weeklyMin: null, weekendAllOt: false, split: { tier1Min: 120, sundayDouble: false } },
+    true
+  )
+  assert.deepEqual([r.totalMin, r.ot15Min, r.ot2Min, r.otMin], [660, 120, 60, 180])
+})

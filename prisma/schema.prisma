@@ -162,6 +162,12 @@ model Settings {
   otFortnightMin  Int? // … or a fortnight (76h); fortnightly periods only
   weekendAllOt    Boolean   @default(false)
 
+  // split overtime: each day's first otTier1Min of overtime at time and a half, the rest at double time;
+  // with sundayDouble, all of Sunday is double time. Off: overtime is one number.
+  otSplit      Boolean @default(false)
+  otTier1Min   Int     @default(120)
+  sundayDouble Boolean @default(true)
+
   // timesheet period: a week, or a fortnight from periodAnchor (a Monday). Dates before the anchor stay weekly,
   // so switching to fortnightly starts cleanly and earlier timesheets keep their weeks.
   periodDays   Int       @default(7)
@@ -172,6 +178,16 @@ model Settings {
   dueOffsetDays Int @default(-2)
   dueMinute     Int @default(900)
   remindMin     Int @default(120)
+
+  // the PDF: which layout, and the company details layouts can show
+  pdfLayoutId   String?
+  companyName   String  @default("")
+  brandColor    String  @default("#2f86e6")
+  companyLogo   Bytes? // PNG or JPEG, up to 500 KB
+  logoType      String? // image/png or image/jpeg
+  pdfSignatures Boolean @default(true) // show signature lines where a layout has them
+  pdfJobsPage   Boolean @default(false) // add an Hours by Job page after the layout
+  pdfNotes      Boolean @default(true) // show day notes and add-ons
 
   sendTo     String  @default("")
   cc         String  @default("")
@@ -207,6 +223,8 @@ model Timesheet {
   totalMin  Int @default(0)
   normalMin Int @default(0)
   otMin     Int @default(0)
+  ot15Min   Int @default(0) // otMin split into time and a half …
+  ot2Min    Int @default(0) // … and double time (all in ot15Min when overtime isn't split)
 
   sentAt       DateTime?
   amendedAt    DateTime?
@@ -251,7 +269,8 @@ model Entry {
   startMin  Int? // HOURS mode
   finishMin Int?
   normalMin Int? // TOTALS mode
-  otMin     Int?
+  otMin     Int? // overtime (time and a half, with split overtime)
+  ot2Min    Int? // double time, with split overtime
 }
 
 model History {
@@ -265,4 +284,16 @@ model History {
   createdAt   DateTime  @default(now())
 
   @@index([timesheetId])
+}
+
+/// A PDF layout: a JSON description (lib/pdf/spec.ts, docs/pdf-layouts.md) that Clock'd draws timesheets with.
+/// The built-in ones are added on first use; admins can add (import), copy, export and delete them.
+model PdfLayout {
+  id          String   @id @default(cuid())
+  name        String
+  description String   @default("")
+  spec        Json
+  builtIn     String? // the built-in layout this came from (soft, compact, form, ledger, jobs), unchanged
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }

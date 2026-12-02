@@ -1,4 +1,4 @@
-import { CalendarClock, ClipboardList, Home, ListChecks, Settings, Users, UserRound, Wrench } from "lucide-react"
+import { CalendarClock, ClipboardList, FileText, Home, ListChecks, Settings, Users, UserRound, Wrench } from "lucide-react"
 
 
 export type NavItem = { href: string; label: string; icon: typeof Home; admin?: boolean }
@@ -11,6 +11,7 @@ export const NAV: NavItem[] = [
   { href: "/admin/people", label: "People", icon: Users, admin: true },
   { href: "/admin/jobs", label: "Jobs & Sites", icon: Wrench, admin: true },
   { href: "/admin/settings", label: "Settings", icon: Settings, admin: true },
+  { href: "/admin/layouts", label: "PDF Layouts", icon: FileText, admin: true },
   { href: "/me", label: "Me", icon: UserRound },
 ]
 
@@ -27,6 +28,7 @@ export const MORE: NavItem[] = [
   { href: "/admin/people", label: "People", icon: Users },
   { href: "/admin/jobs", label: "Jobs & Sites", icon: Wrench },
   { href: "/admin/settings", label: "Settings", icon: Settings },
+  { href: "/admin/layouts", label: "PDF Layouts", icon: FileText },
   { href: "/me", label: "Me", icon: UserRound },
 ]
 

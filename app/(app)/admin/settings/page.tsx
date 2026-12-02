@@ -4,6 +4,8 @@ import { Notice } from "@/components/auth-card"
 import { requireAdmin } from "@/lib/dal"
 import { addDays, fromDb, mondayOf, showHours, showTime, today } from "@/lib/hours"
 import { getSettings } from "@/lib/settings"
+import { layoutFor } from "@/lib/pdf/layouts"
+import Link from "next/link"
 import { when } from "@/lib/email-html"
 import { backUpNow, saveDueSettings, saveEmailSettings, saveFieldSettings, sendTestEmail } from "../actions"
 import { backupSettings, backupStatus } from "@/lib/backup"
@@ -57,6 +59,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
   const sp = await searchParams
   const s = await getSettings()
   const b = backupSettings()
+  const layout = await layoutFor()
   const last = await backupStatus()
   return (
     <>
@@ -127,10 +130,19 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
               otDaily={s.otDailyMin != null ? showHours(s.otDailyMin).replace(/\.0$/, "") : ""}
               otWeekly={s.otWeeklyMin != null ? showHours(s.otWeeklyMin).replace(/\.0$/, "") : ""}
               weekendAllOt={s.weekendAllOt}
+              otSplit={s.otSplit}
+              otTier1={showHours(s.otTier1Min).replace(/\.0$/, "")}
+              sundayDouble={s.sundayDouble}
             />
             <SubmitButton>Save</SubmitButton>
           </ActionForm>
         </Panel>
+        <Panel title="PDF layout" action={<Link href="/admin/layouts" className="text-[13px] font-bold text-muted-foreground hover:text-ink">Manage Layouts</Link>}>
+          <p className="text-[13px] leading-normal text-muted-foreground">
+            Timesheet PDFs use <b className="text-ink">{layout.row.name}</b>. Pick another, preview them, import your own or make one with an AI in PDF Layouts.
+          </p>
+        </Panel>
+
         <Panel title="When timesheets are due">
           <p className="text-[13px] leading-normal text-muted-foreground">
             Used for the calendar link everyone finds under Me: a &ldquo;Timesheet due&rdquo; event with an alert, which turns into &ldquo;Timesheet sent&rdquo; once it&apos;s sent. Admins also get

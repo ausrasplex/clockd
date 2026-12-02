@@ -18,7 +18,13 @@ export function FieldsForm({
   otWeekly,
   otFortnight,
   weekendAllOt,
+  otSplit: initialSplit,
+  otTier1: otTier1,
+  sundayDouble,
 }: {
+  otSplit: boolean
+  otTier1: string
+  sundayDouble: boolean
   period: number
   anchor: string // YYYY-MM-DD, a Monday
   otFortnight: string
@@ -31,6 +37,7 @@ export function FieldsForm({
 }) {
   const [period, setPeriod] = useState(initialPeriod)
   const [mode, setMode] = useState(initialMode)
+  const [split, setSplit] = useState(initialSplit)
   const [breaks, setBreaks] = useState(initialBreaks)
   return (
     <>
@@ -88,6 +95,37 @@ export function FieldsForm({
           Timesheets that already have hours in them keep the way they were started.
         </p>
       </fieldset>
+
+      <div className="flex flex-col gap-2.5 rounded-xl bg-surface2 p-3.5">
+        <label className="flex items-center gap-3">
+          <span className="flex flex-1 flex-col">
+            <span className="text-[13px] font-extrabold">Split overtime into 1.5× and 2×</span>
+            <span className="text-xs text-muted-foreground">
+              {mode === "HOURS" ? "Clock'd works out time and a half and double time." : "People type time and a half and double time separately."} The Classic form and Ledger layouts show
+              them in their own columns.
+            </span>
+          </span>
+          <input type="checkbox" name="otSplit" checked={split} onChange={(e) => setSplit(e.target.checked)} className="size-6 accent-primary" />
+        </label>
+        {split && mode === "HOURS" ? (
+          <>
+            <label className="flex flex-col gap-1.5 text-xs font-bold">
+              Hours of each day&apos;s overtime at 1.5×, before 2×
+              <Input name="otTier1" defaultValue={otTier1} inputMode="decimal" className="bg-surface" />
+            </label>
+            <label className="flex items-center gap-2.5 text-[13px] font-semibold">
+              <input type="checkbox" name="sundayDouble" defaultChecked={sundayDouble} className="size-[18px] accent-primary" />
+              Sunday: all hours double time
+            </label>
+            <span className="text-xs text-muted-foreground">Saturday follows the same rule as other days; tick &ldquo;Saturday and Sunday are all overtime&rdquo; below to make all of it overtime.</span>
+          </>
+        ) : (
+          <>
+            <input type="hidden" name="otTier1" value={otTier1} />
+            {sundayDouble ? <input type="hidden" name="sundayDouble" value="on" /> : null}
+          </>
+        )}
+      </div>
 
       {mode === "HOURS" ? (
         <>
