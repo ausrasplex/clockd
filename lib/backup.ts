@@ -7,9 +7,12 @@ import { pipeline } from "node:stream/promises"
 import { createGzip } from "node:zlib"
 import { db } from "@/lib/db"
 
-// Nightly backups of the whole Clock'd database (Clock'd keeps no other files: PDFs are made when needed).
+// Nightly backups of the whole Clock'd database, and of receipt files (the only files Clock'd keeps: PDFs are made
+// when needed).
 //
 //   BACKUP_DIR/database/clockd-2026-11-17-0300.json.gz   one snapshot of the database per run (the newest BACKUP_KEEP kept)
+//   BACKUP_DIR/receipts/<claim>/<receipt>.jpg            a copy of every saved receipt (new ones added each run; never pruned,
+//                                                        so a receipt deleted in the app stays here)
 //   BACKUP_DIR/status.json                               the last run, for Settings
 //
 // A snapshot is each table's rows as PostgreSQL's own JSON (json_agg), read in one transaction so they agree with
@@ -55,6 +58,7 @@ async function backup(): Promise<BackupStatus> {
     await mkdir(/*turbopackIgnore: true*/ DB_DIR(), { recursive: true })
     const snap = await snapshot()
     await prune()
+    await copyReceipts()
     status = { at: new Date().toISOString(), ok: true, ...snap, ms: Date.now() - started }
   } catch (e) {
     status = { at: new Date().toISOString(), ok: false, error: e instanceof Error ? e.message : String(e), ms: Date.now() - started }
@@ -67,6 +71,22 @@ async function backup(): Promise<BackupStatus> {
     // the folder itself can't be written; the result still goes back to whoever asked
   }
   return status
+}
+
+/** Copies receipt files the backup doesn't have yet (each is written once and never changed, so new ones are enough). */
+async function copyReceipts() {
+  const { RECEIPTS_ROOT } = await import("@/lib/receipts/files")
+  const { copyFile } = await import("node:fs/promises")
+  const dirs = await readdir(/*turbopackIgnore: true*/ RECEIPTS_ROOT, { withFileTypes: true }).catch(() => [])
+  for (const d of dirs) {
+    if (!d.isDirectory() || d.name === "tmp" || d.name.startsWith(".")) continue
+    const from = path.join(/*turbopackIgnore: true*/ RECEIPTS_ROOT, d.name)
+    const to = path.join(/*turbopackIgnore: true*/ BACKUP_ROOT, "receipts", d.name)
+    await mkdir(/*turbopackIgnore: true*/ to, { recursive: true })
+    for (const f of await readdir(/*turbopackIgnore: true*/ from)) {
+      if (!(await stat(/*turbopackIgnore: true*/ path.join(to, f)).catch(() => null))) await copyFile(/*turbopackIgnore: true*/ path.join(from, f), path.join(to, f))
+    }
+  }
 }
 
 const stamp = (d: Date) => {

@@ -1,0 +1,131 @@
+import { CreditCard } from "lucide-react"
+import { Input } from "@/components/ui/input"
+import { Panel } from "@/components/shell/page-header"
+import { db } from "@/lib/db"
+import type { SettingsRow } from "@/lib/settings"
+import { showMoney } from "@/lib/money"
+import { ActionForm, RowMenu, SubmitButton } from "../forms"
+import { addCard, deleteCard, saveReceiptSettings, setCardHidden } from "../claims/actions"
+
+const label = "flex min-w-0 flex-col gap-1.5 text-xs font-bold"
+const check = "flex items-start gap-2.5 text-[13px] font-semibold"
+
+/** Settings › Receipts and Business cards. */
+export async function ReceiptPanels({ s }: { s: SettingsRow }) {
+  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+  const [cards, people, spend] = await Promise.all([
+    db.businessCard.findMany({ include: { holder: { select: { name: true } } }, orderBy: [{ hidden: "asc" }, { createdAt: "asc" }] }),
+    db.user.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    db.receipt.groupBy({ by: ["cardId"], where: { paidWith: "BUSINESS_CARD", date: { gte: monthStart }, claim: { status: { in: ["SENT", "PAID"] } } }, _sum: { totalCents: true } }),
+  ])
+  const spent = new Map(spend.map((x) => [x.cardId, x._sum.totalCents ?? 0]))
+  return (
+    <>
+      <Panel title="Receipts">
+        <ActionForm action={saveReceiptSettings}>
+          <label className={check}>
+            <input type="checkbox" name="receiptsOn" defaultChecked={s.receiptsOn} className="mt-0.5 size-[18px] accent-primary" />
+            <span className="flex flex-col gap-0.5">
+              Turn on receipts and expense claims
+              <span className="text-xs font-medium text-muted-foreground">Adds a Receipts tab. Admins find All Timesheets and All Claims under More on phones.</span>
+            </span>
+          </label>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className={label}>
+              Send claims to
+              <Input name="claimsTo" defaultValue={s.claimsTo} placeholder={s.sendTo || "accounts@yourcompany.com.au"} />
+              <span className="font-medium text-muted-foreground">Blank: the timesheet address.</span>
+            </label>
+            <label className={label}>
+              CC (optional)
+              <Input name="claimsCc" defaultValue={s.claimsCc} />
+            </label>
+            <label className={label}>
+              Attach receipts up to (MB)
+              <Input name="attachLimitMb" inputMode="numeric" defaultValue={s.attachLimitMb} />
+              <span className="font-medium text-muted-foreground">Bigger claims send the summary and a link instead.</span>
+            </label>
+            <label className={label}>
+              Claim links work for (days)
+              <Input name="linkDays" inputMode="numeric" defaultValue={s.linkDays} />
+              <span className="font-medium text-muted-foreground">The link opens on this server, so it must be reachable for whoever gets the email.</span>
+            </label>
+          </div>
+          <label className={check}>
+            <input type="checkbox" name="readReceipts" defaultChecked={s.readReceipts} className="mt-0.5 size-[18px] accent-primary" />
+            <span className="flex flex-col gap-0.5">
+              Fill in details from the photo
+              <span className="text-xs font-medium text-muted-foreground">Read on this server; nothing leaves it. People check what it read before saving.</span>
+            </span>
+          </label>
+          <label className={label}>
+            Categories, one per line
+            <textarea
+              name="categories"
+              rows={5}
+              defaultValue={s.receiptCategories.join("\n")}
+              className="min-w-0 rounded-md border border-line bg-surface2 px-3.5 py-2.5 text-base font-medium outline-none focus-visible:border-sel focus-visible:ring-2 focus-visible:ring-sel-soft"
+            />
+          </label>
+          <SubmitButton>Save</SubmitButton>
+        </ActionForm>
+      </Panel>
+
+      <Panel title="Business cards">
+        <p className="text-[13px] leading-normal text-muted-foreground">
+          Optional. Listed cards show when someone picks Business Card, so you can see which card paid. A card held by one person only shows for them. Only the last 4 digits are kept.
+        </p>
+        {cards.length ? (
+          <ul className="flex flex-col">
+            {cards.map((c) => (
+              <li key={c.id} className={`flex items-center gap-3 border-t border-line py-3 first:border-t-0 ${c.hidden ? "opacity-60" : ""}`}>
+                <span className="flex size-10 flex-none items-center justify-center rounded-xl bg-a2 text-on-a">
+                  <CreditCard className="size-5" />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate font-bold">
+                    {c.name} · ending {c.last4}
+                  </span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {c.hidden ? "Hidden · kept for past receipts" : c.holder ? `Held by ${c.holder.name}` : "Shared"} · {showMoney(spent.get(c.id) ?? 0)} this month
+                  </span>
+                </span>
+                <RowMenu
+                  label={`Options for ${c.name}`}
+                  items={[
+                    { label: c.hidden ? "Show Again" : "Hide", run: setCardHidden.bind(null, c.id, !c.hidden) },
+                    { label: "Delete", run: deleteCard.bind(null, c.id), danger: true, confirm: `Delete ${c.name}?` },
+                  ]}
+                />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <ActionForm action={addCard}>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr_2fr]">
+            <label className={label}>
+              Name
+              <Input name="name" placeholder="e.g. Fuel Card" />
+            </label>
+            <label className={label}>
+              Last 4 digits
+              <Input name="last4" inputMode="numeric" maxLength={4} placeholder="4417" />
+            </label>
+            <label className={label}>
+              Held by
+              <select name="holderId" className="h-12 min-w-0 rounded-md border border-line bg-surface2 px-3 text-base">
+                <option value="">Shared (anyone)</option>
+                {people.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <SubmitButton variant="outline">Add Card</SubmitButton>
+        </ActionForm>
+      </Panel>
+    </>
+  )
+}

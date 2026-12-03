@@ -1,13 +1,16 @@
-import { CalendarClock, ClipboardList, FileText, Home, ListChecks, Settings, Users, UserRound, Wrench } from "lucide-react"
+import { CalendarClock, ClipboardList, FileText, Home, ListChecks, Receipt, ReceiptText, Settings, Users, UserRound, Wrench } from "lucide-react"
 
 
-export type NavItem = { href: string; label: string; icon: typeof Home; admin?: boolean }
+/** admin: admins only. receipts: only when receipts are switched on in Settings. */
+export type NavItem = { href: string; label: string; icon: typeof Home; admin?: boolean; receipts?: boolean }
 
 export const NAV: NavItem[] = [
   { href: "/", label: "Home", icon: Home },
   { href: "/week", label: "This Week", icon: CalendarClock },
   { href: "/timesheets", label: "My Timesheets", icon: ClipboardList },
+  { href: "/receipts", label: "My Receipts", icon: Receipt, receipts: true },
   { href: "/admin", label: "All Timesheets", icon: ListChecks, admin: true },
+  { href: "/admin/claims", label: "All Claims", icon: ReceiptText, admin: true, receipts: true },
   { href: "/admin/people", label: "People", icon: Users, admin: true },
   { href: "/admin/jobs", label: "Jobs & Sites", icon: Wrench, admin: true },
   { href: "/admin/settings", label: "Settings", icon: Settings, admin: true },
@@ -15,16 +18,33 @@ export const NAV: NavItem[] = [
   { href: "/me", label: "Me", icon: UserRound },
 ]
 
-/** The phone tab bar. Workers end on Me; admins get All Timesheets as Admin, and More (MORE, below) for the rest. */
-export const TABS: NavItem[] = [
-  { href: "/", label: "Home", icon: Home },
-  { href: "/week", label: "This Week", icon: CalendarClock },
-  { href: "/timesheets", label: "Timesheets", icon: ClipboardList },
-  { href: "/admin", label: "Admin", icon: ListChecks, admin: true },
-]
+/**
+ * The phone tab bar, then Me (workers) or More (admins). With receipts on, Receipts takes the fourth tab and admins
+ * find All Timesheets and All Claims in More; with them off, admins keep the Admin tab.
+ */
+export function tabsFor(admin: boolean, receipts: boolean): NavItem[] {
+  const tabs: NavItem[] = [
+    { href: "/", label: "Home", icon: Home },
+    { href: "/week", label: "This Week", icon: CalendarClock },
+    { href: "/timesheets", label: "Timesheets", icon: ClipboardList },
+  ]
+  if (receipts) tabs.push({ href: "/receipts", label: "Receipts", icon: Receipt })
+  else if (admin) tabs.push({ href: "/admin", label: "Admin", icon: ListChecks })
+  return tabs
+}
 
 /** What admins' More opens on a phone: the pages with no tab of their own. */
-export const MORE: NavItem[] = [
+export function moreFor(receipts: boolean): NavItem[] {
+  return receipts
+    ? [
+        { href: "/admin", label: "All Timesheets", icon: ListChecks },
+        { href: "/admin/claims", label: "All Claims", icon: ReceiptText },
+        ...MORE,
+      ]
+    : MORE
+}
+
+const MORE: NavItem[] = [
   { href: "/admin/people", label: "People", icon: Users },
   { href: "/admin/jobs", label: "Jobs & Sites", icon: Wrench },
   { href: "/admin/settings", label: "Settings", icon: Settings },

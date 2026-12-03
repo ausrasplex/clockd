@@ -27,6 +27,11 @@ async function jobIndex() {
   return index
 }
 
+/** The job a typed label means, added to Jobs & Sites when it's new (receipts use this as they're saved). */
+export async function jobForLabel(label: string) {
+  return jobFor(label, await jobIndex())
+}
+
 /**
  * Typed-in jobs and sites that aren't on the list yet get added to it, and the entries are linked to them.
  * Runs when a timesheet is sent (or edited by an admin), so half-typed drafts don't fill the list.

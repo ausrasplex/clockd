@@ -156,6 +156,7 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
     )
   }
 
+  const sendBar = useSendBar({ sheetId: setup.sheetId, sendTo, send, waiting: saving === "saving", disabled: !filled.length, word })
   return (
     <div className="flex flex-col gap-3">
       {dates.map((date, i) => (
@@ -166,13 +167,16 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
       ))}
 
       <div className="sticky bottom-[76px] z-10 mt-2 flex flex-col gap-3 rounded-3xl bg-surface p-4 shadow-[0_-8px_24px_rgba(31,28,59,0.08)] desk:bottom-4">
-        <div className="flex items-end justify-between gap-3">
-          <span className="flex flex-col">
-            <span className="text-xs font-bold text-muted-foreground">{split ? "Fortnight" : "Week"} total</span>
-            <span className="text-[26px] font-extrabold tabular-nums">{hoursLabel(totals.totalMin)}</span>
-            <span className="text-xs text-muted-foreground">
-              {filled.length} {filled.length === 1 ? "day" : "days"} · {showHours(totals.otMin)}h overtime
-            </span>
+        <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-2">
+          <span className="flex flex-none flex-col">
+            <span className="text-xs font-bold whitespace-nowrap text-muted-foreground">{split ? "Fortnight" : "Week"} total</span>
+            <span className="text-[26px] leading-tight font-extrabold tabular-nums">{hoursLabel(totals.totalMin)}</span>
+          </span>
+          {sendBar.buttons}
+        </div>
+        <div className="-mt-2 flex items-center justify-between gap-3">
+          <span className="text-xs text-muted-foreground">
+            {filled.length} {filled.length === 1 ? "day" : "days"} · {showHours(totals.otMin)}h overtime
           </span>
           {saveDay ? (
             <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground" aria-live="polite">
@@ -181,59 +185,62 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
             </span>
           ) : null}
         </div>
-        {send ? <SendBar sheetId={setup.sheetId} sendTo={sendTo} send={send} waiting={saving === "saving"} disabled={!filled.length} word={word} /> : null}
+        {sendBar.below}
         {admin ? <AdminBar sheetId={setup.sheetId} days={days} changed={changed} save={adminSave!} /> : null}
       </div>
     </div>
   )
 }
 
-function SendBar({ sheetId, sendTo, send, waiting, disabled, word }: { sheetId: string; sendTo?: string; send: Props["send"]; waiting: boolean; disabled: boolean; word: string }) {
+/** Preview and Send sit beside the total; the "are you sure" line and where it goes sit underneath. */
+function useSendBar({ sheetId, sendTo, send, waiting, disabled, word }: { sheetId: string; sendTo?: string; send: Props["send"]; waiting: boolean; disabled: boolean; word: string }) {
   const [pending, start] = useTransition()
   const [confirm, setConfirm] = useState(false)
-  return (
-    <>
+  if (!send) return { buttons: null, below: null }
+  const buttons = (
+    <div className="ml-auto flex flex-none gap-1.5">
       {confirm ? (
-        <p className="rounded-xl bg-t3 px-3.5 py-3 text-sm font-semibold">
-          Send this {word} to {sendTo || "payroll"}? It locks once sent; an admin can still change it.
-        </p>
-      ) : null}
-      <div className="flex gap-2">
-        {confirm ? (
-          <Button variant="outline" className="flex-1" onClick={() => setConfirm(false)} disabled={pending}>
-            Not Yet
-          </Button>
-        ) : (
-          <Button
-            variant="outline"
-            className="flex-none px-4"
-            disabled={disabled || waiting}
-            title={waiting ? "Saving…" : undefined}
-            // the latest saved version, opened in a new tab (phones open their PDF viewer)
-            onClick={() => window.open(`/api/timesheets/${sheetId}/pdf?preview=1&at=${Date.now()}`, "_blank", "noopener")}
-          >
-            <FileText />
-            Preview PDF
-          </Button>
-        )}
-        <Button
-          className="min-w-0 flex-1 px-4 text-[15px]"
-          disabled={disabled || pending || waiting}
-          onClick={() => {
-            if (!confirm) return setConfirm(true)
-            start(async () => {
-              const res = await send!(sheetId)
-              if (res && "error" in res && res.error) toast.error(res.error)
-            })
-          }}
-        >
-          {pending ? <Loader2 className="animate-spin" /> : <Send className="text-a3" />}
-          {confirm ? "Yes, Send It" : "Send Timesheet"}
+        <Button variant="outline" className="gap-1.5 px-2.5" onClick={() => setConfirm(false)} disabled={pending}>
+          Not Yet
         </Button>
-      </div>
-      {!confirm && sendTo ? <p className="-mt-1 text-center text-xs text-muted-foreground">Goes to {sendTo}</p> : null}
-    </>
+      ) : (
+        <Button
+          variant="outline"
+          className="gap-1.5 px-2.5"
+          disabled={disabled || waiting}
+          title={waiting ? "Saving…" : `Preview this ${word} as a PDF`}
+          // the latest saved version, opened in a new tab (phones open their PDF viewer)
+          onClick={() => window.open(`/api/timesheets/${sheetId}/pdf?preview=1&at=${Date.now()}`, "_blank", "noopener")}
+        >
+          <FileText />
+          Preview
+        </Button>
+      )}
+      <Button
+        className="gap-1.5 px-3"
+        disabled={disabled || pending || waiting}
+        title={confirm ? undefined : `Send this ${word}`}
+        onClick={() => {
+          if (!confirm) return setConfirm(true)
+          start(async () => {
+            const res = await send(sheetId)
+            if (res && "error" in res && res.error) toast.error(res.error)
+          })
+        }}
+      >
+        {pending ? <Loader2 className="animate-spin" /> : <Send className="text-a3" />}
+        {confirm ? "Yes, Send" : "Send"}
+      </Button>
+    </div>
   )
+  const below = confirm ? (
+    <p className="rounded-xl bg-t3 px-3.5 py-3 text-sm font-semibold">
+      Send this {word} to {sendTo || "payroll"}? It locks once sent; an admin can still change it.
+    </p>
+  ) : sendTo ? (
+    <p className="-mt-1 text-center text-xs text-muted-foreground">Goes to {sendTo}</p>
+  ) : null
+  return { buttons, below }
 }
 
 function AdminBar({ sheetId, days, changed, save }: { sheetId: string; days: Record<string, DayState>; changed: boolean; save: NonNullable<Props["adminSave"]> }) {

@@ -7,11 +7,11 @@ import { cn } from "cn"
 import { ChevronRight, LogOut, Menu, UserRound } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { signOut } from "@/app/(auth)/actions"
-import { MORE, NAV, TABS, isActive, type NavItem } from "./nav"
+import { NAV, isActive, moreFor, tabsFor, type NavItem } from "./nav"
 
-export function SideNav({ admin, noun }: { admin: boolean; noun: string }) {
+export function SideNav({ admin, noun, receipts }: { admin: boolean; noun: string; receipts: boolean }) {
   const pathname = usePathname()
-  const items = NAV.filter((n) => admin || !n.admin).map((n) => named(n, noun))
+  const items = NAV.filter((n) => (admin || !n.admin) && (receipts || !n.receipts)).map((n) => named(n, noun))
   return (
     <ul className="flex flex-col gap-1.5">
       {items.map((n, i) => (
@@ -35,10 +35,11 @@ export function SideNav({ admin, noun }: { admin: boolean; noun: string }) {
   )
 }
 
-export function TabNav({ admin, name, noun }: { admin: boolean; name: string; noun: string }) {
+export function TabNav({ admin, name, noun, receipts }: { admin: boolean; name: string; noun: string; receipts: boolean }) {
   const pathname = usePathname()
+  const more = moreFor(receipts)
   // the phone tab is narrow: "This Week", or just "Fortnight"
-  const items = TABS.filter((n) => admin || !n.admin).map((n) => (n.href === "/week" && noun === "Fortnight" ? { ...n, label: "Fortnight" } : named(n, noun)))
+  const items = tabsFor(admin, receipts).map((n) => (n.href === "/week" && noun === "Fortnight" ? { ...n, label: "Fortnight" } : named(n, noun)))
   return (
     <ul className="flex justify-between gap-0.5">
       {items.map((n) => (
@@ -48,7 +49,7 @@ export function TabNav({ admin, name, noun }: { admin: boolean; name: string; no
       ))}
       <li className="flex-1">
         {admin ? (
-          <MoreMenu name={name} on={MORE.some((m) => isActive(pathname, m.href))} />
+          <MoreMenu name={name} items={more} on={more.some((m) => isActive(pathname, m.href) || (m.href === "/admin" && pathname.startsWith("/admin/timesheets")))} />
         ) : (
           <TabLink item={{ href: "/me", label: "Me", icon: UserRound }} on={isActive(pathname, "/me")} />
         )}
@@ -58,7 +59,7 @@ export function TabNav({ admin, name, noun }: { admin: boolean; name: string; no
 }
 
 /** Admins on a phone: More opens a sheet with the pages that have no tab (People, Jobs & Sites, Settings, Me). */
-function MoreMenu({ name, on }: { name: string; on: boolean }) {
+function MoreMenu({ name, on, items }: { name: string; on: boolean; items: NavItem[] }) {
   const [open, setOpen] = useState(false)
   const pathname = usePathname()
   return (
@@ -76,7 +77,7 @@ function MoreMenu({ name, on }: { name: string; on: boolean }) {
         <DialogTitle className="px-2 pt-1 text-lg font-extrabold">More</DialogTitle>
         <DialogDescription className="-mt-2 px-2 text-xs">Signed in as {name}</DialogDescription>
         <ul className="flex flex-col gap-1">
-          {MORE.map((m) => (
+          {items.map((m) => (
             <li key={m.href}>
               <Link
                 href={m.href}
