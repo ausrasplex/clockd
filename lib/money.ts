@@ -21,5 +21,3 @@ export const plainMoney = (cents: number) => (cents / 100).toFixed(2)
 /** The GST in a GST-inclusive total. */
 export const gstOf = (totalCents: number) => Math.round(totalCents / 11)
 
-/** For small tiles: whole dollars from $1,000 up ("$1,285"), so big totals still fit on a phone. */
-export const tileMoney = (cents: number) => (Math.abs(cents) >= 100000 ? showMoney(Math.round(cents / 100) * 100).replace(/\.00$/, "") : showMoney(cents))

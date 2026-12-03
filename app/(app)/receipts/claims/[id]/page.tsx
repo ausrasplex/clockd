@@ -3,7 +3,7 @@ import { Hero, Tile } from "@/components/shell/hero"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { ClaimPill } from "@/components/claim-pill"
 import { requireUser } from "@/lib/dal"
-import { showMoney, tileMoney } from "@/lib/money"
+import { showMoney } from "@/lib/money"
 import { claimRef } from "@/lib/claims"
 import { claimSpan, loadClaim } from "@/lib/claim-data"
 import { when } from "@/lib/email-html"
@@ -33,9 +33,9 @@ export default async function PastClaimPage({ params }: PageProps<"/receipts/cla
                 : undefined
           }
         >
-          <Tile money tone="a1" label="To reimburse" value={tileMoney(c.owedCents)} />
-          <Tile money tone="a2" label="On cards" value={tileMoney(c.cardCents)} />
-          <Tile money tone="a3" label="GST" value={tileMoney(c.gstCents)} />
+          <Tile tone="a1" label="To reimburse" value={showMoney(c.owedCents)} />
+          <Tile tone="a2" label="Business cards" value={showMoney(c.cardCents)} />
+          <Tile tone="a3" label="GST" value={showMoney(c.gstCents)} />
         </Hero>
         <Panel title="Receipts">
           <ul className="flex flex-col">

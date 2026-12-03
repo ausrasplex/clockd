@@ -8,7 +8,7 @@ import { Initials } from "@/components/shell/initials"
 import { ClaimPill } from "@/components/claim-pill"
 import { db } from "@/lib/db"
 import { requireAdmin } from "@/lib/dal"
-import { showMoney, tileMoney } from "@/lib/money"
+import { showMoney } from "@/lib/money"
 import { claimRef } from "@/lib/claims"
 import { when } from "@/lib/email-html"
 import { receiptsSettings } from "@/lib/receipts/form-data"
@@ -75,9 +75,9 @@ export default async function ClaimsPage({ searchParams }: PageProps<"/admin/cla
       />
       <PageBody>
         <Hero eyebrow="Expense claims" title={waiting._count ? `${waiting._count} claim${waiting._count === 1 ? "" : "s"} waiting to be paid` : "Nothing waiting to be paid"}>
-          <Tile money tone="a1" label="To pay" value={tileMoney(waiting._sum.owedCents ?? 0)} caption={`${waiting._count} claim${waiting._count === 1 ? "" : "s"}`} href="/admin/claims?s=open" />
-          <Tile money tone="a2" label={`Cards · ${month.slice(0, 3)}`} value={tileMoney(monthCards._sum.totalCents ?? 0)} caption={`${monthCards._count} receipt${monthCards._count === 1 ? "" : "s"}`} />
-          <Tile money tone="a3" label={`GST · ${month.slice(0, 3)}`} value={tileMoney(monthGst._sum.gstCents ?? 0)} caption="Sent receipts" />
+          <Tile tone="a1" label="Waiting to be paid" value={showMoney(waiting._sum.owedCents ?? 0)} caption={`${waiting._count} claim${waiting._count === 1 ? "" : "s"}`} href="/admin/claims?s=open" />
+          <Tile tone="a2" label={`Business cards · ${month}`} value={showMoney(monthCards._sum.totalCents ?? 0)} caption={`${monthCards._count} receipt${monthCards._count === 1 ? "" : "s"}`} />
+          <Tile tone="a3" label={`GST · ${month}`} value={showMoney(monthGst._sum.gstCents ?? 0)} caption="Sent receipts" />
         </Hero>
 
         <form className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end">

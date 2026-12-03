@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input"
 import { ClaimPill } from "@/components/claim-pill"
 import { requireAdmin } from "@/lib/dal"
 import { appUrl } from "@/lib/mail"
-import { plainMoney, showMoney, tileMoney } from "@/lib/money"
+import { plainMoney, showMoney } from "@/lib/money"
 import { claimRef } from "@/lib/claims"
 import { claimSpan, loadClaim } from "@/lib/claim-data"
 import { when } from "@/lib/email-html"
@@ -47,9 +47,9 @@ export default async function AdminClaimPage({ params }: PageProps<"/admin/claim
                 : `Sent ${c.sentAt ? when(c.sentAt) : ""}`
           }
         >
-          <Tile money tone="a1" label="To reimburse" value={tileMoney(c.owedCents)} />
-          <Tile money tone="a2" label="On cards" value={tileMoney(c.cardCents)} />
-          <Tile money tone="a3" label="GST" value={tileMoney(c.gstCents)} />
+          <Tile tone="a1" label="To reimburse" value={showMoney(c.owedCents)} />
+          <Tile tone="a2" label="Business cards" value={showMoney(c.cardCents)} />
+          <Tile tone="a3" label="GST" value={showMoney(c.gstCents)} />
         </Hero>
 
         <Panel title="Receipts" action={<span className="text-xs font-semibold text-muted-foreground">Tap one to check or fix it</span>}>

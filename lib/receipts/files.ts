@@ -3,11 +3,13 @@ import { randomBytes } from "node:crypto"
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
 import path from "node:path"
 import sharp from "sharp"
+import heicConvert from "heic-convert"
 
 // Receipt files live on disk, not in the database:
 //   DATA_DIR/receipts/tmp/<id>.<ext>          uploaded and read, not saved yet (cleared after a day)
 //   DATA_DIR/receipts/<claimId>/<id>.<ext>    saved receipts
 // Photos are turned upright, shrunk to 2000px and saved as JPEG, so phone photos end up around 200–500 KB.
+// iPhone HEIC photos are turned into JPEG first (sharp can't open them: its HEIF support has no HEVC).
 
 export const RECEIPTS_ROOT = path.resolve(/*turbopackIgnore: true*/ process.env.DATA_DIR ?? "./data", "receipts")
 export const MAX_UPLOAD = 25 * 1024 * 1024
@@ -33,12 +35,11 @@ export async function keepUpload(buf: Buffer): Promise<Upload> {
   let ext = "pdf"
   if (kind !== "pdf") {
     try {
-      out = await sharp(buf).rotate().resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 78, mozjpeg: true }).toBuffer()
+      const src = kind === "heic" ? Buffer.from(await heicConvert({ buffer: new Uint8Array(buf), format: "JPEG", quality: 0.92 })) : buf
+      out = await sharp(src).rotate().resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 78, mozjpeg: true }).toBuffer()
     } catch {
       throw new Error(
-        kind === "heic"
-          ? "This server can't open HEIC photos. On an iPhone, set Settings › Camera › Formats to Most Compatible, or take a screenshot of the photo."
-          : "Couldn't open that photo. Try taking it again."
+        kind === "heic" ? "Couldn't open that iPhone photo. Try taking it again, or take a screenshot of it." : "Couldn't open that photo. Try taking it again."
       )
     }
     mime = "image/jpeg"

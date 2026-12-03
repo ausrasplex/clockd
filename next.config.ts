@@ -31,7 +31,7 @@ const nextConfig: NextConfig = {
   },
   // react-pdf lays out the PDF; it's left to Node, with its layout engine's WebAssembly
   // receipts: Tesseract runs in a worker thread and sharp is native, so both stay plain Node packages
-  serverExternalPackages: ["@react-pdf/renderer", "tesseract.js", "sharp", "archiver", "unpdf"],
+  serverExternalPackages: ["@react-pdf/renderer", "tesseract.js", "sharp", "archiver", "unpdf", "heic-convert"],
   turbopack: {
     rules: {
       "*.css": {

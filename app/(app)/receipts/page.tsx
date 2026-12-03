@@ -5,7 +5,7 @@ import { Hero, Tile } from "@/components/shell/hero"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { db } from "@/lib/db"
 import { requireUser } from "@/lib/dal"
-import { showMoney, tileMoney } from "@/lib/money"
+import { showMoney } from "@/lib/money"
 import { claimRef } from "@/lib/claims"
 import { when } from "@/lib/email-html"
 import { addresses } from "@/lib/mail"
@@ -52,9 +52,9 @@ export default async function ReceiptsPage() {
         >
           {n ? (
             <>
-              <Tile money tone="a1" label="To reimburse" value={tileMoney(open!.owedCents)} />
-              <Tile money tone="a2" label="On cards" value={tileMoney(open!.cardCents)} />
-              <Tile money tone="a3" label="GST" value={tileMoney(open!.gstCents)} />
+              <Tile tone="a1" label="To reimburse" value={showMoney(open!.owedCents)} />
+              <Tile tone="a2" label="Business cards" value={showMoney(open!.cardCents)} />
+              <Tile tone="a3" label="GST" value={showMoney(open!.gstCents)} />
             </>
           ) : null}
         </Hero>

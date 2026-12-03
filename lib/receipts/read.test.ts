@@ -44,9 +44,3 @@ test("money", () => {
   assert.equal(showMoney(5), "$0.05")
   assert.equal(gstOf(8640), 785)
 })
-
-test("tile money rounds big amounts", async () => {
-  const { tileMoney } = await import("../money.ts")
-  assert.equal(tileMoney(128460), "$1,285")
-  assert.equal(tileMoney(13253), "$132.53")
-})
