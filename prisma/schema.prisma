@@ -59,7 +59,9 @@ model User {
   accounts       Account[]
   timesheets     Timesheet[]
   history        History[]
-  invitesCreated Invite[]    @relation("InviteCreatedBy")
+  invitesCreated Invite[]       @relation("InviteCreatedBy")
+  claims         Claim[]
+  cards          BusinessCard[] @relation("CardHolder")
 
   @@map("user")
 }
@@ -148,6 +150,7 @@ model Job {
   archivedAt DateTime?
   createdAt  DateTime  @default(now())
   entries    Entry[]
+  receipts   Receipt[]
 }
 
 /// Everything an admin sets, in one row (id 1).
@@ -205,6 +208,15 @@ model Settings {
   lastTestAt   DateTime?
   lastTestOk   Boolean?
   lastTestNote String?
+
+  // receipts and expense claims
+  receiptsOn        Boolean  @default(false)
+  claimsTo          String   @default("") // blank: the timesheet Send to address
+  claimsCc          String   @default("")
+  attachLimitMb     Int      @default(15) // receipts bigger than this together go as a link instead of attachments
+  linkDays          Int      @default(30) // how long a claim's link works
+  readReceipts      Boolean  @default(true) // fill in details from the photo (Tesseract, on this server)
+  receiptCategories String[] @default(["Fuel", "Materials", "Tools", "Parking", "Tolls", "Meals", "Other"])
 
   updatedAt DateTime @updatedAt
 }
@@ -297,4 +309,84 @@ model PdfLayout {
   builtIn     String? // the built-in layout this came from (soft, compact, form, ledger, jobs), unchanged
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+enum ClaimStatus {
+  DRAFT // collecting receipts
+  SENT
+  SENT_BACK // an admin wants changes; the worker edits and sends again
+  PAID
+}
+
+enum PaidWith {
+  CASH
+  PERSONAL_CARD
+  BUSINESS_CARD
+}
+
+/// An expense claim: one person's receipts, sent together. Amounts are whole cents.
+model Claim {
+  id          String       @id @default(cuid())
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status      ClaimStatus  @default(DRAFT)
+  receipts    Receipt[]
+  totalCents  Int          @default(0)
+  owedCents   Int          @default(0) // cash + personal card: what the business owes them
+  cardCents   Int          @default(0) // on business cards
+  gstCents    Int          @default(0)
+  sentAt      DateTime?
+  sentBackAt  DateTime?
+  sentBackWhy String?
+  paidAt      DateTime?    @db.Date
+  paidCents   Int?
+  paidRef     String?
+  linkToken   String?      @unique // the private claim page, for accounts
+  linkExpires DateTime?
+  emailStatus EmailStatus?
+  emailError  String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([userId, status])
+}
+
+/// One receipt: its details and its file (under DATA_DIR/receipts).
+model Receipt {
+  id         String        @id @default(cuid())
+  claimId    String
+  claim      Claim         @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  date       DateTime      @db.Date
+  store      String
+  totalCents Int
+  gstCents   Int           @default(0)
+  abn        String        @default("")
+  category   String        @default("")
+  paidWith   PaidWith      @default(PERSONAL_CARD)
+  cardId     String?
+  card       BusinessCard? @relation(fields: [cardId], references: [id], onDelete: SetNull)
+  jobId      String?
+  job        Job?          @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  jobLabel   String        @default("") // as it read when saved
+  note       String        @default("")
+  file       String // path under DATA_DIR/receipts
+  fileName   String // what it's called when downloaded
+  mime       String
+  size       Int
+  readFields String[]      @default([]) // which details came from the photo, unchanged
+  createdAt  DateTime      @default(now())
+
+  @@index([claimId])
+}
+
+/// A company card people can pick for Business Card receipts. Only the last 4 digits are kept.
+model BusinessCard {
+  id        String    @id @default(cuid())
+  name      String
+  last4     String
+  holderId  String? // one person, or null for shared
+  holder    User?     @relation("CardHolder", fields: [holderId], references: [id], onDelete: SetNull)
+  hidden    Boolean   @default(false) // kept for past receipts, not offered any more
+  receipts  Receipt[]
+  createdAt DateTime  @default(now())
 }

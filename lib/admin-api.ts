@@ -12,3 +12,11 @@ export async function apiAdmin() {
 }
 
 export const fileName = (s: string) => s.trim().replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "layout"
+
+/** For API routes: the signed-in, switched-on person, or null. */
+export async function apiUser() {
+  const session = await auth.api.getSession({ headers: await headers() })
+  if (!session) return null
+  const me = await db.user.findUnique({ where: { id: session.user.id }, select: { id: true, role: true, active: true } })
+  return me?.active ? me : null
+}

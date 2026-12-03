@@ -10,7 +10,7 @@ const VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "0.1.0"
  * The Soft layout (as in Docket and Folio): a 224px sidebar on desktop, a bottom tab bar on phones.
  * Content is capped at 1100px; padding 32px on desktop, 16px on phones.
  */
-export function AppShell({ me, noun, children }: { me: Me; noun: string; children: React.ReactNode }) {
+export function AppShell({ me, noun, receipts, children }: { me: Me; noun: string; receipts: boolean; children: React.ReactNode }) {
   const admin = me.role === "ADMIN"
   return (
     <div className="flex min-h-screen flex-col bg-bg text-ink desk:flex-row">
@@ -19,7 +19,7 @@ export function AppShell({ me, noun, children }: { me: Me; noun: string; childre
           <Logo />
         </Link>
         <nav aria-label="Main">
-          <SideNav admin={admin} noun={noun} />
+          <SideNav admin={admin} noun={noun} receipts={receipts} />
         </nav>
       </aside>
 
@@ -40,7 +40,7 @@ export function AppShell({ me, noun, children }: { me: Me; noun: string; childre
       </div>
 
       <nav aria-label="Main" className="sticky bottom-0 z-25 border-t border-line bg-surface px-2 py-1.5 print:hidden desk:hidden">
-        <TabNav admin={admin} name={me.name} noun={noun} />
+        <TabNav admin={admin} name={me.name} noun={noun} receipts={receipts} />
       </nav>
     </div>
   )

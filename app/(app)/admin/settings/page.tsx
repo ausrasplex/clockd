@@ -9,6 +9,7 @@ import { dayIns } from "@/lib/timesheets"
 import { sampleSheet } from "@/lib/pdf/sample"
 import { buildModel } from "@/lib/pdf/model"
 import { SubjectField } from "./subject-field"
+import { ReceiptPanels } from "./receipt-panels"
 import { layoutFor } from "@/lib/pdf/layouts"
 import Link from "next/link"
 import { when } from "@/lib/email-html"
@@ -145,6 +146,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
             <SubmitButton>Save</SubmitButton>
           </ActionForm>
         </Panel>
+        <ReceiptPanels s={s} />
+
         <Panel title="PDF layout" action={<Link href="/admin/layouts" className="text-[13px] font-bold text-muted-foreground hover:text-ink">Manage Layouts</Link>}>
           <p className="text-[13px] leading-normal text-muted-foreground">
             Timesheet PDFs use <b className="text-ink">{layout.row.name}</b>. Pick another, preview them, import your own or make one with an AI in PDF Layouts.

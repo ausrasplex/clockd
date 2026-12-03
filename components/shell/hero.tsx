@@ -18,12 +18,13 @@ export function Hero({ eyebrow, title, line, children, action }: { eyebrow?: Rea
 
 const TONE = { a1: "bg-a1", a2: "bg-a2", a3: "bg-a3" } as const
 
-export function Tile({ tone, label, value, caption, href }: { tone: keyof typeof TONE; label: string; value: string; caption?: string; href?: string }) {
+/** money: amounts like $1,284.60 are wider than hours, so they get a smaller size on phones. */
+export function Tile({ tone, label, value, caption, href, money }: { tone: keyof typeof TONE; label: string; value: string; caption?: string; href?: string; money?: boolean }) {
   const cls = cn("flex min-w-0 flex-col gap-0.5 rounded-xl p-3 text-on-a desk:p-4", TONE[tone], href && "lift")
   const body = (
     <>
       <span className="truncate text-[11px] font-bold desk:text-xs">{label}</span>
-      <span className="text-[22px] font-extrabold tracking-[-0.02em] tabular-nums desk:text-[28px]">{value}</span>
+      <span className={cn("font-extrabold tracking-[-0.02em] tabular-nums desk:text-[28px]", money ? "text-[clamp(13px,4.3vw,22px)]" : "text-[22px]")}>{value}</span>
       {caption ? <span className="truncate text-[11px] text-on-a-muted desk:text-xs">{caption}</span> : null}
     </>
   )

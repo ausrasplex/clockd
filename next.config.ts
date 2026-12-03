@@ -21,9 +21,17 @@ const nextConfig: NextConfig = {
   // the timesheet PDF loads its fonts by path
   outputFileTracingIncludes: {
     "/**": ["./node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-*-normal.woff", "./docs/pdf-layouts.md"],
+    // reading receipts: Tesseract's worker, its WebAssembly core and the English data (loaded by path, so tracing can't see them)
+    "/api/receipts/**": [
+      "./node_modules/tesseract.js/src/**",
+      "./node_modules/tesseract.js-core/*.js",
+      "./node_modules/tesseract.js-core/*.wasm",
+      "./node_modules/@tesseract.js-data/eng/4.0.0_best_int/**",
+    ],
   },
   // react-pdf lays out the PDF; it's left to Node, with its layout engine's WebAssembly
-  serverExternalPackages: ["@react-pdf/renderer"],
+  // receipts: Tesseract runs in a worker thread and sharp is native, so both stay plain Node packages
+  serverExternalPackages: ["@react-pdf/renderer", "tesseract.js", "sharp", "archiver", "unpdf"],
   turbopack: {
     rules: {
       "*.css": {
