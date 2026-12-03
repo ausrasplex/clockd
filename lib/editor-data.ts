@@ -23,6 +23,7 @@ export async function editorSetup(sheet: Sheet): Promise<EditorSetup> {
     breaks: sheet.breaks,
     defaultBreakMin: s.defaultBreakMin,
     rules: rulesOf(s, sheet.periodDays),
+    dayNoticeMin: s.dayNoticeMin,
     jobs: await jobOptions(),
     days: sheet.days.map((d) => ({
       date: fromDb(d.date),

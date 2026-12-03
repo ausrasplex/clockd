@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { cn } from "cn"
 import { toast } from "sonner"
-import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, FileText, Loader2, Plus, Send, X } from "lucide-react"
+import { AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, Copy, FileText, Loader2, Plus, Send, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { addDays, computePeriod, dayLong, hoursLabel, isWeekend, parseHours, parseTime, periodDates, periodRange, periodWord, showHours, weekday, type DayIn } from "@/lib/hours"
 import type { DayState, EditorSetup, EntryState } from "./types"
@@ -137,6 +137,7 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-[15px] font-bold">{d.entries.map((e) => e.jobLabel || "No job").join(", ")}</span>
             <span className="truncate text-xs text-muted-foreground">{summary(d, setup, t?.otMin ?? 0)}</span>
+            <OverNotice worked={t?.workedMin ?? 0} usual={setup.dayNoticeMin} short />
           </span>
           <span className="text-[15px] font-extrabold tabular-nums">{hoursLabel(t?.workedMin ?? 0)}</span>
         </button>
@@ -331,6 +332,34 @@ function lastJob(days: Record<string, DayState>, date: string) {
   return e ? { jobId: e.jobId, jobLabel: e.jobLabel } : undefined
 }
 
+/**
+ * "Over your usual 8h": a gentle heads-up when a day adds up to more than Settings' daily notice.
+ * Not a limit: overtime is fine; it's there so a typo (9 instead of 3) doesn't slip through.
+ */
+function OverNotice({ worked, usual, short }: { worked: number; usual: number | null; short?: boolean }) {
+  if (!usual || worked <= usual) return null
+  const by = showHours(worked - usual).replace(/\.0$/, "")
+  const limit = showHours(usual).replace(/\.0$/, "")
+  if (short) {
+    return (
+      <span className="mt-0.5 flex items-center gap-1 text-xs font-bold text-[color-mix(in_srgb,#b45309_85%,var(--ink))]">
+        <AlertCircle className="size-3.5 flex-none" />
+        <span className="truncate">
+          Over your usual {limit}h by {by}h
+        </span>
+      </span>
+    )
+  }
+  return (
+    <p role="status" className="flex items-start gap-2 rounded-xl bg-t2 px-3 py-2.5 text-[13px] leading-snug font-semibold text-on-a">
+      <AlertCircle className="mt-px size-4 flex-none" />
+      <span>
+        {showHours(worked)}h is {by}h over your usual {limit}h. That&apos;s fine if you worked overtime; just check the hours are right.
+      </span>
+    </p>
+  )
+}
+
 function DayEditor({
   day,
   setup,
@@ -376,6 +405,8 @@ function DayEditor({
           <ChevronDown className="rotate-180" />
         </Button>
       </div>
+
+      <OverNotice worked={total} usual={setup.dayNoticeMin} />
 
       {day.entries.map((e, i) => (
         <div key={e.key} className="flex flex-col gap-2.5 rounded-xl bg-surface2 p-3">
