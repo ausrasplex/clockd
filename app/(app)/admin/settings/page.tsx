@@ -137,6 +137,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
               breaks={s.breaksEnabled}
               defaultBreakMin={s.defaultBreakMin}
               otDaily={s.otDailyMin != null ? showHours(s.otDailyMin).replace(/\.0$/, "") : ""}
+              dayNotice={s.dayNoticeMin != null ? showHours(s.dayNoticeMin).replace(/\.0$/, "") : ""}
               otWeekly={s.otWeeklyMin != null ? showHours(s.otWeeklyMin).replace(/\.0$/, "") : ""}
               weekendAllOt={s.weekendAllOt}
               otSplit={s.otSplit}

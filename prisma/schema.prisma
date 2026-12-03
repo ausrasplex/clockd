@@ -161,6 +161,7 @@ model Settings {
   breaksEnabled   Boolean   @default(true)
   defaultBreakMin Int       @default(30)
   otDailyMin      Int?      @default(480) // overtime after this many minutes a day (null: no daily limit)
+  dayNoticeMin    Int?      @default(480) // a gentle notice on days longer than this (null: off). Not a limit.
   otWeeklyMin     Int?      @default(2280) // … or a week (38h)
   otFortnightMin  Int? // … or a fortnight (76h); fortnightly periods only
   weekendAllOt    Boolean   @default(false)

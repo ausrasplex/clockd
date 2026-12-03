@@ -25,6 +25,7 @@ export type EditorSetup = {
   breaks: boolean
   defaultBreakMin: number
   rules: Rules
+  dayNoticeMin: number | null // days longer than this get a notice (just so people notice; not a limit)
   jobs: JobOption[]
   days: DayState[] // only days with something in them
 }

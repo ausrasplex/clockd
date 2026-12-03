@@ -320,6 +320,8 @@ export async function saveFieldSettings(_: AdminState, f: FormData): Promise<Adm
   const weekly = limit("otWeekly")
   const fortnight = limit("otFortnight")
   if (daily === undefined || weekly === undefined || fortnight === undefined) return { error: "Use hours like 8 or 7.6 for the overtime limits." }
+  const dayNotice = limit("dayNotice")
+  if (dayNotice === undefined) return { error: "Use hours like 8 for the daily notice, or leave it blank." }
   const otTier1 = limit("otTier1")
   if (otTier1 === undefined || otTier1 === null) return { error: "Use hours like 2 for the time-and-a-half hours." }
   const periodDays = str(f, "periodDays") === "14" ? 14 : 7
@@ -336,6 +338,7 @@ export async function saveFieldSettings(_: AdminState, f: FormData): Promise<Adm
       breaksEnabled: on(f, "breaksEnabled"),
       defaultBreakMin,
       otDailyMin: daily,
+      dayNoticeMin: dayNotice,
       otWeeklyMin: weekly,
       otFortnightMin: fortnight,
       weekendAllOt: on(f, "weekendAllOt"),

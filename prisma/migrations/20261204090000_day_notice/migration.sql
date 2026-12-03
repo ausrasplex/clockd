@@ -1,0 +1,1 @@
+ALTER TABLE "Settings" ADD COLUMN "dayNoticeMin" INTEGER DEFAULT 480;

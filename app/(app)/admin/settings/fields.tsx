@@ -15,6 +15,7 @@ export function FieldsForm({
   breaks: initialBreaks,
   defaultBreakMin,
   otDaily,
+  dayNotice,
   otWeekly,
   otFortnight,
   weekendAllOt,
@@ -32,6 +33,7 @@ export function FieldsForm({
   breaks: boolean
   defaultBreakMin: number
   otDaily: string
+  dayNotice: string
   otWeekly: string
   weekendAllOt: boolean
 }) {
@@ -183,6 +185,11 @@ export function FieldsForm({
           <input type="hidden" name="defaultBreakMin" value={defaultBreakMin} />
         </>
       )}
+      <label className="flex flex-col gap-1.5 text-xs font-bold">
+        Let people know when a day goes over (hours)
+        <Input name="dayNotice" defaultValue={dayNotice} inputMode="decimal" placeholder="Off" />
+        <span className="font-medium text-muted-foreground">A small notice on that day, in case it&apos;s a mistake. It doesn&apos;t stop anyone: overtime is fine. Blank turns it off.</span>
+      </label>
     </>
   )
 }
