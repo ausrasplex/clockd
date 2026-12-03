@@ -1,0 +1,1 @@
+ALTER TABLE "Settings" ADD COLUMN "emailSubject" TEXT NOT NULL DEFAULT '';

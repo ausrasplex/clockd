@@ -6,6 +6,8 @@ import { getSettings } from "@/lib/settings"
 import { fileBase, renderEmail, type EmailKind } from "@/lib/email-html"
 import { csvOf } from "@/lib/csv"
 import { pdfOf } from "@/lib/pdf"
+import { buildModel } from "@/lib/pdf/model"
+import { subjectLine } from "@/lib/subject"
 import { loadSheet, logHistory, retotal, totalsOf } from "@/lib/timesheets"
 
 // Emailing a timesheet to payroll: when it's sent, when an admin amends it, when it's sent back (please ignore),
@@ -43,7 +45,8 @@ export async function emailSheet(sheetId: string, kind: EmailKind, actorId: stri
     files.push(`${base}.csv`)
   }
 
-  const mail = renderEmail(sheet, t, kind, { appUrl: appUrl(), files, split: s.otSplit })
+  const subject = subjectLine(s.emailSubject, buildModel(sheet, t, s).values)
+  const mail = renderEmail(sheet, t, kind, { appUrl: appUrl(), files, split: s.otSplit, subject })
   const cc = [...addresses(s.cc), ...(s.copyWorker ? [sheet.user.email] : [])]
   try {
     await sendMail(s, { to, cc, replyTo: `${sheet.user.name} <${sheet.user.email}>`, subject: mail.subject, html: mail.html, text: mail.text, attachments })

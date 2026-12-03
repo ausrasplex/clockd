@@ -3,7 +3,12 @@ import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { Notice } from "@/components/auth-card"
 import { requireAdmin } from "@/lib/dal"
 import { addDays, fromDb, mondayOf, showHours, showTime, today } from "@/lib/hours"
-import { getSettings } from "@/lib/settings"
+import { getSettings, rulesOf } from "@/lib/settings"
+import { computePeriod } from "@/lib/hours"
+import { dayIns } from "@/lib/timesheets"
+import { sampleSheet } from "@/lib/pdf/sample"
+import { buildModel } from "@/lib/pdf/model"
+import { SubjectField } from "./subject-field"
 import { layoutFor } from "@/lib/pdf/layouts"
 import Link from "next/link"
 import { when } from "@/lib/email-html"
@@ -60,6 +65,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
   const s = await getSettings()
   const b = backupSettings()
   const layout = await layoutFor()
+  const demo = sampleSheet(s)
+  const sample = buildModel(demo, computePeriod(demo.mode, dayIns(demo), rulesOf(s, demo.periodDays), demo.breaks), s).values
   const last = await backupStatus()
   return (
     <>
@@ -75,6 +82,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
             <Field label="CC (optional)">
               <Input name="cc" defaultValue={s.cc} placeholder="office@yourcompany.com.au" />
             </Field>
+            <SubjectField initial={s.emailSubject} values={sample} />
             <Check name="copyWorker" label="Send the worker a copy" checked={s.copyWorker} />
             <Check name="attachPdf" label="Attach a PDF" checked={s.attachPdf} />
             <Check name="attachCsv" label="Attach a CSV for payroll import" checked={s.attachCsv} />

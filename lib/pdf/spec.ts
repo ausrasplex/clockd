@@ -175,6 +175,7 @@ export type Stat = z.infer<typeof stat>
 /** Every {placeholder} text can use, with an example. */
 export const PLACEHOLDERS: Record<string, string> = {
   name: "Sam Taylor",
+  firstName: "Sam",
   email: "sam@example.com",
   company: "the company name from Settings",
   period: "week (or fortnight)",
@@ -185,6 +186,7 @@ export const PLACEHOLDERS: Record<string, string> = {
   periodStart: "30 Nov 2026",
   periodEnd: "6 Dec 2026",
   periodEndDay: "Sun",
+  ending: "w/e 6 Dec 2026 (or: fortnight ending 13 Dec 2026)",
   sent: "Wed 2 Dec, 3:51 pm (or: not sent yet)",
   amended: "Thu 3 Dec, 9:12 am (or empty)",
   total: "40.0h",

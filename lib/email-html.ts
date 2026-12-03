@@ -27,8 +27,10 @@ export function when(d: Date) {
   }).format(d)
 }
 
-export function subjectOf(sheet: Sheet, t: WeekResult, k: EmailKind) {
+/** The subject: the one from Settings (filled in by the sender), or the default. Amended and please-ignore tags are always added. */
+export function subjectOf(sheet: Sheet, t: WeekResult, k: EmailKind, custom?: string) {
   const pre = k.kind === "amended" ? "[AMENDED] " : k.kind === "ignore" ? "[PLEASE IGNORE] " : ""
+  if (custom) return pre + custom
   return `${pre}Timesheet · ${sheet.user.name} · ${sheet.periodDays === 14 ? "fortnight" : "w/e"} ${sheet.periodDays === 14 ? "ending " : ""}${dateShort(endOf(sheet), true)} · ${hoursLabel(t.totalMin)}`
 }
 
@@ -37,7 +39,7 @@ export function fileBase(sheet: Sheet) {
   return `${name}-${endOf(sheet)}`
 }
 
-export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: { appUrl: string; files: string[]; split?: boolean }) {
+export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: { appUrl: string; files: string[]; split?: boolean; subject?: string }) {
   const end = endOf(sheet)
   const word = periodWord(sheet.periodDays)
   const totals = sheet.mode === "TOTALS"
@@ -109,7 +111,7 @@ export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: { a
 
   const addonText = addons.length ? addons.map((a) => `${addonLabel(a.addon)} · ${dateShort(a.date)} (${dayShort(a.date).split(" ")[0]})`).join("<br>") : `None this ${word}`
 
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(subjectOf(sheet, t, k))}</title></head>
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(subjectOf(sheet, t, k, opts.subject))}</title></head>
 <body style="margin:0;padding:0;background:${C.bg};">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.bg};"><tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="640" cellpadding="0" cellspacing="0" style="max-width:640px;width:100%;font-family:${FONT};font-size:14px;color:${C.ink};">
@@ -142,8 +144,8 @@ export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: { a
   <tr><td align="center" style="font-size:12px;color:${C.muted};line-height:1.5;">Sent by Clock'd for ${esc(sheet.user.name)}. Replying goes to ${esc(sheet.user.name.split(" ")[0])}.<br>Times are in ${esc(process.env.TZ || "Australia/Melbourne")}.</td></tr>
 </table></td></tr></table></body></html>`
 
-  const text = textOf(sheet, t, k, rows)
-  return { html, text, subject: subjectOf(sheet, t, k) }
+  const text = textOf(sheet, t, k, rows, subjectOf(sheet, t, k, opts.subject))
+  return { html, text, subject: subjectOf(sheet, t, k, opts.subject) }
 }
 
 function isLastOfDay(rows: ReturnType<typeof rowsOf>, r: ReturnType<typeof rowsOf>[number]) {
@@ -157,8 +159,8 @@ function box(bg: string, fg: string, title: string, lines: string[]) {
     ${lines.filter(Boolean).map((l) => `<div style="font-size:13px;line-height:1.45;padding-top:4px;">${esc(l)}</div>`).join("")}</div>`
 }
 
-function textOf(sheet: Sheet, t: WeekResult, k: EmailKind, rows: ReturnType<typeof rowsOf>) {
-  const lines = [subjectOf(sheet, t, k), ""]
+function textOf(sheet: Sheet, t: WeekResult, k: EmailKind, rows: ReturnType<typeof rowsOf>, subject: string) {
+  const lines = [subject, ""]
   if (k.kind === "amended") lines.push(`AMENDED BY ADMIN. ${k.changes.join("; ")}${k.reason ? ` Reason: ${k.reason}` : ""}`, "")
   if (k.kind === "ignore") lines.push(`PLEASE IGNORE: sent back to ${sheet.user.name} for changes. A corrected one will follow.`, "")
   for (const r of rows) {
