@@ -96,14 +96,18 @@ The add-ons on one line, after `label` [Add-ons: ]. Hidden when there are none o
 
 ## Placeholders
 
+These also work in the email subject (Settings › Where timesheets go).
+
 | placeholder | example |
 | --- | --- |
 | `{name}`, `{email}` | Sam Taylor, sam@example.com |
+| `{firstName}` | Sam |
 | `{company}` | the company name in Settings |
 | `{period}`, `{Period}`, `{PERIOD}` | week / Week / WEEK (or fortnight) |
 | `{periodly}` | WEEKLY or FORTNIGHTLY |
 | `{range}` | 30 Nov – 6 Dec |
 | `{periodStart}`, `{periodEnd}`, `{periodEndDay}` | 30 Nov 2026, 6 Dec 2026, Sun |
+| `{ending}` | w/e 6 Dec 2026 (or: fortnight ending 13 Dec 2026) |
 | `{sent}`, `{amended}` | Wed 2 Dec, 3:51 pm (or "not sent yet"); when an admin changed it (or empty) |
 | `{total}`, `{normal}`, `{overtime}`, `{ot15}`, `{ot2}` | 40.0h, 39.5h, 0.5h, 0.5h, 0.0h |
 | `{overtimeDetail}` | 1.5× 0.5 · 2× 0.0 (split overtime) or Tue 0.5 |

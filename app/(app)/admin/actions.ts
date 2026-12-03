@@ -273,6 +273,7 @@ export async function saveEmailSettings(_: AdminState, f: FormData): Promise<Adm
     data: {
       sendTo: sendTo.join(", "),
       cc: cc.join(", "),
+      emailSubject: str(f, "emailSubject").replace(/\s+/g, " ").slice(0, 200),
       copyWorker: on(f, "copyWorker"),
       attachPdf: on(f, "attachPdf"),
       attachCsv: on(f, "attachCsv"),

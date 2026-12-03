@@ -1,4 +1,3 @@
-import { Mail } from "lucide-react"
 import { cn } from "cn"
 import { Input } from "@/components/ui/input"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
@@ -10,7 +9,7 @@ import { endOf } from "@/lib/timesheets"
 import { getSettings, mailReady } from "@/lib/settings"
 import { when } from "@/lib/email-html"
 import { cancelInvite, invite, resendInvite, sendReset, setActive, setRole } from "../actions"
-import { ActionButton, ActionForm, SubmitButton } from "../forms"
+import { ActionForm, RowMenu, SubmitButton, type MenuAction } from "../forms"
 import { RolePicker } from "./role-picker"
 
 export const metadata = { title: "People · Clock'd" }
@@ -58,24 +57,24 @@ export default async function PeoplePage() {
               {invites.length ? (
                 <ul className="flex flex-col">
                   {invites.map((i) => (
-                    <li key={i.id} className="flex flex-wrap items-center gap-3 border-t border-line py-3 first:border-t-0">
-                      <span className="flex size-9 flex-none items-center justify-center rounded-full bg-surface2">
-                        <Mail className="size-[18px]" />
-                      </span>
-                      <span className="flex min-w-0 flex-[1_1_200px] flex-col">
-                        <span className="truncate font-bold">{i.email}</span>
+                    <li key={i.id} className="flex items-center gap-2.5 border-t border-line py-3 first:border-t-0">
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className="truncate font-bold">{i.email}</span>
+                          <RoleBadge role={i.role} active />
+                        </span>
                         <span className="text-xs text-muted-foreground">
                           Invited {when(i.createdAt)}
                           {i.createdBy ? ` by ${i.createdBy.id === me.id ? "you" : i.createdBy.name}` : ""} · expires {dateShort(fromDb(i.expiresAt))}
                         </span>
                       </span>
-                      <span className={cn("rounded-full px-2.5 py-1 text-xs font-bold text-on-a", i.role === "ADMIN" ? "bg-a1" : "bg-a3")}>{i.role === "ADMIN" ? "Admin" : "Worker"}</span>
-                      <ActionButton variant="outline" size="xs" run={resendInvite.bind(null, i.id)}>
-                        Resend
-                      </ActionButton>
-                      <ActionButton variant="ghost" size="xs" className="text-danger" run={cancelInvite.bind(null, i.id)}>
-                        Cancel
-                      </ActionButton>
+                      <RowMenu
+                        label={`Options for ${i.email}`}
+                        items={[
+                          { label: "Resend Invite", run: resendInvite.bind(null, i.id) },
+                          { label: "Cancel Invite", run: cancelInvite.bind(null, i.id), danger: true, confirm: `Cancel the invite for ${i.email}? The link stops working.` },
+                        ]}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -87,87 +86,58 @@ export default async function PeoplePage() {
           </div>
         </div>
         <Panel title="Everyone">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[620px] border-collapse text-[13px]">
-              <thead>
-                <tr className="text-left text-xs text-muted-foreground">
-                  <th className="py-2 pr-2 font-bold">Person</th>
-                  <th className="px-2 py-2 font-bold">Role</th>
-                  <th className="px-2 py-2 font-bold">Last timesheet</th>
-                  <th className="py-2 pl-2 text-right font-bold">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {people.map((p) => {
-                  const last = p.timesheets[0]
-                  const you = p.id === me.id
-                  return (
-                    <tr key={p.id} className="border-t border-line">
-                      <td className="py-2.5 pr-2">
-                        <span className="flex items-center gap-2.5">
-                          <Initials name={p.name} size={34} />
-                          <span className="flex min-w-0 flex-col">
-                            <span className="font-bold">
-                              {p.name}
-                              {you ? " (you)" : ""}
-                            </span>
-                            <span className="text-xs text-muted-foreground">{p.email}</span>
-                          </span>
-                        </span>
-                      </td>
-                      <td className="px-2 py-2.5">
-                        <span
-                          className={cn(
-                            "rounded-full px-2.5 py-1 text-xs font-bold",
-                            !p.active ? "bg-danger-soft text-danger" : p.role === "ADMIN" ? "bg-primary text-primary-foreground" : "bg-bg"
-                          )}
-                        >
-                          {!p.active ? "Switched off" : p.role === "ADMIN" ? "Admin" : "Worker"}
-                        </span>
-                      </td>
-                      <td className="px-2 py-2.5 text-muted-foreground">{last ? `ending ${dateShort(endOf(last))} · ${hoursLabel(last.totalMin)}` : "–"}</td>
-                      <td className="py-2.5 pl-2">
-                        <span className="flex flex-wrap justify-end gap-1">
-                          {p.active ? (
-                            <>
-                              <ActionButton variant="outline" size="xs" run={setRole.bind(null, p.id, p.role === "ADMIN" ? "WORKER" : "ADMIN")}>
-                                {p.role === "ADMIN" ? "Make Worker" : "Make Admin"}
-                              </ActionButton>
-                              {!you ? (
-                                <ActionButton variant="ghost" size="xs" run={sendReset.bind(null, p.id)} confirm={`Email ${p.name} a link to set a new password?`}>
-                                  Reset Password
-                                </ActionButton>
-                              ) : null}
-                              {!you ? (
-                                <ActionButton
-                                  variant="ghost"
-                                  size="xs"
-                                  className="text-danger"
-                                  run={setActive.bind(null, p.id, false)}
-                                  confirm={`Switch ${p.name} off? They won't be able to sign in; their timesheets stay.`}
-                                >
-                                  Switch Off
-                                </ActionButton>
-                              ) : null}
-                            </>
-                          ) : (
-                            <ActionButton variant="outline" size="xs" run={setActive.bind(null, p.id, true)}>
-                              Switch On
-                            </ActionButton>
-                          )}
-                        </span>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+          <ul className="flex flex-col">
+            {people.map((p) => {
+              const last = p.timesheets[0]
+              const you = p.id === me.id
+              const items: MenuAction[] = p.active
+                ? [
+                    { label: p.role === "ADMIN" ? "Make Worker" : "Make Admin", run: setRole.bind(null, p.id, p.role === "ADMIN" ? "WORKER" : "ADMIN") },
+                    ...(!you
+                      ? [
+                          { label: "Reset Password", run: sendReset.bind(null, p.id), confirm: `Email ${p.name} a link to set a new password?` },
+                          { label: "Switch Off", run: setActive.bind(null, p.id, false), danger: true, confirm: `Switch ${p.name} off? They won't be able to sign in; their timesheets stay.` },
+                        ]
+                      : []),
+                  ]
+                : [{ label: "Switch On", run: setActive.bind(null, p.id, true) }]
+              return (
+                <li key={p.id} className={cn("flex items-center gap-2.5 border-t border-line py-3 first:border-t-0", !p.active && "opacity-70")}>
+                  <Initials name={p.name} size={36} />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="truncate font-bold">
+                        {p.name}
+                        {you ? " (you)" : ""}
+                      </span>
+                      <RoleBadge role={p.role} active={p.active} />
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">{p.email}</span>
+                    <span className="text-xs text-muted-foreground">{last ? `Last timesheet: ending ${dateShort(endOf(last))} · ${hoursLabel(last.totalMin)}` : "No timesheets sent yet"}</span>
+                  </span>
+                  <RowMenu label={`Options for ${p.name}`} items={items} />
+                </li>
+              )
+            })}
+          </ul>
           <p className="text-xs text-muted-foreground">
             There&apos;s always at least one admin: the last one can&apos;t be made a worker or switched off. Switching someone off keeps their timesheets; they just can&apos;t sign in.
           </p>
         </Panel>
       </PageBody>
     </>
+  )
+}
+
+function RoleBadge({ role, active }: { role: string; active: boolean }) {
+  return (
+    <span
+      className={cn(
+        "flex-none rounded-full px-2 py-0.5 text-[11px] font-bold",
+        !active ? "bg-danger-soft text-danger" : role === "ADMIN" ? "bg-a1 text-on-a" : "bg-a3 text-on-a"
+      )}
+    >
+      {!active ? "Switched off" : role === "ADMIN" ? "Admin" : "Worker"}
+    </span>
   )
 }

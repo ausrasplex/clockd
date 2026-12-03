@@ -189,11 +189,12 @@ model Settings {
   pdfJobsPage   Boolean @default(false) // add an Hours by Job page after the layout
   pdfNotes      Boolean @default(true) // show day notes and add-ons
 
-  sendTo     String  @default("")
-  cc         String  @default("")
-  copyWorker Boolean @default(true)
-  attachPdf  Boolean @default(true)
-  attachCsv  Boolean @default(true)
+  sendTo       String  @default("")
+  emailSubject String  @default("") // blank: lib/subject.ts DEFAULT_SUBJECT
+  cc           String  @default("")
+  copyWorker   Boolean @default(true)
+  attachPdf    Boolean @default(true)
+  attachCsv    Boolean @default(true)
 
   smtpHost     String    @default("")
   smtpPort     Int       @default(587)

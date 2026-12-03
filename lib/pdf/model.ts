@@ -112,6 +112,7 @@ export function buildModel(sheet: Sheet, t: WeekResult, s: SettingsRow): Model {
   const company = s.companyName.trim() || "Your Company"
   const values: Record<string, string> = {
     name: sheet.user.name,
+    firstName: sheet.user.name.trim().split(/\s+/)[0] ?? "",
     email: sheet.user.email,
     company,
     period: word,
@@ -122,6 +123,7 @@ export function buildModel(sheet: Sheet, t: WeekResult, s: SettingsRow): Model {
     periodStart: dateShort(p.start, true),
     periodEnd: dateShort(end, true),
     periodEndDay: dayShort(end).split(" ")[0],
+    ending: `${p.days === 14 ? "fortnight ending" : "w/e"} ${dateShort(end, true)}`,
     sent: sheet.sentAt ? when(sheet.sentAt) : "not sent yet",
     amended: sheet.amendedAt ? when(sheet.amendedAt) : "",
     total: h(t.totalMin),
