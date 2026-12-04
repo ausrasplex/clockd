@@ -5,6 +5,7 @@ import { Camera, FileUp, Loader2, ScanText, Trash2 } from "lucide-react"
 import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Pick } from "@/components/ui/pick"
 import { FormError } from "@/components/auth-card"
 import { SubmitButton } from "@/components/submit-button"
 import { deleteReceipt, saveReceipt, type ReceiptState } from "./actions"
@@ -56,6 +57,8 @@ export function ReceiptForm({
   const [upload, setUpload] = useState<{ id: string; mime: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [upError, setUpError] = useState<string | null>(null)
+  // a job or site that isn't on the list is typed in (it joins the list when saved)
+  const [typingJob, setTypingJob] = useState(!!initial.job && !jobs.includes(initial.job))
   const camera = useRef<HTMLInputElement>(null)
   const picker = useRef<HTMLInputElement>(null)
 
@@ -248,12 +251,22 @@ export function ReceiptForm({
           <span>
             Job or site <span className="font-medium text-muted-foreground">(optional)</span>
           </span>
-          <Input name="job" list="receipt-jobs" value={v.job} onChange={(e) => set("job", e.target.value)} placeholder="Not for a job" autoComplete="off" />
-          <datalist id="receipt-jobs">
-            {jobs.map((j) => (
-              <option key={j} value={j} />
-            ))}
-          </datalist>
+          {typingJob ? (
+            <span className="flex gap-2">
+              <Input name="job" value={v.job} onChange={(e) => set("job", e.target.value)} placeholder="Job number or site" autoComplete="off" autoFocus className="flex-1" />
+              <Button type="button" variant="outline" className="h-12 flex-none" onClick={() => (setTypingJob(false), set("job", ""))}>
+                List
+              </Button>
+            </span>
+          ) : (
+            <Pick
+              name="job"
+              value={v.job}
+              aria-label="Job or site"
+              options={[{ value: "", label: "Not for a job" }, ...jobs.map((j) => ({ value: j, label: j })), { value: "__other", label: "Not listed: type it in" }]}
+              onValueChange={(x) => (x === "__other" ? (setTypingJob(true), set("job", "")) : set("job", x))}
+            />
+          )}
         </label>
         <label className="flex min-w-0 flex-col gap-1.5 text-xs font-bold">
           Note

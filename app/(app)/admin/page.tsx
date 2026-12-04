@@ -13,6 +13,7 @@ import { getSettings, periodOf } from "@/lib/settings"
 import { endOf, nearPeriod, overlaps, periodNoun } from "@/lib/timesheets"
 import { when } from "@/lib/email-html"
 import type { Prisma } from "@/generated/prisma/client"
+import { Pick } from "@/components/ui/pick"
 
 export const metadata = { title: "All timesheets · Clock'd" }
 
@@ -111,21 +112,8 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
               aria-label="Search person or job"
               className="h-11 min-w-0 flex-[1_1_200px] rounded-md bg-surface2 px-3.5 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-sel-soft"
             />
-            <select name="p" defaultValue={person} aria-label="Person" className="h-11 rounded-full border border-outline bg-surface px-3 text-[13px] font-bold">
-              <option value="">All people</option>
-              {people.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-            <select name="s" defaultValue={status} aria-label="Status" className="h-11 rounded-full border border-outline bg-surface px-3 text-[13px] font-bold">
-              {STATUSES.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
+            <Pick look="pill" name="p" defaultValue={person} aria-label="Person" options={[{ value: "", label: "All people" }, ...people.map((p) => ({ value: p.id, label: p.name }))]} />
+            <Pick look="pill" name="s" defaultValue={status} aria-label="Status" options={STATUSES.map((s) => ({ value: s.id, label: s.label }))} />
             <Button type="submit" size="sm">
               Filter
             </Button>

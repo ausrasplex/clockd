@@ -7,6 +7,7 @@ import { AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, Copy, FileText, Lo
 import { Button } from "@/components/ui/button"
 import { addDays, computePeriod, dayLong, hoursLabel, isWeekend, parseHours, parseTime, periodDates, periodRange, periodWord, showHours, weekday, type DayIn } from "@/lib/hours"
 import type { DayState, EditorSetup, EntryState } from "./types"
+import { Pick } from "@/components/ui/pick"
 
 // The week, one card per day. Mon–Fri always show; Saturday and Sunday are optional.
 // Workers' changes save as they type (a day at a time). Admins edit the lot and save once, with a reason.
@@ -484,17 +485,13 @@ function DayEditor({
             <span className="text-[13px] font-extrabold">Break for the day</span>
             <span className="text-xs text-muted-foreground">Taken off the day&apos;s total</span>
           </span>
-          <select
-            value={day.breakMin}
-            onChange={(x) => onChange((d) => ({ ...d, breakMin: Number(x.target.value) }))}
-            className={cn(INPUT, "w-32")}
-          >
-            {[0, 15, 20, 30, 45, 60, 90].concat(BREAKS_EXTRA(day.breakMin)).map((m) => (
-              <option key={m} value={m}>
-                {m ? `${m} min` : "No break"}
-              </option>
-            ))}
-          </select>
+          <Pick
+            value={String(day.breakMin)}
+            aria-label="Break for the day"
+            className="w-36"
+            options={[0, 15, 20, 30, 45, 60, 90].concat(BREAKS_EXTRA(day.breakMin)).map((m) => ({ value: String(m), label: m ? `${m} min` : "No break" }))}
+            onValueChange={(v) => onChange((d) => ({ ...d, breakMin: Number(v) }))}
+          />
         </label>
       ) : null}
 
@@ -572,23 +569,17 @@ function JobPicker({ entry, jobs, onPick }: { entry: EntryState; jobs: EditorSet
   }
   return (
     <Field label="Job / site">
-      <select
+      <Pick
         value={entry.jobId ?? ""}
-        onChange={(x) => {
-          if (x.target.value === "__other") return setTyping(true)
-          const j = jobs.find((j) => j.id === x.target.value)
+        placeholder="Choose a job…"
+        aria-label="Job or site"
+        options={[{ value: "", label: "Choose a job…" }, ...jobs.map((j) => ({ value: j.id, label: j.label })), { value: "__other", label: "Not listed: type it in" }]}
+        onValueChange={(v) => {
+          if (v === "__other") return setTyping(true)
+          const j = jobs.find((j) => j.id === v)
           onPick(j?.id ?? null, j?.label ?? "")
         }}
-        className={INPUT}
-      >
-        <option value="">Choose a job…</option>
-        {jobs.map((j) => (
-          <option key={j.id} value={j.id}>
-            {j.label}
-          </option>
-        ))}
-        <option value="__other">Not listed: type it in</option>
-      </select>
+      />
     </Field>
   )
 }

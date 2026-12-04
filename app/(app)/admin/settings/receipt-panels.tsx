@@ -6,6 +6,7 @@ import type { SettingsRow } from "@/lib/settings"
 import { showMoney } from "@/lib/money"
 import { ActionForm, RowMenu, SubmitButton } from "../forms"
 import { addCard, deleteCard, saveReceiptSettings, setCardHidden } from "../claims/actions"
+import { Pick } from "@/components/ui/pick"
 
 const label = "flex min-w-0 flex-col gap-1.5 text-xs font-bold"
 const check = "flex items-start gap-2.5 text-[13px] font-semibold"
@@ -113,14 +114,7 @@ export async function ReceiptPanels({ s }: { s: SettingsRow }) {
             </label>
             <label className={label}>
               Held by
-              <select name="holderId" className="h-12 min-w-0 rounded-md border border-line bg-surface2 px-3 text-base">
-                <option value="">Shared (anyone)</option>
-                {people.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+              <Pick name="holderId" defaultValue="" aria-label="Held by" options={[{ value: "", label: "Shared (anyone)" }, ...people.map((p) => ({ value: p.id, label: p.name }))]} />
             </label>
           </div>
           <SubmitButton variant="outline">Add Card</SubmitButton>
