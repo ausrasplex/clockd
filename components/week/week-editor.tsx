@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { cn } from "cn"
 import { toast } from "sonner"
-import { AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, Copy, FileText, Loader2, Plus, Send, X } from "lucide-react"
+import { AlertCircle, ArrowDown, CalendarClock, ArrowUp, Check, ChevronDown, Copy, FileText, Loader2, Plus, Send, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { addDays, computePeriod, dayLong, hoursLabel, isWeekend, parseHours, parseTime, periodDates, periodRange, periodWord, showHours, weekday, type DayIn } from "@/lib/hours"
 import type { DayState, EditorSetup, EntryState } from "./types"
@@ -95,6 +95,32 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
     setOpen(date)
   }
 
+  /**
+   * Copy Last Week: fills this period's empty days from the period before, same weekdays. Jobs, times, breaks and
+   * allowances come across; leave and notes don't (they're one-offs).
+   */
+  function copyPrevious() {
+    const prev = setup.previous
+    if (!prev) return
+    const byDate = new Map(prev.days.map((d) => [d.date, d]))
+    let n = 0
+    for (const date of dates) {
+      if (days[date]?.entries.length || days[date]?.addons.length) continue
+      let src = addDays(date, -prev.periodDays)
+      while (src >= setup.periodStart) src = addDays(src, -prev.periodDays) // a fortnight after a week: both weeks copy it
+      const from = byDate.get(src)
+      if (!from?.entries.length || from.addons.includes("leave")) continue
+      update(date, (d) => ({ ...d, breakMin: from.breakMin, addons: from.addons.filter((a) => a !== "leave"), entries: from.entries.map((e) => ({ ...e, key: newKey() })) }))
+      n++
+    }
+    toast[n ? "success" : "message"](n ? `Copied ${n} day${n === 1 ? "" : "s"}. Change anything that's different.` : `Nothing to copy from last ${word}.`)
+  }
+
+  /** Marks a day as leave (no hours), straight from the day list. */
+  function markLeave(date: string) {
+    update(date, (d) => ({ ...d, entries: [], addons: d.addons.includes("leave") ? d.addons : [...d.addons, "leave"] }))
+  }
+
   function copyYesterday(date: string) {
     const prev = dates.slice(0, dates.indexOf(date)).reverse().find((d) => days[d]?.entries.length)
     if (!prev) return toast(`Nothing earlier this ${word} to copy.`)
@@ -144,23 +170,64 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
         </button>
       )
     }
+    if (d && (d.addons.length || d.notes)) {
+      // no hours, but leave, an allowance or a note: shown as a day of its own
+      const leave = d.addons.includes("leave")
+      return (
+        <button
+          key={date}
+          type="button"
+          onClick={() => setOpen(date)}
+          className={cn("lift flex cursor-pointer items-center gap-3 rounded-xl px-3.5 py-3 text-left", leave ? "bg-t1" : "bg-surface")}
+        >
+          <DateBadge date={date} />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-[15px] font-bold">{d.addons.map((a) => ADDONS.find((x) => x.id === a)?.label ?? a).join(", ") || "Note"}</span>
+            <span className="truncate text-xs text-muted-foreground">{d.notes || "No hours"}</span>
+          </span>
+          <span className="text-[15px] font-extrabold text-muted-foreground">–</span>
+        </button>
+      )
+    }
     return (
-      <button
-        key={date}
-        type="button"
-        onClick={() => startDay(date)}
-        className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_14%,transparent)] px-3.5 py-3 text-left hover:bg-surface"
-      >
-        <DateBadge date={date} plain />
-        <span className="flex-1 text-sm font-bold text-muted-foreground">{weekend ? "Add hours (optional)" : "Add hours"}</span>
-        <Plus className="size-5 text-muted-foreground" />
-      </button>
+      <div key={date} className="flex items-stretch gap-2 rounded-xl border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_14%,transparent)] hover:bg-surface">
+        <button type="button" onClick={() => startDay(date)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3 pl-3.5 text-left">
+          <DateBadge date={date} plain />
+          <span className="flex-1 truncate text-sm font-bold text-muted-foreground">{weekend ? "Add hours (optional)" : "Add hours"}</span>
+          <Plus className="size-5 flex-none text-muted-foreground" />
+        </button>
+        {!weekend ? (
+          <button
+            type="button"
+            onClick={() => markLeave(date)}
+            aria-label={`Mark ${dayLong(date)} as leave`}
+            className="my-2.5 mr-2.5 flex-none cursor-pointer rounded-full border border-outline bg-surface px-3 text-xs font-bold text-muted-foreground hover:text-ink"
+          >
+            Leave
+          </button>
+        ) : null}
+      </div>
     )
   }
 
-  const sendBar = useSendBar({ sheetId: setup.sheetId, sendTo, send, waiting: saving === "saving", disabled: !filled.length, word })
+  const sendBar = useSendBar({ sheetId: setup.sheetId, sendTo, send, waiting: saving === "saving", disabled: !filled.length, word, opensOn: setup.planned?.startsOn })
+  const nothingYet = !dates.some((d) => days[d]?.entries.length || days[d]?.addons.length)
   return (
     <div className="flex flex-col gap-3">
+      {setup.planned ? (
+        <p className="flex items-start gap-2 rounded-xl bg-t1 px-3.5 py-3 text-[13px] leading-snug font-semibold text-on-a">
+          <CalendarClock className="mt-px size-4 flex-none" />
+          <span>
+            Planning ahead: fill in your roster or leave now. You can send it once it starts on {dayLong(setup.planned.startsOn)}.
+          </span>
+        </p>
+      ) : null}
+      {setup.previous && nothingYet && saveDay ? (
+        <Button variant="outline" className="h-12 border-dashed" onClick={copyPrevious}>
+          <Copy />
+          Copy Last {word === "fortnight" ? "Fortnight" : "Week"}
+        </Button>
+      ) : null}
       {dates.map((date, i) => (
         <Fragment key={date}>
           {split && i % 7 === 0 ? <WeekHead n={i / 7 + 1} start={date} totalMin={weekTotal(date)} /> : null}
@@ -195,7 +262,23 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
 }
 
 /** Preview and Send sit beside the total; the "are you sure" line and where it goes sit underneath. */
-function useSendBar({ sheetId, sendTo, send, waiting, disabled, word }: { sheetId: string; sendTo?: string; send: Props["send"]; waiting: boolean; disabled: boolean; word: string }) {
+function useSendBar({
+  sheetId,
+  sendTo,
+  send,
+  waiting,
+  disabled,
+  word,
+  opensOn,
+}: {
+  sheetId: string
+  sendTo?: string
+  send: Props["send"]
+  waiting: boolean
+  disabled: boolean
+  word: string
+  opensOn?: string // planned ahead: Send stays off until this day
+}) {
   const [pending, start] = useTransition()
   const [confirm, setConfirm] = useState(false)
   if (!send) return { buttons: null, below: null }
@@ -220,8 +303,8 @@ function useSendBar({ sheetId, sendTo, send, waiting, disabled, word }: { sheetI
       )}
       <Button
         className="gap-1.5 px-3"
-        disabled={disabled || pending || waiting}
-        title={confirm ? undefined : `Send this ${word}`}
+        disabled={disabled || pending || waiting || !!opensOn}
+        title={opensOn ? `You can send this once it starts on ${dayLong(opensOn)}` : confirm ? undefined : `Send this ${word}`}
         onClick={() => {
           if (!confirm) return setConfirm(true)
           start(async () => {
@@ -239,6 +322,8 @@ function useSendBar({ sheetId, sendTo, send, waiting, disabled, word }: { sheetI
     <p className="rounded-xl bg-t3 px-3.5 py-3 text-sm font-semibold">
       Send this {word} to {sendTo || "payroll"}? It locks once sent; an admin can still change it.
     </p>
+  ) : opensOn ? (
+    <p className="-mt-1 text-center text-xs text-muted-foreground">Can be sent from {dayLong(opensOn)}</p>
   ) : sendTo ? (
     <p className="-mt-1 text-center text-xs text-muted-foreground">Goes to {sendTo}</p>
   ) : null

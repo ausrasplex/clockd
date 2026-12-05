@@ -13,6 +13,25 @@ export async function jobOptions() {
   return jobs.map((j) => ({ id: j.id, label: [j.code, j.name].filter(Boolean).join(" · ") }))
 }
 
+/** A timesheet's days in the editor's shape. */
+export const daysOf = (sheet: Sheet): EditorSetup["days"] =>
+  sheet.days.map((d) => ({
+    date: fromDb(d.date),
+    breakMin: d.breakMin,
+    notes: d.notes,
+    addons: d.addons,
+    entries: d.entries.map((e) => ({
+      key: e.id,
+      jobId: e.jobId,
+      jobLabel: e.jobLabel,
+      start: e.startMin != null ? pad(showTime(e.startMin)) : "",
+      finish: e.finishMin != null ? pad(showTime(e.finishMin)) : "",
+      normal: e.normalMin != null ? showHours(e.normalMin) : "",
+      ot: e.otMin != null && e.otMin > 0 ? showHours(e.otMin) : "",
+      ot2: e.ot2Min != null && e.ot2Min > 0 ? showHours(e.ot2Min) : "",
+    })),
+  }))
+
 export async function editorSetup(sheet: Sheet): Promise<EditorSetup> {
   const s = await getSettings()
   return {
@@ -25,22 +44,7 @@ export async function editorSetup(sheet: Sheet): Promise<EditorSetup> {
     rules: rulesOf(s, sheet.periodDays),
     dayNoticeMin: s.dayNoticeMin,
     jobs: await jobOptions(),
-    days: sheet.days.map((d) => ({
-      date: fromDb(d.date),
-      breakMin: d.breakMin,
-      notes: d.notes,
-      addons: d.addons,
-      entries: d.entries.map((e) => ({
-        key: e.id,
-        jobId: e.jobId,
-        jobLabel: e.jobLabel,
-        start: e.startMin != null ? pad(showTime(e.startMin)) : "",
-        finish: e.finishMin != null ? pad(showTime(e.finishMin)) : "",
-        normal: e.normalMin != null ? showHours(e.normalMin) : "",
-        ot: e.otMin != null && e.otMin > 0 ? showHours(e.otMin) : "",
-        ot2: e.ot2Min != null && e.ot2Min > 0 ? showHours(e.ot2Min) : "",
-      })),
-    })),
+    days: daysOf(sheet),
   }
 }
 

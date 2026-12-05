@@ -18,6 +18,17 @@ export type Sheet = NonNullable<Awaited<ReturnType<typeof loadSheet>>>
 export const periodOfSheet = (s: { periodStart: Date; periodDays: number }): Period => ({ start: fromDb(s.periodStart), days: s.periodDays })
 
 /** This person's timesheets that overlap a run of dates. */
+/** How far ahead people can plan: about six months. */
+export const PLAN_AHEAD_DAYS = 182
+
+/** A period that hasn't started yet: planned ahead, and not sendable until it starts. */
+export const isPlanned = (s: { periodStart: Date }, now: string) => fromDb(s.periodStart) > now
+
+/** This person's timesheet covering a date, if they have one (never starts one). */
+export async function sheetCovering(userId: string, date: string) {
+  return (await overlapping(userId, date, date))[0] ?? null
+}
+
 async function overlapping(userId: string, from: string, to: string) {
   const near = await db.timesheet.findMany({ where: { userId, periodStart: { gte: toDb(addDays(from, -13)), lte: toDb(to) } }, include })
   return near.filter((t) => fromDb(t.periodStart) <= to && periodEnd(periodOfSheet(t)) >= from)

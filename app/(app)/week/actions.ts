@@ -5,7 +5,8 @@ import { db } from "@/lib/db"
 import { requireUser } from "@/lib/dal"
 import { checkDay, jobOptions } from "@/lib/editor-data"
 import { emailSheet } from "@/lib/send"
-import { canWorkerEdit, loadSheet, logHistory, saveDay, sheetDates } from "@/lib/timesheets"
+import { canWorkerEdit, isPlanned, loadSheet, logHistory, periodNoun, saveDay, sheetDates } from "@/lib/timesheets"
+import { today } from "@/lib/hours"
 import type { DayState } from "@/components/week/types"
 
 /** Saves one day of the signed-in person's own timesheet (the editor calls this as they type). */
@@ -28,6 +29,7 @@ export async function sendSheetAction(sheetId: string) {
   if (!sheet || sheet.userId !== me.id) return { error: "That timesheet isn't yours." }
   if (!canWorkerEdit(sheet)) return { error: "This timesheet has already been sent." }
   if (!sheet.days.some((d) => d.entries.length)) return { error: "Add some hours before sending." }
+  if (isPlanned(sheet, today())) return { error: `This ${periodNoun(sheet.periodDays).toLowerCase()} hasn't started yet. It can be sent once it starts.` }
 
   const again = sheet.status === "SENT_BACK"
   const locked = await db.timesheet.updateMany({
