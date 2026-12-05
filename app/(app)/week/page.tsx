@@ -9,7 +9,7 @@ import { daysOf, editorSetup } from "@/lib/editor-data"
 import { addDays, dayLong, isDateStr, periodEnd, periodRange, today } from "@/lib/hours"
 import { getSettings } from "@/lib/settings"
 import { PLAN_AHEAD_DAYS, canWorkerEdit, isPlanned, loadSheet, periodNoun, periodOfSheet, sheetCovering, sheetFor } from "@/lib/timesheets"
-import { saveDayAction, sendSheetAction } from "./actions"
+import { confirmLeaveAction, dropLeaveDayAction, saveDayAction, sendSheetAction } from "./actions"
 
 export const metadata = { title: "This Week · Clock'd" }
 
@@ -70,7 +70,7 @@ export default async function WeekPage({ searchParams }: PageProps<"/week">) {
         {sheet.status === "SENT_BACK" && sheet.sendBackNote ? (
           <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm font-semibold text-danger">Sent back: “{sheet.sendBackNote}”</p>
         ) : null}
-        <WeekEditor key={sheet.id} setup={setup} sendTo={s.sendTo} saveDay={saveDayAction} send={sendSheetAction} />
+        <WeekEditor key={sheet.id} setup={setup} sendTo={s.sendTo} saveDay={saveDayAction} send={sendSheetAction} confirmLeave={confirmLeaveAction} dropLeaveDay={dropLeaveDayAction} />
       </PageBody>
     </>
   )

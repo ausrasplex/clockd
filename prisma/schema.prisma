@@ -62,6 +62,11 @@ model User {
   invitesCreated Invite[]       @relation("InviteCreatedBy")
   claims         Claim[]
   cards          BusinessCard[] @relation("CardHolder")
+  leave          LeaveRequest[]
+  leaveDecided   LeaveRequest[] @relation("LeaveDecidedBy")
+
+  /// Hours a leave day fills in for this person (part-timers); null: Settings' default
+  leaveDayMin Int?
 
   @@map("user")
 }
@@ -219,6 +224,9 @@ model Settings {
   readReceipts      Boolean  @default(true) // fill in details from the photo (Tesseract, on this server)
   receiptCategories String[] @default(["Fuel", "Materials", "Tools", "Parking", "Tolls", "Meals", "Other"])
 
+  // leave
+  leaveDayMin Int @default(456) // hours a leave day fills in by default (7.6h); people can have their own
+
   updatedAt DateTime @updatedAt
 }
 
@@ -235,6 +243,7 @@ model Timesheet {
 
   // worked out on every save, so lists and totals don't recalculate
   totalMin  Int @default(0)
+  leaveMin  Int @default(0) // leave hours on this timesheet (not in totalMin)
   normalMin Int @default(0)
   otMin     Int @default(0)
   ot15Min   Int @default(0) // otMin split into time and a half …
@@ -265,8 +274,16 @@ model Day {
   date        DateTime  @db.Date
   breakMin    Int       @default(0)
   notes       String    @default("")
-  addons      String[] // "travel", "meal", "leave"
+  addons      String[] // "travel", "meal", "leave" (the old Sick / Leave tick; leave now comes from requests)
   entries     Entry[]
+
+  // leave on this day, from an approved request: hours of the type, not counted as worked
+  leaveTypeId    String?
+  leaveType      LeaveType?    @relation(fields: [leaveTypeId], references: [id], onDelete: SetNull)
+  leaveMin       Int           @default(0)
+  leaveRequestId String?
+  leaveRequest   LeaveRequest? @relation(fields: [leaveRequestId], references: [id], onDelete: SetNull)
+  leaveConfirmed Boolean       @default(false) // the person said, in that week, they're still taking it
 
   @@unique([timesheetId, date])
 }
@@ -390,4 +407,45 @@ model BusinessCard {
   hidden    Boolean   @default(false) // kept for past receipts, not offered any more
   receipts  Receipt[]
   createdAt DateTime  @default(now())
+}
+
+/// A kind of leave: Annual, Personal / Carer's… Each says whether requests need an admin.
+model LeaveType {
+  id          String         @id @default(cuid())
+  name        String
+  autoApprove Boolean        @default(false)
+  active      Boolean        @default(true) // hidden from new requests, kept for old ones
+  position    Int            @default(0)
+  requests    LeaveRequest[]
+  days        Day[]
+  createdAt   DateTime       @default(now())
+}
+
+enum LeaveStatus {
+  PENDING // waiting for an admin
+  APPROVED // on their timesheets
+  DECLINED
+  CANCELLED // by them or an admin
+}
+
+/// A request for leave: a type, the days and hours on each (part days allowed), and what happened to it.
+model LeaveRequest {
+  id           String      @id @default(cuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  typeId       String
+  type         LeaveType   @relation(fields: [typeId], references: [id])
+  fromDate     DateTime    @db.Date
+  toDate       DateTime    @db.Date
+  days         Json // [{ date: "YYYY-MM-DD", min: 456 }], only the days taken (weekends usually left out)
+  note         String      @default("")
+  status       LeaveStatus @default(PENDING)
+  decidedById  String?
+  decidedBy    User?       @relation("LeaveDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt    DateTime?
+  decisionNote String      @default("")
+  dayRows      Day[]
+  createdAt    DateTime    @default(now())
+
+  @@index([userId, status])
 }

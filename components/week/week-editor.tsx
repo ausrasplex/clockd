@@ -33,9 +33,12 @@ type Props = {
   /** Admin: saves every day at once, with a reason. */
   adminSave?: (sheetId: string, days: DayState[], reason: string, emailPayroll: boolean, tellWorker: boolean) => Promise<{ error?: string } | void>
   initialOpen?: string | null
+  /** Worker: "still taking it" for this period's leave, and "not taking it" for one day. */
+  confirmLeave?: (sheetId: string) => Promise<{ ok?: true; error?: string }>
+  dropLeaveDay?: (sheetId: string, date: string) => Promise<{ ok?: true; error?: string }>
 }
 
-export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpen }: Props) {
+export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpen, confirmLeave, dropLeaveDay }: Props) {
   const dates = periodDates({ start: setup.periodStart, days: setup.periodDays })
   const word = periodWord(setup.periodDays)
   const split = setup.periodDays > 7
@@ -45,6 +48,8 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
   const admin = !!adminSave
   const [changed, setChanged] = useState(false)
+  const [changingLeave, setChangingLeave] = useState(false)
+  const [leaveBusy, startLeave] = useTransition()
 
   const totals = useMemo(() => {
     const ins: DayIn[] = Object.values(days).map((d) => ({
@@ -105,7 +110,7 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
     const byDate = new Map(prev.days.map((d) => [d.date, d]))
     let n = 0
     for (const date of dates) {
-      if (days[date]?.entries.length || days[date]?.addons.length) continue
+      if (days[date]?.entries.length || days[date]?.addons.length || days[date]?.leave) continue
       let src = addDays(date, -prev.periodDays)
       while (src >= setup.periodStart) src = addDays(src, -prev.periodDays) // a fortnight after a week: both weeks copy it
       const from = byDate.get(src)
@@ -116,9 +121,37 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
     toast[n ? "success" : "message"](n ? `Copied ${n} day${n === 1 ? "" : "s"}. Change anything that's different.` : `Nothing to copy from last ${word}.`)
   }
 
-  /** Marks a day as leave (no hours), straight from the day list. */
-  function markLeave(date: string) {
-    update(date, (d) => ({ ...d, entries: [], addons: d.addons.includes("leave") ? d.addons : [...d.addons, "leave"] }))
+  const leaveDates = dates.filter((d) => days[d]?.leave)
+  const leaveMin = leaveDates.reduce((t, d) => t + (days[d]?.leave?.min ?? 0), 0)
+  const leaveToConfirm = leaveDates.filter((d) => !days[d]?.leave?.confirmed)
+
+  function doConfirmLeave() {
+    if (!confirmLeave) return
+    startLeave(async () => {
+      const res = await confirmLeave(setup.sheetId)
+      if (res?.error) return void toast.error(res.error)
+      setDays((all) => Object.fromEntries(Object.entries(all).map(([k, d]) => [k, d.leave ? { ...d, leave: { ...d.leave, confirmed: true } } : d])))
+      setChangingLeave(false)
+      toast.success("Leave confirmed.")
+    })
+  }
+
+  function doDropLeave(date: string) {
+    if (!dropLeaveDay || !window.confirm(`Not taking the leave on ${dayLong(date)}? It comes off this timesheet and your request.`)) return
+    startLeave(async () => {
+      const res = await dropLeaveDay(setup.sheetId, date)
+      if (res?.error) return void toast.error(res.error)
+      setDays((all) => {
+        const d = all[date]
+        if (!d) return all
+        const rest = { ...d, leave: undefined }
+        const empty = !rest.entries.length && !rest.notes && !rest.addons.length
+        const next = { ...all }
+        if (empty) delete next[date]
+        else next[date] = rest
+        return next
+      })
+    })
   }
 
   function copyYesterday(date: string) {
@@ -165,13 +198,43 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
             <span className="truncate text-[15px] font-bold">{d.entries.map((e) => e.jobLabel || "No job").join(", ")}</span>
             <span className="truncate text-xs text-muted-foreground">{summary(d, setup, t?.otMin ?? 0)}</span>
             <OverNotice worked={t?.workedMin ?? 0} usual={setup.dayNoticeMin} short />
+            {d.leave ? (
+              <span className="mt-0.5 self-start rounded-full bg-t1 px-2 py-0.5 text-[11px] font-bold text-on-a">
+                + {d.leave.type} {showHours(d.leave.min)}h{d.leave.confirmed ? "" : " · to confirm"}
+              </span>
+            ) : null}
           </span>
           <span className="text-[15px] font-extrabold tabular-nums">{hoursLabel(t?.workedMin ?? 0)}</span>
         </button>
       )
     }
+    if (d?.leave && !d.entries.length) {
+      // a day of leave (from a request): its type and hours, and whether it's been confirmed
+      const card = (
+        <>
+          <DateBadge date={date} />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-[15px] font-bold">{d.leave.type}</span>
+            <span className="truncate text-xs text-muted-foreground">{d.leave.confirmed ? "Leave · confirmed" : "Leave · confirm it's still on"}</span>
+          </span>
+          <span className="text-[15px] font-extrabold tabular-nums">{hoursLabel(d.leave.min)}</span>
+        </>
+      )
+      return changingLeave && dropLeaveDay ? (
+        <div key={date} className="flex items-center gap-3 rounded-xl bg-t1 px-3.5 py-3">
+          {card}
+          <Button size="sm" variant="outline" className="flex-none bg-surface" disabled={leaveBusy} onClick={() => doDropLeave(date)}>
+            Not Taking It
+          </Button>
+        </div>
+      ) : (
+        <button key={date} type="button" onClick={() => setOpen(date)} className="lift flex cursor-pointer items-center gap-3 rounded-xl bg-t1 px-3.5 py-3 text-left">
+          {card}
+        </button>
+      )
+    }
     if (d && (d.addons.length || d.notes)) {
-      // no hours, but leave, an allowance or a note: shown as a day of its own
+      // no hours, but an allowance or a note (or the old Sick / Leave tick): shown as a day of its own
       const leave = d.addons.includes("leave")
       return (
         <button
@@ -196,22 +259,30 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
           <span className="flex-1 truncate text-sm font-bold text-muted-foreground">{weekend ? "Add hours (optional)" : "Add hours"}</span>
           <Plus className="size-5 flex-none text-muted-foreground" />
         </button>
-        {!weekend ? (
-          <button
-            type="button"
-            onClick={() => markLeave(date)}
-            aria-label={`Mark ${dayLong(date)} as leave`}
-            className="my-2.5 mr-2.5 flex-none cursor-pointer rounded-full border border-outline bg-surface px-3 text-xs font-bold text-muted-foreground hover:text-ink"
+        {!weekend && saveDay ? (
+          <a
+            href={`/leave/new?from=${date}`}
+            aria-label={`Apply for leave on ${dayLong(date)}`}
+            className="mr-2.5 flex h-9 flex-none items-center self-center rounded-full border border-outline bg-surface px-3 text-xs font-bold text-muted-foreground hover:text-ink"
           >
             Leave
-          </button>
+          </a>
         ) : null}
       </div>
     )
   }
 
-  const sendBar = useSendBar({ sheetId: setup.sheetId, sendTo, send, waiting: saving === "saving", disabled: !filled.length, word, opensOn: setup.planned?.startsOn })
-  const nothingYet = !dates.some((d) => days[d]?.entries.length || days[d]?.addons.length)
+  const sendBar = useSendBar({
+    sheetId: setup.sheetId,
+    sendTo,
+    send,
+    waiting: saving === "saving",
+    disabled: !filled.length && !leaveDates.length,
+    word,
+    opensOn: setup.planned?.startsOn,
+    held: leaveToConfirm.length ? "Confirm your leave above first" : undefined,
+  })
+  const nothingYet = !dates.some((d) => days[d]?.entries.length || days[d]?.addons.length || days[d]?.leave)
   return (
     <div className="flex flex-col gap-3">
       {setup.planned ? (
@@ -221,6 +292,33 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
             Planning ahead: fill in your roster or leave now. You can send it once it starts on {dayLong(setup.planned.startsOn)}.
           </span>
         </p>
+      ) : null}
+      {leaveDates.length && confirmLeave ? (
+        <section className={cn("flex flex-col gap-2.5 rounded-xl px-3.5 py-3", leaveToConfirm.length ? "bg-t1" : "bg-surface")}>
+          <p className="text-[13px] leading-snug font-semibold text-on-a">
+            {leaveToConfirm.length ? (
+              <>
+                Leave this {word}: {leaveSummary(leaveDates.map((d) => ({ date: d, type: days[d]!.leave!.type })))} · {showHours(leaveMin)}h. Still taking it?
+              </>
+            ) : (
+              <>
+                <Check className="mr-1 inline size-4 align-[-3px]" />
+                Leave confirmed: {showHours(leaveMin)}h this {word}.
+              </>
+            )}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {leaveToConfirm.length ? (
+              <Button size="sm" disabled={leaveBusy} onClick={doConfirmLeave}>
+                {leaveBusy ? <Loader2 className="animate-spin" /> : <Check />}
+                Confirm
+              </Button>
+            ) : null}
+            <Button size="sm" variant="outline" className="bg-surface" onClick={() => setChangingLeave((x) => !x)}>
+              {changingLeave ? "Done" : "Change Days"}
+            </Button>
+          </div>
+        </section>
       ) : null}
       {setup.previous && nothingYet && saveDay ? (
         <Button variant="outline" className="h-12 border-dashed" onClick={copyPrevious}>
@@ -245,7 +343,7 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
         </div>
         <div className="-mt-2 flex items-center justify-between gap-3">
           <span className="text-xs text-muted-foreground">
-            {filled.length} {filled.length === 1 ? "day" : "days"} · {showHours(totals.otMin)}h overtime
+            {filled.length} {filled.length === 1 ? "day" : "days"} · {showHours(totals.otMin)}h overtime{leaveMin ? ` · ${showHours(leaveMin)}h leave` : ""}
           </span>
           {saveDay ? (
             <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground" aria-live="polite">
@@ -270,6 +368,7 @@ function useSendBar({
   disabled,
   word,
   opensOn,
+  held,
 }: {
   sheetId: string
   sendTo?: string
@@ -278,6 +377,7 @@ function useSendBar({
   disabled: boolean
   word: string
   opensOn?: string // planned ahead: Send stays off until this day
+  held?: string // something to do first (confirm leave): Send stays off and this says why
 }) {
   const [pending, start] = useTransition()
   const [confirm, setConfirm] = useState(false)
@@ -303,7 +403,7 @@ function useSendBar({
       )}
       <Button
         className="gap-1.5 px-3"
-        disabled={disabled || pending || waiting || !!opensOn}
+        disabled={disabled || pending || waiting || !!opensOn || !!held}
         title={opensOn ? `You can send this once it starts on ${dayLong(opensOn)}` : confirm ? undefined : `Send this ${word}`}
         onClick={() => {
           if (!confirm) return setConfirm(true)
@@ -322,6 +422,8 @@ function useSendBar({
     <p className="rounded-xl bg-t3 px-3.5 py-3 text-sm font-semibold">
       Send this {word} to {sendTo || "payroll"}? It locks once sent; an admin can still change it.
     </p>
+  ) : held && !opensOn ? (
+    <p className="-mt-1 text-center text-xs font-semibold text-muted-foreground">{held}</p>
   ) : opensOn ? (
     <p className="-mt-1 text-center text-xs text-muted-foreground">Can be sent from {dayLong(opensOn)}</p>
   ) : sendTo ? (
@@ -422,6 +524,14 @@ function lastJob(days: Record<string, DayState>, date: string) {
  * "Over your usual 8h": a gentle heads-up when a day adds up to more than Settings' daily notice.
  * Not a limit: overtime is fine; it's there so a typo (9 instead of 3) doesn't slip through.
  */
+/** "Annual Leave Mon 14 – Wed 16", or a list when the types differ. */
+function leaveSummary(days: { date: string; type: string }[]) {
+  const f = (d: string) => new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`)).replace(",", "")
+  const types = [...new Set(days.map((d) => d.type))]
+  const span = days.length === 1 ? f(days[0].date) : `${f(days[0].date)} – ${f(days[days.length - 1].date)}`
+  return types.length === 1 ? `${types[0]} ${span}` : `${types.join(", ")} (${span})`
+}
+
 function OverNotice({ worked, usual, short }: { worked: number; usual: number | null; short?: boolean }) {
   if (!usual || worked <= usual) return null
   const by = showHours(worked - usual).replace(/\.0$/, "")
@@ -583,7 +693,7 @@ function DayEditor({
       <div className="flex flex-col gap-2">
         <span className="text-xs font-bold text-muted-foreground">Add-ons</span>
         <div className="flex flex-wrap gap-2">
-          {ADDONS.map((a) => {
+          {ADDONS.filter((a) => a.id !== "leave" || day.addons.includes("leave")).map((a) => {
             const on = day.addons.includes(a.id)
             return (
               <button

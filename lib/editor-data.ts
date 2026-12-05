@@ -20,6 +20,7 @@ export const daysOf = (sheet: Sheet): EditorSetup["days"] =>
     breakMin: d.breakMin,
     notes: d.notes,
     addons: d.addons,
+    leave: d.leaveMin ? { type: d.leaveType?.name ?? "Leave", min: d.leaveMin, confirmed: d.leaveConfirmed } : undefined,
     entries: d.entries.map((e) => ({
       key: e.id,
       jobId: e.jobId,

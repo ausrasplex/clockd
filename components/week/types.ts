@@ -15,7 +15,9 @@ export type EntryState = {
   ot2: string // double time (split overtime)
 }
 
-export type DayState = { date: string; breakMin: number; notes: string; addons: string[]; entries: EntryState[] }
+/** Leave on a day, from an approved request. Read-only in the editor: changed with Confirm or Not Taking It. */
+export type DayLeave = { type: string; min: number; confirmed: boolean }
+export type DayState = { date: string; breakMin: number; notes: string; addons: string[]; entries: EntryState[]; leave?: DayLeave }
 
 export type EditorSetup = {
   sheetId: string

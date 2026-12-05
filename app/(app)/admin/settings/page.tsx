@@ -10,6 +10,7 @@ import { sampleSheet } from "@/lib/pdf/sample"
 import { buildModel } from "@/lib/pdf/model"
 import { SubjectField } from "./subject-field"
 import { ReceiptPanels } from "./receipt-panels"
+import { LeavePanel } from "./leave-panel"
 import { layoutFor } from "@/lib/pdf/layouts"
 import Link from "next/link"
 import { when } from "@/lib/email-html"
@@ -147,6 +148,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
             <SubmitButton>Save</SubmitButton>
           </ActionForm>
         </Panel>
+        <LeavePanel s={s} />
+
         <ReceiptPanels s={s} />
 
         <Panel title="PDF layout" action={<Link href="/admin/layouts" className="text-[13px] font-bold text-muted-foreground hover:text-ink">Manage Layouts</Link>}>
