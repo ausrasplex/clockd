@@ -1,12 +1,15 @@
 import { cn } from "cn"
+import { fromDb, today } from "@/lib/hours"
 
-type S = { status: string; emailStatus?: string | null; amendedAt?: Date | null }
+type S = { status: string; emailStatus?: string | null; amendedAt?: Date | null; periodStart?: Date }
 
-/** The status pill: Draft, Sent, Amended by admin, Sent back, and email failures. */
+/** The status pill: Draft (or Planned, for a period that hasn't started), Sent, Amended by admin, Sent back, and email failures. */
 export function StatusPill({ sheet, className }: { sheet: S; className?: string }) {
   const [label, cls] =
     sheet.status === "DRAFT"
-      ? ["Draft", "bg-bg text-muted-foreground"]
+      ? sheet.periodStart && fromDb(sheet.periodStart) > today()
+        ? ["Planned", "bg-t1 text-on-a"]
+        : ["Draft", "bg-bg text-muted-foreground"]
       : sheet.status === "SENT_BACK"
         ? ["Sent back", "bg-danger-soft text-danger"]
         : sheet.emailStatus === "FAILED"

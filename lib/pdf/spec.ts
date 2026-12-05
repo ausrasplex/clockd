@@ -187,6 +187,7 @@ export const PLACEHOLDERS: Record<string, string> = {
   periodEnd: "6 Dec 2026",
   periodEndDay: "Sun",
   ending: "w/e 6 Dec 2026 (or: fortnight ending 13 Dec 2026)",
+  leave: "7.6",
   sent: "Wed 2 Dec, 3:51 pm (or: not sent yet)",
   amended: "Thu 3 Dec, 9:12 am (or empty)",
   total: "40.0h",

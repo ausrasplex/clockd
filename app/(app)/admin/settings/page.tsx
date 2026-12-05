@@ -10,6 +10,7 @@ import { sampleSheet } from "@/lib/pdf/sample"
 import { buildModel } from "@/lib/pdf/model"
 import { SubjectField } from "./subject-field"
 import { ReceiptPanels } from "./receipt-panels"
+import { LeavePanel } from "./leave-panel"
 import { layoutFor } from "@/lib/pdf/layouts"
 import Link from "next/link"
 import { when } from "@/lib/email-html"
@@ -17,10 +18,10 @@ import { backUpNow, saveDueSettings, saveEmailSettings, saveFieldSettings, sendT
 import { backupSettings, backupStatus } from "@/lib/backup"
 import { ActionButton, ActionForm, SubmitButton } from "../forms"
 import { FieldsForm } from "./fields"
+import { Pick } from "@/components/ui/pick"
 
 export const metadata = { title: "Settings · Clock'd" }
 
-const SELECT = "h-11 w-full rounded-md border border-outline bg-surface px-3 text-[15px] font-medium text-ink"
 const pad = (t: string) => (t.length === 4 ? `0${t}` : t)
 
 /** Days from the period's last day (a Sunday). */
@@ -147,6 +148,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
             <SubmitButton>Save</SubmitButton>
           </ActionForm>
         </Panel>
+        <LeavePanel s={s} />
+
         <ReceiptPanels s={s} />
 
         <Panel title="PDF layout" action={<Link href="/admin/layouts" className="text-[13px] font-bold text-muted-foreground hover:text-ink">Manage Layouts</Link>}>
@@ -163,25 +166,13 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
           <ActionForm action={saveDueSettings}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr_1.4fr]">
               <Field label="Due by">
-                <select name="dueOffsetDays" defaultValue={String(s.dueOffsetDays)} className={SELECT}>
-                  {DUE_DAYS.map((d) => (
-                    <option key={d.v} value={d.v}>
-                      {d.label}
-                    </option>
-                  ))}
-                </select>
+                <Pick name="dueOffsetDays" defaultValue={String(s.dueOffsetDays)} aria-label="Due by" options={DUE_DAYS.map((d) => ({ value: String(d.v), label: d.label }))} />
               </Field>
               <Field label="At">
                 <Input type="time" name="dueTime" defaultValue={pad(showTime(s.dueMinute))} required />
               </Field>
               <Field label="Alert">
-                <select name="remindMin" defaultValue={String(s.remindMin)} className={SELECT}>
-                  {REMIND.map((r) => (
-                    <option key={r.v} value={r.v}>
-                      {r.label}
-                    </option>
-                  ))}
-                </select>
+                <Pick name="remindMin" defaultValue={String(s.remindMin)} aria-label="Alert" options={REMIND.map((r) => ({ value: String(r.v), label: r.label }))} />
               </Field>
             </div>
             <SubmitButton>Save</SubmitButton>

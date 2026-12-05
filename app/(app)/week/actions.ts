@@ -5,7 +5,9 @@ import { db } from "@/lib/db"
 import { requireUser } from "@/lib/dal"
 import { checkDay, jobOptions } from "@/lib/editor-data"
 import { emailSheet } from "@/lib/send"
-import { canWorkerEdit, loadSheet, logHistory, saveDay, sheetDates } from "@/lib/timesheets"
+import { confirmLeave, dropLeaveDay } from "@/lib/leave"
+import { canWorkerEdit, isPlanned, loadSheet, logHistory, periodNoun, saveDay, sheetDates } from "@/lib/timesheets"
+import { today } from "@/lib/hours"
 import type { DayState } from "@/components/week/types"
 
 /** Saves one day of the signed-in person's own timesheet (the editor calls this as they type). */
@@ -27,7 +29,10 @@ export async function sendSheetAction(sheetId: string) {
   const sheet = await loadSheet(sheetId)
   if (!sheet || sheet.userId !== me.id) return { error: "That timesheet isn't yours." }
   if (!canWorkerEdit(sheet)) return { error: "This timesheet has already been sent." }
-  if (!sheet.days.some((d) => d.entries.length)) return { error: "Add some hours before sending." }
+  if (!sheet.days.some((d) => d.entries.length || d.leaveMin)) return { error: "Add some hours before sending." }
+  const unconfirmed = sheet.days.filter((d) => d.leaveMin && !d.leaveConfirmed)
+  if (unconfirmed.length) return { error: `Confirm your leave this ${periodNoun(sheet.periodDays).toLowerCase()} first (or say which days you're not taking).` }
+  if (isPlanned(sheet, today())) return { error: `This ${periodNoun(sheet.periodDays).toLowerCase()} hasn't started yet. It can be sent once it starts.` }
 
   const again = sheet.status === "SENT_BACK"
   const locked = await db.timesheet.updateMany({
@@ -38,4 +43,22 @@ export async function sendSheetAction(sheetId: string) {
   await logHistory(sheetId, me.id, "sent", again ? `Sent again by ${me.name}` : `Sent by ${me.name}`)
   await emailSheet(sheetId, { kind: "sent" }, me.id)
   redirect(`/timesheets/${sheetId}?sent=1`)
+}
+
+/** "Still taking it": confirms this period's leave. */
+export async function confirmLeaveAction(sheetId: string) {
+  const me = await requireUser()
+  const sheet = await loadSheet(sheetId)
+  if (!sheet || sheet.userId !== me.id || !canWorkerEdit(sheet)) return { error: "That timesheet can't be changed." }
+  await confirmLeave(sheetId)
+  return { ok: true as const }
+}
+
+/** Not taking the leave on this day after all: it comes off the timesheet and the request. */
+export async function dropLeaveDayAction(sheetId: string, date: string) {
+  const me = await requireUser()
+  const sheet = await loadSheet(sheetId)
+  if (!sheet || sheet.userId !== me.id || !canWorkerEdit(sheet)) return { error: "That timesheet can't be changed." }
+  await dropLeaveDay(sheetId, date)
+  return { ok: true as const }
 }

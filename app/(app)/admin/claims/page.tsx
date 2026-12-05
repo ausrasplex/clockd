@@ -12,11 +12,11 @@ import { showMoney } from "@/lib/money"
 import { claimRef } from "@/lib/claims"
 import { when } from "@/lib/email-html"
 import { receiptsSettings } from "@/lib/receipts/form-data"
+import { Pick } from "@/components/ui/pick"
 
 export const metadata = { title: "All Claims · Clock'd" }
 
 const STATUS = { open: ["SENT"], back: ["SENT_BACK"], paid: ["PAID"], all: ["SENT", "SENT_BACK", "PAID"] } as const
-const sel = "h-11 min-w-0 rounded-md border border-line bg-surface px-3 text-sm font-semibold"
 
 export default async function ClaimsPage({ searchParams }: PageProps<"/admin/claims">) {
   await requireAdmin()
@@ -83,37 +83,38 @@ export default async function ClaimsPage({ searchParams }: PageProps<"/admin/cla
         <form className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end">
           <label className="flex min-w-0 flex-col gap-1 text-xs font-bold">
             Status
-            <select name="s" defaultValue={status} className={sel}>
-              <option value="open">Not paid yet</option>
-              <option value="back">Sent back</option>
-              <option value="paid">Paid</option>
-              <option value="all">All</option>
-            </select>
+            <Pick
+              name="s"
+              defaultValue={status}
+              aria-label="Status"
+              className="h-11"
+              options={[
+                { value: "open", label: "Not paid yet" },
+                { value: "back", label: "Sent back" },
+                { value: "paid", label: "Paid" },
+                { value: "all", label: "All" },
+              ]}
+            />
           </label>
           <label className="flex min-w-0 flex-col gap-1 text-xs font-bold">
             Person
-            <select name="who" defaultValue={who} className={sel}>
-              <option value="">Everyone</option>
-              {people.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            <Pick name="who" defaultValue={who} aria-label="Person" className="h-11" options={[{ value: "", label: "Everyone" }, ...people.map((p) => ({ value: p.id, label: p.name }))]} />
           </label>
           <label className="col-span-2 flex min-w-0 flex-col gap-1 text-xs font-bold sm:col-span-1">
             Paid with
-            <select name="paid" defaultValue={paid} className={sel}>
-              <option value="">Any</option>
-              <option value="CASH">Cash</option>
-              <option value="PERSONAL_CARD">Personal Card</option>
-              <option value="BUSINESS_CARD">Business Card (any)</option>
-              {cards.map((c) => (
-                <option key={c.id} value={`card:${c.id}`}>
-                  {c.name} {c.last4}
-                </option>
-              ))}
-            </select>
+            <Pick
+              name="paid"
+              defaultValue={paid}
+              aria-label="Paid with"
+              className="h-11"
+              options={[
+                { value: "", label: "Any" },
+                { value: "CASH", label: "Cash" },
+                { value: "PERSONAL_CARD", label: "Personal Card" },
+                { value: "BUSINESS_CARD", label: "Business Card (any)" },
+                ...cards.map((c) => ({ value: `card:${c.id}`, label: `${c.name} ${c.last4}` })),
+              ]}
+            />
           </label>
           <Button type="submit" variant="outline" className="col-span-2 sm:col-span-1">
             Show

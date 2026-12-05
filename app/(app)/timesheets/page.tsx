@@ -3,7 +3,7 @@ import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { StatusPill } from "@/components/status"
 import { db } from "@/lib/db"
 import { requireUser } from "@/lib/dal"
-import { fromDb, hoursLabel } from "@/lib/hours"
+import { fromDb, hoursLabel, today } from "@/lib/hours"
 import { rangeOf } from "@/lib/timesheets"
 import { when } from "@/lib/email-html"
 
@@ -28,7 +28,7 @@ export default async function MyTimesheetsPage() {
                   <Link href={s.status === "SENT" ? `/timesheets/${s.id}` : `/week?w=${fromDb(s.periodStart)}`} className="lift flex items-center gap-3 py-3">
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="text-[15px] font-bold">{rangeOf(s)}</span>
-                      <span className="text-xs text-muted-foreground">{s.sentAt && s.status === "SENT" ? `Sent ${when(s.sentAt)}` : s.status === "SENT_BACK" ? "Sent back: needs a fix" : "Not sent yet"}</span>
+                      <span className="text-xs text-muted-foreground">{s.sentAt && s.status === "SENT" ? `Sent ${when(s.sentAt)}` : s.status === "SENT_BACK" ? "Sent back: needs a fix" : fromDb(s.periodStart) > today() ? "Planned ahead" : "Not sent yet"}</span>
                     </span>
                     <StatusPill sheet={s} />
                     <span className="w-14 text-right text-[15px] font-extrabold tabular-nums">{hoursLabel(s.totalMin)}</span>

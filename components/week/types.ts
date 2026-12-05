@@ -15,7 +15,9 @@ export type EntryState = {
   ot2: string // double time (split overtime)
 }
 
-export type DayState = { date: string; breakMin: number; notes: string; addons: string[]; entries: EntryState[] }
+/** Leave on a day, from an approved request. Read-only in the editor: changed with Confirm or Not Taking It. */
+export type DayLeave = { type: string; min: number; confirmed: boolean }
+export type DayState = { date: string; breakMin: number; notes: string; addons: string[]; entries: EntryState[]; leave?: DayLeave }
 
 export type EditorSetup = {
   sheetId: string
@@ -28,4 +30,6 @@ export type EditorSetup = {
   dayNoticeMin: number | null // days longer than this get a notice (just so people notice; not a limit)
   jobs: JobOption[]
   days: DayState[] // only days with something in them
+  planned?: { startsOn: string } // a period that hasn't started: it can be filled in, not sent until it starts
+  previous?: { periodStart: string; periodDays: number; days: DayState[] } // the period before, for Copy Last Week
 }

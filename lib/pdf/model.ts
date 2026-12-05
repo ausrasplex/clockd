@@ -78,7 +78,8 @@ export function buildModel(sheet: Sheet, t: WeekResult, s: SettingsRow): Model {
       otMin: r?.otMin ?? 0,
       ot15Min: r?.ot15Min ?? 0,
       ot2Min: r?.ot2Min ?? 0,
-      addons: (d?.addons ?? []).map(addonLabel),
+      // leave travels with the add-ons, so every layout shows it: "Annual Leave 7.6h"
+      addons: [...(d?.addons ?? []).map(addonLabel), ...(d?.leaveMin ? [`${d.leaveType?.name ?? "Leave"} ${showHours(d.leaveMin)}h`] : [])],
       notes: d?.notes ?? "",
     }
   })
@@ -124,6 +125,7 @@ export function buildModel(sheet: Sheet, t: WeekResult, s: SettingsRow): Model {
     periodEnd: dateShort(end, true),
     periodEndDay: dayShort(end).split(" ")[0],
     ending: `${p.days === 14 ? "fortnight ending" : "w/e"} ${dateShort(end, true)}`,
+    leave: showHours(sheet.days.reduce((a, d) => a + d.leaveMin, 0)),
     sent: sheet.sentAt ? when(sheet.sentAt) : "not sent yet",
     amended: sheet.amendedAt ? when(sheet.amendedAt) : "",
     total: h(t.totalMin),

@@ -15,7 +15,7 @@ const cell = (v: string | number) => {
 export function csvOf(sheet: Sheet, t: WeekResult, split = false) {
   const otByDay = new Map(t.days.map((d) => [d.date, d]))
   const addons = addonsOf(sheet)
-  const head = ["Person", "Email", "Period ending", "Date", "Job", "Start", "Finish", "Break (min)", "Job hours", "Normal hours", "Overtime hours", "Day total", "Day overtime", ...(split ? ["Day overtime 1.5×", "Day overtime 2×"] : []), "Add-ons", "Notes"]
+  const head = ["Person", "Email", "Period ending", "Date", "Job", "Start", "Finish", "Break (min)", "Job hours", "Normal hours", "Overtime hours", "Day total", "Day overtime", ...(split ? ["Day overtime 1.5×", "Day overtime 2×"] : []), "Add-ons", "Notes", "Leave hours"]
   const lines = [head]
   for (const r of rowsOf(sheet)) {
     lines.push([
@@ -27,16 +27,18 @@ export function csvOf(sheet: Sheet, t: WeekResult, split = false) {
       showTime(r.start),
       showTime(r.finish),
       r.breakMin != null ? String(r.breakMin) : "",
-      showHours(r.hoursMin),
+      r.leave ? "" : showHours(r.hoursMin),
       r.normalMin != null ? showHours(r.normalMin) : "",
       r.otMin != null ? showHours(r.otMin) : "",
-      r.first ? showHours(r.dayMin) : "",
+      r.first && !r.leave ? showHours(r.dayMin) : "",
       r.first ? showHours(otByDay.get(r.date)?.otMin ?? 0) : "",
       ...(split ? [r.first ? showHours(otByDay.get(r.date)?.ot15Min ?? 0) : "", r.first ? showHours(otByDay.get(r.date)?.ot2Min ?? 0) : ""] : []),
       r.first ? addons.filter((a) => a.date === r.date).map((a) => a.addon).join(" ") : "",
       r.note,
+      r.leave ? showHours(r.hoursMin) : "",
     ])
   }
-  lines.push(["Total", "", "", "", "", "", "", "", "", showHours(t.normalMin), showHours(t.otMin), showHours(t.totalMin), showHours(t.otMin), ...(split ? [showHours(t.ot15Min), showHours(t.ot2Min)] : []), "", ""])
+  const leaveMin = rowsOf(sheet).filter((r) => r.leave).reduce((a, r) => a + r.hoursMin, 0)
+  lines.push(["Total", "", "", "", "", "", "", "", "", showHours(t.normalMin), showHours(t.otMin), showHours(t.totalMin), showHours(t.otMin), ...(split ? [showHours(t.ot15Min), showHours(t.ot2Min)] : []), "", "", leaveMin ? showHours(leaveMin) : ""])
   return lines.map((l) => l.map(cell).join(",")).join("\r\n") + "\r\n"
 }

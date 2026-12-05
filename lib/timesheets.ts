@@ -7,7 +7,7 @@ import { getSettings, periodOf, rulesOf } from "@/lib/settings"
 
 const include = {
   user: { select: { id: true, name: true, email: true } },
-  days: { orderBy: { date: "asc" as const }, include: { entries: { orderBy: { position: "asc" as const } } } },
+  days: { orderBy: { date: "asc" as const }, include: { entries: { orderBy: { position: "asc" as const } }, leaveType: { select: { name: true } } } },
 }
 
 export async function loadSheet(id: string) {
@@ -18,6 +18,17 @@ export type Sheet = NonNullable<Awaited<ReturnType<typeof loadSheet>>>
 export const periodOfSheet = (s: { periodStart: Date; periodDays: number }): Period => ({ start: fromDb(s.periodStart), days: s.periodDays })
 
 /** This person's timesheets that overlap a run of dates. */
+/** How far ahead people can plan: about six months. */
+export const PLAN_AHEAD_DAYS = 182
+
+/** A period that hasn't started yet: planned ahead, and not sendable until it starts. */
+export const isPlanned = (s: { periodStart: Date }, now: string) => fromDb(s.periodStart) > now
+
+/** This person's timesheet covering a date, if they have one (never starts one). */
+export async function sheetCovering(userId: string, date: string) {
+  return (await overlapping(userId, date, date))[0] ?? null
+}
+
 async function overlapping(userId: string, from: string, to: string) {
   const near = await db.timesheet.findMany({ where: { userId, periodStart: { gte: toDb(addDays(from, -13)), lte: toDb(to) } }, include })
   return near.filter((t) => fromDb(t.periodStart) <= to && periodEnd(periodOfSheet(t)) >= from)
@@ -61,7 +72,8 @@ export async function retotal(id: string) {
   const sheet = await loadSheet(id)
   if (!sheet) return null
   const t = await totalsOf(sheet)
-  await db.timesheet.update({ where: { id }, data: { totalMin: t.totalMin, normalMin: t.normalMin, otMin: t.otMin, ot15Min: t.ot15Min, ot2Min: t.ot2Min } })
+  const leaveMin = sheet.days.reduce((a, d) => a + d.leaveMin, 0)
+  await db.timesheet.update({ where: { id }, data: { totalMin: t.totalMin, normalMin: t.normalMin, otMin: t.otMin, ot15Min: t.ot15Min, ot2Min: t.ot2Min, leaveMin } })
   return t
 }
 
@@ -76,12 +88,12 @@ export type EntryInput = {
 }
 export type DayInput = { date: string; breakMin: number; notes: string; addons: string[]; entries: EntryInput[] }
 
-/** Replaces one day's jobs, break, notes and add-ons. A day with nothing in it is removed. */
+/** Replaces one day's jobs, break, notes and add-ons (its leave stays as it is). A day with nothing in it is removed. */
 export async function saveDay(sheetId: string, input: DayInput) {
   const empty = !input.entries.length && !input.notes && !input.addons.length
   await db.$transaction(async (tx) => {
     const existing = await tx.day.findUnique({ where: { timesheetId_date: { timesheetId: sheetId, date: toDb(input.date) } } })
-    if (empty) {
+    if (empty && !existing?.leaveMin) {
       if (existing) await tx.day.delete({ where: { id: existing.id } })
       return
     }
@@ -117,6 +129,7 @@ export type SheetRow = {
   hoursMin: number // this row's hours: the day's (after the break) when it's the only job, else the job's own time
   dayMin: number // the whole day's hours, after the break
   note: string
+  leave?: boolean // a leave row: its hours are leave, not worked
 }
 
 export function rowsOf(sheet: Sheet): SheetRow[] {
@@ -155,6 +168,24 @@ export function rowsOf(sheet: Sheet): SheetRow[] {
         note: [last ? d.notes : "", dayNote].filter(Boolean).join(" · "),
       })
     })
+    // leave: its own row, so it's clear which hours are leave (they aren't in the worked totals)
+    if (d.leaveMin > 0) {
+      rows.push({
+        date,
+        first: !d.entries.length,
+        job: d.leaveType?.name ?? "Leave",
+        start: null,
+        finish: null,
+        breakMin: null,
+        normalMin: null,
+        otMin: null,
+        ot2Min: null,
+        hoursMin: d.leaveMin,
+        dayMin: d.leaveMin,
+        note: d.entries.length ? "" : d.notes,
+        leave: true,
+      })
+    }
   }
   return rows
 }
