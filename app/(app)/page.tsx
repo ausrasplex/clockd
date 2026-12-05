@@ -1,8 +1,8 @@
 import Link from "next/link"
-import { ChevronRight, Mail, Plane, TriangleAlert } from "lucide-react"
+import { ChevronRight, ClipboardList, Plane, TriangleAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Hero, Tile } from "@/components/shell/hero"
-import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
+import { PageBody, PageHeader } from "@/components/shell/page-header"
 import { StatusPill } from "@/components/status"
 import { db } from "@/lib/db"
 import { requireUser } from "@/lib/dal"
@@ -27,6 +27,10 @@ export default async function HomePage() {
     orderBy: { periodStart: "desc" },
     take: 4,
   })
+  const [sentCount, lastSent] = await Promise.all([
+    db.timesheet.count({ where: { userId: me.id, status: { not: "DRAFT" } } }),
+    db.timesheet.findFirst({ where: { userId: me.id, sentAt: { not: null } }, orderBy: { sentAt: "desc" }, select: { sentAt: true } }),
+  ])
   const days = sheet.days.filter((d) => d.entries.length).length
   const jobs = new Set(sheet.days.flatMap((d) => d.entries.map((e) => e.jobId ?? e.jobLabel))).size
   const sent = sheet.status === "SENT"
@@ -67,36 +71,39 @@ export default async function HomePage() {
 
         <LeaveCard userId={me.id} admin={me.role === "ADMIN"} />
 
-        <Panel
+        <HomeCard
+          icon={<ClipboardList className="size-5" />}
+          tone="bg-a2"
           title="My timesheets"
+          line={sentCount ? `${sentCount} sent${lastSent?.sentAt ? ` · last on ${dayShortDate(lastSent.sentAt)}` : ""}` : "No timesheets"}
           action={
-            <Link href="/timesheets" className="text-[13px] font-bold text-muted-foreground hover:text-ink">
-              See all
-            </Link>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/timesheets">See All</Link>
+            </Button>
           }
         >
           {past.length ? (
             <ul className="flex flex-col">
               {past.map((s) => (
-                <li key={s.id} className="border-t border-line first:border-t-0">
+                <li key={s.id} className="border-t border-line">
                   <Link href={`/timesheets/${s.id}`} className="lift flex items-center gap-3 py-3">
-                    <span className="flex size-10 flex-none items-center justify-center rounded-full bg-surface2">
-                      {s.emailStatus === "FAILED" ? <TriangleAlert className="size-5 text-danger" /> : <Mail className="size-5" />}
-                    </span>
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="text-[15px] font-bold">{rangeOf(s)}</span>
-                      <span className="text-xs text-muted-foreground">{s.sentAt ? `Sent ${when(s.sentAt)}` : ""}</span>
+                      <span className="truncate text-[15px] font-bold">
+                        {periodNoun(s.periodDays)} of {rangeOf(s)}
+                      </span>
+                      <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                        {s.emailStatus === "FAILED" ? <TriangleAlert className="size-3.5 text-danger" /> : null}
+                        {s.sentAt ? `Sent ${when(s.sentAt)}` : ""}
+                      </span>
                     </span>
-                    <StatusPill sheet={s} className="hidden sm:inline-flex" />
-                    <span className="text-[15px] font-extrabold tabular-nums">{hoursLabel(s.totalMin)}</span>
+                    <StatusPill sheet={s} />
+                    <span className="w-14 text-right text-[15px] font-extrabold tabular-nums">{hoursLabel(s.totalMin)}</span>
                   </Link>
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">Timesheets you send show up here.</p>
-          )}
-        </Panel>
+          ) : null}
+        </HomeCard>
       </PageBody>
     </>
   )
@@ -111,29 +118,44 @@ async function LeaveCard({ userId, admin }: { userId: string; admin: boolean }) 
     admin ? db.leaveRequest.count({ where: { status: "PENDING" } }) : Promise.resolve(0),
   ])
   return (
-    <section className="flex flex-wrap items-center gap-3 rounded-3xl bg-surface p-4">
-      <span className="flex size-10 flex-none items-center justify-center rounded-xl bg-a1 text-on-a">
-        <Plane className="size-5" />
-      </span>
-      <span className="flex min-w-0 flex-[1_1_200px] flex-col gap-0.5">
-        <span className="text-[15px] font-extrabold">Leave</span>
-        <span className="truncate text-xs text-muted-foreground">
-          {next ? `Next: ${next.type.name}, ${leaveSpan(daysOfRequest(next))}` : "Nothing booked"}
-          {pending ? ` · ${pending} waiting for approval` : ""}
-        </span>
-      </span>
-      <span className="flex flex-wrap gap-2">
-        {toDecide ? (
-          <Button asChild size="sm">
-            <Link href="/admin/leave">
-              {toDecide} to Decide
-            </Link>
-          </Button>
-        ) : null}
+    <HomeCard
+      icon={<Plane className="size-5" />}
+      tone="bg-a1"
+      title="Leave"
+      line={`${next ? `Next: ${next.type.name}, ${leaveSpan(daysOfRequest(next))}` : "Nothing booked"}${pending ? ` · ${pending} waiting` : ""}`}
+      action={
         <Button asChild size="sm" variant="outline">
-          <Link href="/leave">{next || pending ? "My Leave" : "Apply for Leave"}</Link>
+          <Link href={next || pending ? "/leave" : "/leave/new"}>{next || pending ? "My Leave" : "Apply"}</Link>
         </Button>
-      </span>
+      }
+    >
+      {toDecide ? (
+        <Button asChild size="sm" className="mt-1 w-full">
+          <Link href="/admin/leave">
+            Decide {toDecide} Request{toDecide === 1 ? "" : "s"}
+          </Link>
+        </Button>
+      ) : null}
+    </HomeCard>
+  )
+}
+
+/** A Home card: a coloured icon, a title with one line under it, a small button on the far right, and anything below. */
+function HomeCard({ icon, tone, title, line, action, children }: { icon: React.ReactNode; tone: string; title: string; line: string; action: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2 rounded-3xl bg-surface py-3.5 pr-3.5 pl-4">
+      <div className="flex items-center gap-3">
+        <span className={`flex size-11 flex-none items-center justify-center rounded-[14px] text-on-a ${tone}`}>{icon}</span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-base font-extrabold">{title}</span>
+          <span className="truncate text-[13px] text-muted-foreground">{line}</span>
+        </span>
+        <span className="flex-none">{action}</span>
+      </div>
+      {children}
     </section>
   )
 }
+
+/** "Mon 30 Nov" */
+const dayShortDate = (d: Date) => d.toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: process.env.TZ || "Australia/Melbourne" }).replace(",", "")
