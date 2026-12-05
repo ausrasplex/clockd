@@ -51,17 +51,17 @@ export async function cancelMyLeave(id: string): Promise<AdminState> {
 
 // ---------- admins ----------
 
-export async function approveLeave(id: string): Promise<AdminState> {
+export async function approveLeave(id: string, note = ""): Promise<AdminState> {
   const me = await requireAdmin()
-  const res = await decideLeave(id, me.id, true, "")
+  const res = await decideLeave(id, me.id, true, note.trim())
   if ("error" in res) return { error: res.error }
   done()
   return { ok: res.skipped.length ? `Approved. ${res.skipped.length} day(s) were on a timesheet already sent, so they weren't added.` : "Approved. It's on their timesheets." }
 }
 
-export async function declineLeave(id: string, _: AdminState, f: FormData): Promise<AdminState> {
+export async function declineLeave(id: string, note = ""): Promise<AdminState> {
   const me = await requireAdmin()
-  const res = await decideLeave(id, me.id, false, str(f, "why"))
+  const res = await decideLeave(id, me.id, false, note.trim())
   if ("error" in res) return { error: res.error }
   done()
   return { ok: "Declined. They've been emailed." }

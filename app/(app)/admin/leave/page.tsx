@@ -1,15 +1,15 @@
 import { Hero, Tile } from "@/components/shell/hero"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { Initials } from "@/components/shell/initials"
-import { Input } from "@/components/ui/input"
 import { db } from "@/lib/db"
 import { requireAdmin } from "@/lib/dal"
 import { showHours, today, toDb } from "@/lib/hours"
 import { leaveTotal } from "@/lib/leave-days"
 import { daysOfRequest, leaveSpan } from "@/lib/leave"
 import { when } from "@/lib/email-html"
-import { ActionButton, ActionForm, SubmitButton } from "../forms"
-import { adminCancelLeave, approveLeave, declineLeave } from "../../leave/actions"
+import { ActionButton } from "../forms"
+import { Decide } from "./decide"
+import { adminCancelLeave } from "../../leave/actions"
 import { LeavePill, leaveLine } from "../../leave/leave-row"
 
 export const metadata = { title: "All Leave · Clock'd" }
@@ -40,7 +40,7 @@ export default async function AdminLeavePage() {
           {pending.length ? (
             <ul className="flex flex-col">
               {pending.map((r) => (
-                <li key={r.id} className="flex flex-col gap-2.5 border-t border-line py-3.5 first:border-t-0">
+                <li key={r.id} className="flex flex-col gap-3 border-t border-line py-4 first:border-t-0">
                   <div className="flex items-center gap-3">
                     <Initials name={r.user.name} size={36} />
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -54,17 +54,7 @@ export default async function AdminLeavePage() {
                       </span>
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-start gap-2">
-                    <ActionButton size="sm" run={approveLeave.bind(null, r.id)}>
-                      Approve
-                    </ActionButton>
-                    <ActionForm action={declineLeave.bind(null, r.id)} className="flex min-w-0 flex-[1_1_240px] flex-row items-start gap-2">
-                      <Input name="why" placeholder="Reason (optional)" aria-label="Reason for declining" className="h-9 min-w-0 flex-1 text-sm" />
-                      <SubmitButton variant="outline" size="sm">
-                        Decline
-                      </SubmitButton>
-                    </ActionForm>
-                  </div>
+                  <Decide id={r.id} name={r.user.name} />
                 </li>
               ))}
             </ul>
