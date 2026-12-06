@@ -145,8 +145,10 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
               {all ? `Just this ${noun.toLowerCase()}` : "Show all periods"}
             </Link>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] border-collapse text-[13px]">
+          {/* the table sits 12px wider than the card's text so a hovered row gets a rounded highlight with room
+              either side; dividers live on the cells and hide around the hovered row */}
+          <div className="-mx-3 overflow-x-auto">
+            <table className="w-full min-w-[640px] border-separate border-spacing-0 text-[13px] [&_td]:border-t [&_td]:border-line [&_td:first-child]:pl-3 [&_td:last-child]:pr-3 [&_th:first-child]:pl-3 [&_th:last-child]:pr-3">
               <thead>
                 <tr className="text-left text-xs text-muted-foreground">
                   <th className="py-2 pr-2 font-bold">Person</th>
@@ -161,7 +163,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                 {sheets.map((s) => {
                   const jobs = [...new Set(s.days.flatMap((d) => d.entries.map((e) => e.jobLabel.split(" · ")[0]).filter(Boolean)))]
                   return (
-                    <tr key={s.id} className="border-t border-line hover:bg-surface2">
+                    <tr key={s.id} className="[&:hover+tr>td]:border-transparent [&:hover>td]:border-transparent [&:hover>td]:bg-surface2 [&:hover>td:first-child]:rounded-l-xl [&:hover>td:last-child]:rounded-r-xl">
                       <td className="py-2.5 pr-2">
                         <Link href={`/admin/timesheets/${s.id}`} className="flex items-center gap-2.5 font-bold">
                           <Initials name={s.user.name} size={32} />
@@ -184,7 +186,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                   )
                 })}
                 {!sheets.length ? (
-                  <tr className="border-t border-line">
+                  <tr>
                     <td colSpan={6} className="py-4 text-muted-foreground">
                       Nothing here{!all ? ` for this ${noun.toLowerCase()}` : ""}.
                     </td>
