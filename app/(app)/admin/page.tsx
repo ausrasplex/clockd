@@ -15,7 +15,7 @@ import { when } from "@/lib/email-html"
 import type { Prisma } from "@/generated/prisma/client"
 import { Pick } from "@/components/ui/pick"
 
-export const metadata = { title: "All timesheets · Clock'd" }
+export const metadata = { title: "All Timesheets · Clock'd" }
 
 const STATUSES = [
   { id: "", label: "Any status" },
@@ -84,7 +84,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   return (
     <>
       <PageHeader
-        title="All timesheets"
+        title="All Timesheets"
         subtitle="Every timesheet anyone has sent, newest first."
         actions={
           <Button asChild variant="outline" size="sm">

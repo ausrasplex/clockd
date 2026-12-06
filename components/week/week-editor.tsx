@@ -223,7 +223,7 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
       return changingLeave && dropLeaveDay ? (
         <div key={date} className="flex items-center gap-3 rounded-xl bg-t1 px-3.5 py-3">
           {card}
-          <Button size="sm" variant="outline" className="flex-none bg-surface" disabled={leaveBusy} onClick={() => doDropLeave(date)}>
+          <Button size="sm" variant="destructive" className="flex-none bg-surface" disabled={leaveBusy} onClick={() => doDropLeave(date)}>
             Not Taking It
           </Button>
         </div>
@@ -261,7 +261,7 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
         </button>
         {!weekend && saveDay ? (
           <a
-            href={`/leave/new?from=${date}`}
+            href={`/leave/new?from=${date}&back=week`}
             aria-label={`Apply for leave on ${dayLong(date)}`}
             className="mr-2.5 flex h-9 flex-none items-center self-center rounded-full border border-outline bg-surface px-3 text-xs font-bold text-muted-foreground hover:text-ink"
           >

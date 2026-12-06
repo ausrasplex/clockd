@@ -2,6 +2,7 @@ import Link from "next/link"
 import { redirect } from "next/navigation"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Notice } from "@/components/auth-card"
 import { PageBody, PageHeader } from "@/components/shell/page-header"
 import { WeekEditor } from "@/components/week/week-editor"
 import { requireUser } from "@/lib/dal"
@@ -67,6 +68,8 @@ export default async function WeekPage({ searchParams }: PageProps<"/week">) {
         }
       />
       <PageBody className="max-w-[640px]">
+        {sp.leave === "approved" ? <Notice>Leave added. Confirm it below when you&apos;re sure it&apos;s still on.</Notice> : null}
+        {sp.leave === "asked" ? <Notice>Leave sent for approval. Once an admin approves it, it shows up on these days.</Notice> : null}
         {sheet.status === "SENT_BACK" && sheet.sendBackNote ? (
           <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm font-semibold text-danger">Sent back: “{sheet.sendBackNote}”</p>
         ) : null}

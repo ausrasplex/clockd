@@ -93,9 +93,9 @@ export default async function LayoutsPage() {
                     </a>
                   </Button>
                   <ActionButton
-                    variant="ghost"
+                    variant="destructive"
                     size="xs"
-                    className="ml-auto text-danger"
+                    className="ml-auto"
                     disabled={rows.length <= 1}
                     run={deleteLayout.bind(null, row.id)}
                     confirm={`Delete ${row.name}?${row.builtIn ? " Restore Built-ins brings it back." : " Export it first if you might want it again."}`}

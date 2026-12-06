@@ -30,7 +30,7 @@ export default async function AdminSheetPage({ params, searchParams }: PageProps
     <>
       <PageHeader
         back={
-          <Button asChild variant="outline" size="icon-sm" aria-label="Back to all timesheets">
+          <Button asChild variant="outline" size="icon-sm" aria-label="Back to All Timesheets">
             <Link href="/admin">
               <ChevronLeft />
             </Link>

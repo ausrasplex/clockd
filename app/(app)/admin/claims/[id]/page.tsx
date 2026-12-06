@@ -125,7 +125,7 @@ export default async function AdminClaimPage({ params }: PageProps<"/admin/claim
                 {linkOk ? "New Link" : "Make Link"}
               </ActionButton>
               {linkOk ? (
-                <ActionButton variant="ghost" size="sm" className="text-danger" run={cancelLink.bind(null, c.id)} confirm="Cancel this link? It stops working straight away.">
+                <ActionButton variant="destructive" size="sm" run={cancelLink.bind(null, c.id)} confirm="Cancel this link? It stops working straight away.">
                   Cancel Link
                 </ActionButton>
               ) : null}
