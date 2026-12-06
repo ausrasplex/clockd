@@ -22,7 +22,7 @@ export function SideNav({ admin, noun, receipts }: { admin: boolean; noun: strin
             className={cn(
               "flex min-h-11 items-center gap-3 rounded-md px-3.5 text-sm font-semibold",
               isActive(pathname, n.href)
-                ? "bg-nav-on text-ink"
+                ? "bg-surface text-ink shadow-[0_1px_3px_color-mix(in_srgb,var(--ink)_8%,transparent)]"
                 : "text-muted-foreground hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] hover:text-ink"
             )}
           >
