@@ -25,6 +25,11 @@ export default async function LeavePage({ searchParams }: PageProps<"/leave">) {
   const approvedHours = coming.filter((r) => r.status === "APPROVED").reduce((t, r) => t + leaveTotal(daysOfRequest(r)), 0)
   const pending = coming.filter((r) => r.status === "PENDING")
   const next = coming.find((r) => r.status === "APPROVED")
+  // approved leave already taken this financial year (1 July to today), counted by day
+  const fyStartYear = Number(now.slice(5, 7)) >= 7 ? Number(now.slice(0, 4)) : Number(now.slice(0, 4)) - 1
+  const fyStart = `${fyStartYear}-07-01`
+  const takenDays = all.filter((r) => r.status === "APPROVED").flatMap((r) => daysOfRequest(r).filter((d) => d.date >= fyStart && d.date <= now))
+  const takenHours = leaveTotal(takenDays)
 
   return (
     <>
@@ -46,6 +51,7 @@ export default async function LeavePage({ searchParams }: PageProps<"/leave">) {
         >
           <Tile tone="a3" label="Approved, coming up" value={`${showHours(approvedHours)}h`} caption={`${coming.filter((r) => r.status === "APPROVED").length} booked`} />
           <Tile tone="a2" label="Waiting for approval" value={String(pending.length)} caption={pending.length === 1 ? "request" : "requests"} />
+          <Tile tone="a1" label="Taken this FY" value={`${showHours(takenHours)}h`} caption={`${takenDays.length} day${takenDays.length === 1 ? "" : "s"} since 1 July`} />
         </Hero>
 
         <Panel title="Coming up">
