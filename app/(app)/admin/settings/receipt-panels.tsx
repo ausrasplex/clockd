@@ -20,6 +20,13 @@ export async function ReceiptPanels({ s }: { s: SettingsRow }) {
     db.receipt.groupBy({ by: ["cardId"], where: { paidWith: "BUSINESS_CARD", date: { gte: monthStart }, claim: { status: { in: ["SENT", "PAID"] } } }, _sum: { totalCents: true } }),
   ])
   const spent = new Map(spend.map((x) => [x.cardId, x._sum.totalCents ?? 0]))
+  // cards grouped by who holds them: Shared first, then people A–Z
+  const byOwner = new Map<string, typeof cards>()
+  for (const c of [...cards].sort((a, b) => (a.holder ? 1 : 0) - (b.holder ? 1 : 0) || (a.holder?.name ?? "").localeCompare(b.holder?.name ?? ""))) {
+    const k = c.holder?.name ?? "Shared"
+    byOwner.set(k, [...(byOwner.get(k) ?? []), c])
+  }
+  const groups = [...byOwner.entries()]
   return (
     <>
       <Panel title="Receipts">
@@ -76,32 +83,35 @@ export async function ReceiptPanels({ s }: { s: SettingsRow }) {
         <p className="text-[13px] leading-normal text-muted-foreground">
           Optional. Listed cards show when someone picks Business Card, so you can see which card paid. A card held by one person only shows for them. Only the last 4 digits are kept.
         </p>
-        {cards.length ? (
-          <ul className="flex flex-col">
-            {cards.map((c) => (
-              <li key={c.id} className={`flex items-center gap-3 border-t border-line py-3 first:border-t-0 ${c.hidden ? "opacity-60" : ""}`}>
-                <span className="flex size-10 flex-none items-center justify-center rounded-xl bg-a2 text-on-a">
-                  <CreditCard className="size-5" />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-bold">
-                    {c.name} · ending {c.last4}
+        {groups.map(([owner, list]) => (
+          <div key={owner} className="flex flex-col">
+            <span className="pt-1 text-[11px] font-extrabold tracking-[0.06em] text-muted-foreground uppercase">{owner}</span>
+            <ul className="flex flex-col">
+              {list.map((c) => (
+                <li key={c.id} className={`flex items-center gap-3 border-t border-line py-3 first:border-t-0 ${c.hidden ? "opacity-60" : ""}`}>
+                  <span className="flex size-10 flex-none items-center justify-center rounded-xl bg-a2 text-on-a">
+                    <CreditCard className="size-5" />
                   </span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {c.hidden ? "Hidden · kept for past receipts" : c.holder ? `Held by ${c.holder.name}` : "Shared"} · {showMoney(spent.get(c.id) ?? 0)} this month
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate font-bold">
+                      {c.name} {c.last4}
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {showMoney(spent.get(c.id) ?? 0)} this month{c.hidden ? " · hidden" : ""}
+                    </span>
                   </span>
-                </span>
-                <RowMenu
-                  label={`Options for ${c.name}`}
-                  items={[
-                    { label: c.hidden ? "Show Again" : "Hide", run: setCardHidden.bind(null, c.id, !c.hidden) },
-                    { label: "Delete", run: deleteCard.bind(null, c.id), danger: true, confirm: `Delete ${c.name}?` },
-                  ]}
-                />
-              </li>
-            ))}
-          </ul>
-        ) : null}
+                  <RowMenu
+                    label={`Options for ${c.name}`}
+                    items={[
+                      { label: c.hidden ? "Show Again" : "Hide", run: setCardHidden.bind(null, c.id, !c.hidden) },
+                      { label: "Delete", run: deleteCard.bind(null, c.id), danger: true, confirm: `Delete ${c.name}?` },
+                    ]}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
         <ActionForm action={addCard}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr_2fr]">
             <label className={label}>

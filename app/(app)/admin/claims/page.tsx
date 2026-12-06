@@ -39,7 +39,7 @@ export default async function ClaimsPage({ searchParams }: PageProps<"/admin/cla
   const [claims, people, cards, waiting, monthCards, monthGst, byCard] = await Promise.all([
     db.claim.findMany({ where, orderBy: { sentAt: "desc" }, take: 200, include: { user: { select: { name: true } }, _count: { select: { receipts: true } } } }),
     db.user.findMany({ where: { claims: { some: {} } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    db.businessCard.findMany({ orderBy: { createdAt: "asc" } }),
+    db.businessCard.findMany({ orderBy: { createdAt: "asc" }, include: { holder: { select: { name: true } } } }),
     db.claim.aggregate({ where: { status: "SENT" }, _sum: { owedCents: true }, _count: true }),
     db.receipt.aggregate({ where: { paidWith: "BUSINESS_CARD", date: { gte: monthStart }, claim: { status: { in: ["SENT", "PAID"] } } }, _sum: { totalCents: true }, _count: true }),
     db.receipt.aggregate({ where: { date: { gte: monthStart }, claim: { status: { in: ["SENT", "PAID"] } } }, _sum: { gstCents: true } }),
@@ -80,48 +80,52 @@ export default async function ClaimsPage({ searchParams }: PageProps<"/admin/cla
           <Tile tone="a3" label={`GST · ${month}`} value={showMoney(monthGst._sum.gstCents ?? 0)} caption="Sent receipts" />
         </Hero>
 
-        <form className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end">
-          <label className="flex min-w-0 flex-col gap-1 text-xs font-bold">
-            Status
-            <Pick
-              name="s"
-              defaultValue={status}
-              aria-label="Status"
-              className="h-11"
-              options={[
-                { value: "open", label: "Not paid yet" },
-                { value: "back", label: "Sent back" },
-                { value: "paid", label: "Paid" },
-                { value: "all", label: "All" },
-              ]}
-            />
-          </label>
-          <label className="flex min-w-0 flex-col gap-1 text-xs font-bold">
-            Person
-            <Pick name="who" defaultValue={who} aria-label="Person" className="h-11" options={[{ value: "", label: "Everyone" }, ...people.map((p) => ({ value: p.id, label: p.name }))]} />
-          </label>
-          <label className="col-span-2 flex min-w-0 flex-col gap-1 text-xs font-bold sm:col-span-1">
-            Paid with
+
+        <Panel>
+          {/* like All Timesheets: phones get Paid with on its own row, then person, status and Filter in thirds */}
+          <form className="grid grid-cols-3 items-center gap-2 sm:flex sm:flex-wrap">
             <Pick
               name="paid"
               defaultValue={paid}
               aria-label="Paid with"
-              className="h-11"
+              look="pill"
+              className="col-span-3 w-full sm:w-auto"
               options={[
-                { value: "", label: "Any" },
+                { value: "", label: "Any payment" },
                 { value: "CASH", label: "Cash" },
                 { value: "PERSONAL_CARD", label: "Personal Card" },
                 { value: "BUSINESS_CARD", label: "Business Card (any)" },
-                ...cards.map((c) => ({ value: `card:${c.id}`, label: `${c.name} ${c.last4}` })),
+                // each card under who holds it: Shared first, then people A–Z
+                ...[...cards]
+                  .sort((a, b) => (a.holder ? 1 : 0) - (b.holder ? 1 : 0) || (a.holder?.name ?? "").localeCompare(b.holder?.name ?? ""))
+                  .map((c) => ({ value: `card:${c.id}`, label: `${c.name} ${c.last4}${c.hidden ? " (hidden)" : ""}`, group: c.holder?.name ?? "Shared" })),
               ]}
             />
-          </label>
-          <Button type="submit" variant="outline" className="col-span-2 sm:col-span-1">
-            Show
-          </Button>
-        </form>
-
-        <Panel>
+            <Pick
+              look="pill"
+              name="who"
+              defaultValue={who}
+              aria-label="Person"
+              className="w-full justify-center px-2 text-[13px] sm:w-auto sm:justify-between sm:pr-3 sm:pl-4 max-sm:[&>svg]:hidden"
+              options={[{ value: "", label: "Everyone" }, ...people.map((p) => ({ value: p.id, label: p.name }))]}
+            />
+            <Pick
+              look="pill"
+              name="s"
+              defaultValue={status}
+              aria-label="Status"
+              className="w-full justify-center px-2 text-[13px] sm:w-auto sm:justify-between sm:pr-3 sm:pl-4 max-sm:[&>svg]:hidden"
+              options={[
+                { value: "open", label: "Not paid" },
+                { value: "back", label: "Sent back" },
+                { value: "paid", label: "Paid" },
+                { value: "all", label: "Any status" },
+              ]}
+            />
+            <Button type="submit" className="h-11 min-h-11 w-full px-4 sm:w-auto">
+              Filter
+            </Button>
+          </form>
           {claims.length ? (
             <ul className="flex flex-col">
               {claims.map((c) => (

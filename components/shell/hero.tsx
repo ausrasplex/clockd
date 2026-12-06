@@ -10,10 +10,11 @@ export function Hero({ eyebrow, title, line, children, action }: { eyebrow?: Rea
         <p className="text-[22px] leading-[1.2] font-extrabold tracking-[-0.02em] desk:text-[26px]">{title}</p>
         {line ? <p className="text-[13px] text-hero-muted">{line}</p> : null}
       </div>
-      {/* phones: tiles keep a readable width and scroll sideways when they don't all fit; desktop: three across */}
+      {/* every tile is as wide as the widest one (1fr columns in a max-content grid), and the row
+          stretches to fill the card when there's room; when there isn't, it scrolls sideways */}
       {children ? (
-        <div className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-2 overflow-x-auto px-5 [scrollbar-width:none] desk:mx-0 desk:grid desk:grid-cols-3 desk:gap-3 desk:overflow-visible desk:px-0 [&::-webkit-scrollbar]:hidden">
-          {children}
+        <div className="-mx-5 snap-x snap-mandatory scroll-px-5 overflow-x-auto px-5 [scrollbar-width:none] desk:-mx-6 desk:scroll-px-6 desk:px-6 [&::-webkit-scrollbar]:hidden">
+          <div className="grid w-max min-w-full grid-flow-col auto-cols-fr gap-2 desk:gap-3">{children}</div>
         </div>
       ) : null}
       {action}
@@ -23,14 +24,14 @@ export function Hero({ eyebrow, title, line, children, action }: { eyebrow?: Rea
 
 const TONE = { a1: "bg-a1", a2: "bg-a2", a3: "bg-a3" } as const
 
-/** On phones a tile is as wide as its content and grows to fill the row; the row scrolls when they don't all fit. */
+/** Sized by the Hero row: all tiles match the widest. The extra right padding is the buffer past the longest text. */
 export function Tile({ tone, label, value, caption, href }: { tone: keyof typeof TONE; label: string; value: string; caption?: string; href?: string }) {
-  const cls = cn("flex flex-[1_0_auto] snap-start flex-col gap-0.5 rounded-xl p-3 text-on-a desk:min-w-0 desk:p-4", TONE[tone], href && "lift")
+  const cls = cn("flex snap-start flex-col gap-0.5 rounded-xl p-3 pr-6 text-on-a desk:p-4 desk:pr-8", TONE[tone], href && "lift")
   const body = (
     <>
-      <span className="text-[11px] font-bold whitespace-nowrap desk:truncate desk:text-xs">{label}</span>
+      <span className="text-[11px] font-bold whitespace-nowrap desk:text-xs">{label}</span>
       <span className="text-[22px] font-extrabold tracking-[-0.02em] whitespace-nowrap tabular-nums desk:text-[28px]">{value}</span>
-      {caption ? <span className="text-[11px] whitespace-nowrap text-on-a-muted desk:truncate desk:text-xs">{caption}</span> : null}
+      {caption ? <span className="text-[11px] whitespace-nowrap text-on-a-muted desk:text-xs">{caption}</span> : null}
     </>
   )
   return href ? (
