@@ -9,7 +9,7 @@ import { requireUser } from "@/lib/dal"
 import { showHours, today, toDb } from "@/lib/hours"
 import { leaveTotal } from "@/lib/leave-days"
 import { daysOfRequest, leaveSpan } from "@/lib/leave"
-import { ActionButton } from "../admin/forms"
+import { ActionButton, RowMenu } from "../admin/forms"
 import { cancelMyLeave } from "./actions"
 import { LeavePill, leaveLine } from "./leave-row"
 
@@ -52,22 +52,28 @@ export default async function LeavePage({ searchParams }: PageProps<"/leave">) {
           {coming.length ? (
             <ul className="flex flex-col">
               {coming.map((r) => (
-                <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line py-3 first:border-t-0">
-                  <span className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
+                <li key={r.id} className="flex items-center gap-3 border-t border-line py-3 first:border-t-0">
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="truncate text-[15px] font-bold">{r.type.name}</span>
                     <span className="text-xs text-muted-foreground">{leaveLine(leaveSpan(daysOfRequest(r)), daysOfRequest(r))}</span>
                     {r.note ? <span className="truncate text-xs text-muted-foreground">“{r.note}”</span> : null}
                   </span>
                   <LeavePill status={r.status} />
                   <ActionButton
-                    variant="ghost"
+                    variant="destructive"
                     size="sm"
-                    className="text-danger"
+                    className="hidden sm:inline-flex"
                     run={cancelMyLeave.bind(null, r.id)}
                     confirm={`Cancel your ${r.type.name.toLowerCase()} for ${leaveSpan(daysOfRequest(r))}? It comes off your timesheets.`}
                   >
                     Cancel
                   </ActionButton>
+                  <span className="sm:hidden">
+                    <RowMenu
+                      label={`Options for ${r.type.name}, ${leaveSpan(daysOfRequest(r))}`}
+                      items={[{ label: "Cancel Leave", danger: true, run: cancelMyLeave.bind(null, r.id), confirm: `Cancel your ${r.type.name.toLowerCase()} for ${leaveSpan(daysOfRequest(r))}? It comes off your timesheets.` }]}
+                    />
+                  </span>
                 </li>
               ))}
             </ul>

@@ -294,8 +294,7 @@ function DeleteButton({ id }: { id: string }) {
   return (
     <Button
       type="button"
-      variant="ghost"
-      className="text-danger"
+      variant="destructive"
       disabled={pending}
       onClick={async () => {
         if (!window.confirm("Remove this receipt from the claim?")) return

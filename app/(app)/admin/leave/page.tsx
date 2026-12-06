@@ -7,7 +7,7 @@ import { showHours, today, toDb } from "@/lib/hours"
 import { leaveTotal } from "@/lib/leave-days"
 import { daysOfRequest, leaveSpan } from "@/lib/leave"
 import { when } from "@/lib/email-html"
-import { ActionButton } from "../forms"
+import { ActionButton, RowMenu } from "../forms"
 import { Decide } from "./decide"
 import { adminCancelLeave } from "../../leave/actions"
 import { LeavePill, leaveLine } from "../../leave/leave-row"
@@ -76,14 +76,27 @@ export default async function AdminLeavePage() {
                     <span className="text-xs text-muted-foreground">{leaveLine(leaveSpan(daysOfRequest(r)), daysOfRequest(r))}</span>
                   </span>
                   <ActionButton
-                    variant="ghost"
+                    variant="destructive"
                     size="sm"
-                    className="text-danger"
+                    className="hidden sm:inline-flex"
                     run={adminCancelLeave.bind(null, r.id)}
                     confirm={`Cancel ${r.user.name}'s ${r.type.name.toLowerCase()} for ${leaveSpan(daysOfRequest(r))}? It comes off their unsent timesheets.`}
                   >
                     Cancel
                   </ActionButton>
+                  <span className="sm:hidden">
+                    <RowMenu
+                      label={`Options for ${r.user.name}'s ${r.type.name}`}
+                      items={[
+                        {
+                          label: "Cancel Leave",
+                          danger: true,
+                          run: adminCancelLeave.bind(null, r.id),
+                          confirm: `Cancel ${r.user.name}'s ${r.type.name.toLowerCase()} for ${leaveSpan(daysOfRequest(r))}? It comes off their unsent timesheets.`,
+                        },
+                      ]}
+                    />
+                  </span>
                 </li>
               ))}
             </ul>

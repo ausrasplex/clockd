@@ -18,9 +18,9 @@ export default async function ApplyPage({ searchParams }: PageProps<"/leave/new"
   ])
   return (
     <>
-      <PageHeader title="Apply for Leave" back={<BackLink href="/leave" label="Back to Leave" />} />
+      <PageHeader title="Apply for Leave" back={sp.back === "week" ? <BackLink href={`/week?w=${from}`} label="Back to the week" /> : <BackLink href="/leave" label="Back to Leave" />} />
       <PageBody className="max-w-[640px]">
-        {types.length ? <ApplyForm types={types} dayMin={dayMin} from={from} /> : <p className="text-sm text-muted-foreground">No kinds of leave are set up yet. Ask an admin to add some in Settings › Leave.</p>}
+        {types.length ? <ApplyForm types={types} dayMin={dayMin} from={from} backToWeek={sp.back === "week"} /> : <p className="text-sm text-muted-foreground">No kinds of leave are set up yet. Ask an admin to add some in Settings › Leave.</p>}
       </PageBody>
     </>
   )

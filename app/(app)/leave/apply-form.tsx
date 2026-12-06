@@ -16,7 +16,7 @@ type Type = { id: string; name: string; autoApprove: boolean }
  * Apply for leave: a type, the first and last day, then every day in between with its hours (the default filled in,
  * changeable for half days, removable for days you're working). Weekends are left out unless asked for.
  */
-export function ApplyForm({ types, dayMin, from: start }: { types: Type[]; dayMin: number; from: string }) {
+export function ApplyForm({ types, dayMin, from: start, backToWeek }: { types: Type[]; dayMin: number; from: string; backToWeek?: boolean }) {
   const [state, run] = useActionState(applyForLeave, undefined)
   const [typeId, setTypeId] = useState(types[0]?.id ?? "")
   const [from, setFrom] = useState(start)
@@ -40,6 +40,7 @@ export function ApplyForm({ types, dayMin, from: start }: { types: Type[]; dayMi
     <form action={run} className="flex flex-col gap-4">
       <FormError message={state?.error} />
       <input type="hidden" name="typeId" value={typeId} />
+      {backToWeek ? <input type="hidden" name="back" value="week" /> : null}
       <input type="hidden" name="days" value={JSON.stringify(withHours)} />
 
       <section className="flex flex-col gap-3.5 rounded-3xl bg-surface p-4">

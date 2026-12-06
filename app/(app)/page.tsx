@@ -74,7 +74,7 @@ export default async function HomePage() {
         <HomeCard
           icon={<ClipboardList className="size-5" />}
           tone="bg-a2"
-          title="My timesheets"
+          title="Timesheets"
           line={sentCount ? `${sentCount} sent${lastSent?.sentAt ? ` · last on ${dayShortDate(lastSent.sentAt)}` : ""}` : "No timesheets"}
           action={
             <Button asChild size="sm" variant="outline">
@@ -125,7 +125,7 @@ async function LeaveCard({ userId, admin }: { userId: string; admin: boolean }) 
       line={`${next ? `Next: ${next.type.name}, ${leaveSpan(daysOfRequest(next))}` : "Nothing booked"}${pending ? ` · ${pending} waiting` : ""}`}
       action={
         <Button asChild size="sm" variant="outline">
-          <Link href={next || pending ? "/leave" : "/leave/new"}>{next || pending ? "My Leave" : "Apply"}</Link>
+          <Link href="/leave">See All</Link>
         </Button>
       }
     >
