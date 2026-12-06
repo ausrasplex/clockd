@@ -5,7 +5,8 @@ import { Select as P } from "radix-ui"
 import { Check, ChevronDown, ChevronUp } from "lucide-react"
 import { cn } from "cn"
 
-export type PickOption = { value: string; label: string; hint?: string }
+/** group: options with the same group sit together under it as a heading (e.g. business cards by who holds them). */
+export type PickOption = { value: string; label: string; hint?: string; group?: string }
 
 /** Radix can't hold an empty value, but "" means "none / any" all over the app, so it travels as this inside. */
 const NONE = "__none__"
@@ -97,21 +98,42 @@ export function Pick({
               <ChevronUp className="size-4" />
             </P.ScrollUpButton>
             <P.Viewport className="p-1.5">
-              {options.map((o) => (
-                <P.Item
-                  key={o.value}
-                  value={inner(o.value)}
-                  className="relative flex min-h-11 cursor-pointer items-center rounded-xl py-2 pr-9 pl-3 text-[15px] font-semibold outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-surface2 data-[state=checked]:bg-[color-mix(in_srgb,var(--a1)_22%,var(--surface))]"
-                >
-                  <span className="flex min-w-0 flex-col">
-                    <P.ItemText>{o.label}</P.ItemText>
-                    {o.hint ? <span className="text-xs font-medium text-muted-foreground">{o.hint}</span> : null}
-                  </span>
-                  <P.ItemIndicator className="absolute right-3 flex items-center">
-                    <Check className="size-4" strokeWidth={2.6} />
-                  </P.ItemIndicator>
-                </P.Item>
-              ))}
+              {/* consecutive options sharing a group go in one SelectGroup (Radix needs labels inside one) */}
+              {options
+                .reduce<{ group?: string; items: PickOption[] }[]>((runs, o) => {
+                  const last = runs[runs.length - 1]
+                  if (last && last.group === o.group) last.items.push(o)
+                  else runs.push({ group: o.group, items: [o] })
+                  return runs
+                }, [])
+                .map((run, r) => {
+                  const items = run.items.map((o) => (
+                    <P.Item
+                      key={o.value}
+                      value={inner(o.value)}
+                      className={cn(
+                        "relative flex min-h-11 cursor-pointer items-center rounded-xl py-2 pr-9 pl-3 text-[15px] font-semibold outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-surface2 data-[state=checked]:bg-[color-mix(in_srgb,var(--a1)_22%,var(--surface))]",
+                        o.group && "pl-5"
+                      )}
+                    >
+                      <span className="flex min-w-0 flex-col">
+                        <P.ItemText>{o.label}</P.ItemText>
+                        {o.hint ? <span className="text-xs font-medium text-muted-foreground">{o.hint}</span> : null}
+                      </span>
+                      <P.ItemIndicator className="absolute right-3 flex items-center">
+                        <Check className="size-4" strokeWidth={2.6} />
+                      </P.ItemIndicator>
+                    </P.Item>
+                  ))
+                  return run.group ? (
+                    <P.Group key={`g${r}`}>
+                      <P.Label className="px-3 pt-3 pb-1 text-[11px] font-extrabold tracking-[0.06em] text-muted-foreground uppercase">{run.group}</P.Label>
+                      {items}
+                    </P.Group>
+                  ) : (
+                    <React.Fragment key={`g${r}`}>{items}</React.Fragment>
+                  )
+                })}
             </P.Viewport>
             <P.ScrollDownButton className="flex h-7 items-center justify-center text-muted-foreground">
               <ChevronDown className="size-4" />
