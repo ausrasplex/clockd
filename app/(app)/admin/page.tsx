@@ -103,43 +103,46 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
         </Hero>
 
         <Panel>
-          <form className="flex flex-wrap items-center gap-2" action="/admin">
+          {/* phones: search on its own row, then people, status and Filter in thirds; wider: one row */}
+          <form className="grid grid-cols-3 items-center gap-2 sm:flex sm:flex-wrap" action="/admin">
             {all ? <input type="hidden" name="w" value="all" /> : !isThis ? <input type="hidden" name="w" value={period.start} /> : null}
             <input
               name="q"
               defaultValue={q}
               placeholder="Search person or job"
               aria-label="Search person or job"
-              className="h-11 min-w-0 flex-[1_1_200px] rounded-md bg-surface2 px-3.5 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-sel-soft"
+              className="col-span-3 h-11 min-w-0 rounded-md bg-surface2 px-3.5 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-sel-soft sm:flex-[1_1_200px]"
             />
-            <Pick look="pill" name="p" defaultValue={person} aria-label="Person" options={[{ value: "", label: "All people" }, ...people.map((p) => ({ value: p.id, label: p.name }))]} />
-            <Pick look="pill" name="s" defaultValue={status} aria-label="Status" options={STATUSES.map((s) => ({ value: s.id, label: s.label }))} />
-            <Button type="submit" size="sm">
+            <Pick look="pill" name="p" defaultValue={person} aria-label="Person" className="w-full justify-center px-2 text-[13px] sm:w-auto sm:justify-between sm:pr-3 sm:pl-4 max-sm:[&>svg]:hidden" options={[{ value: "", label: "All people" }, ...people.map((p) => ({ value: p.id, label: p.name }))]} />
+            <Pick look="pill" name="s" defaultValue={status} aria-label="Status" className="w-full justify-center px-2 text-[13px] sm:w-auto sm:justify-between sm:pr-3 sm:pl-4 max-sm:[&>svg]:hidden" options={STATUSES.map((s) => ({ value: s.id, label: s.label }))} />
+            <Button type="submit" className="h-11 min-h-11 w-full px-4 sm:w-auto">
               Filter
             </Button>
           </form>
-          <div className="flex flex-wrap items-center gap-2">
+          {/* the period: arrows at each end, the name in the middle, across the full width */}
+          <div className="flex flex-col gap-1.5">
             {!all ? (
-              <>
-                <Button asChild variant="outline" size="icon-sm" aria-label={`${noun} before`}>
+              <div className="flex items-center gap-2">
+                <Button asChild variant="outline" size="icon-sm" aria-label={`${noun} before`} className="flex-none">
                   <Link href={link({ w: addDays(period.start, -1) })}>
                     <ChevronLeft />
                   </Link>
                 </Button>
-                <span className="text-sm font-bold">
-                  {noun} ending {dateShort(periodEnd(period), true)}
+                <span className="min-w-0 flex-1 truncate text-center text-sm font-bold">
+                  {noun} ending {dateShort(periodEnd(period))}
+                  <span className="hidden sm:inline"> {periodEnd(period).slice(0, 4)}</span>
                 </span>
-                <Button asChild variant="outline" size="icon-sm" aria-label={`${noun} after`}>
+                <Button asChild variant="outline" size="icon-sm" aria-label={`${noun} after`} className="flex-none">
                   <Link href={link({ w: addDays(periodEnd(period), 1) })}>
                     <ChevronRight />
                   </Link>
                 </Button>
-              </>
+              </div>
             ) : (
-              <span className="text-sm font-bold">All periods</span>
+              <span className="text-center text-sm font-bold">All periods</span>
             )}
-            <Link href={link({ w: all ? "" : "all" })} className="ml-1 text-[13px] font-bold text-muted-foreground hover:text-ink">
-              {all ? `Just this ${noun.toLowerCase()}` : "All periods"}
+            <Link href={link({ w: all ? "" : "all" })} className="self-center text-[13px] font-bold text-muted-foreground hover:text-ink">
+              {all ? `Just this ${noun.toLowerCase()}` : "Show all periods"}
             </Link>
           </div>
           <div className="overflow-x-auto">
