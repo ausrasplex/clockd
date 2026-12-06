@@ -7,7 +7,7 @@ import { fromDb, hoursLabel, today } from "@/lib/hours"
 import { rangeOf } from "@/lib/timesheets"
 import { when } from "@/lib/email-html"
 
-export const metadata = { title: "My timesheets · Clock'd" }
+export const metadata = { title: "Timesheets · Clock'd" }
 
 export default async function MyTimesheetsPage() {
   const me = await requireUser()
@@ -18,7 +18,7 @@ export default async function MyTimesheetsPage() {
   })
   return (
     <>
-      <PageHeader title="My timesheets" subtitle="Every week you've started or sent, newest first." />
+      <PageHeader title="Timesheets" subtitle="Every week you've started or sent, newest first." />
       <PageBody>
         <Panel>
           {sheets.length ? (
