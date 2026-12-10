@@ -9,7 +9,7 @@ import { requireAdmin } from "@/lib/dal"
 import { checkDay, describeChanges, jobOptions } from "@/lib/editor-data"
 import { dayShort, fromDb, isDateStr, mondayOf, parseHours, parseTime, toDb } from "@/lib/hours"
 import { addresses, isEmail, MailError, sendMail } from "@/lib/mail"
-import { sendInviteEmail, sendResetEmail, simpleEmail, tellWorker } from "@/lib/notify"
+import { renderNotice, sendInviteEmail, sendResetEmail, tellWorker } from "@/lib/notify"
 import { seal } from "@/lib/secret"
 import { emailSheet } from "@/lib/send"
 import { getSettings } from "@/lib/settings"
@@ -83,11 +83,7 @@ export async function amendSheet(sheetId: string, days: DayState[], reason: stri
   if (wasSent && emailPayroll) await emailSheet(sheetId, { kind: "amended", changes, reason, previousSentAt }, me.id)
   if (tell) {
     try {
-      await tellWorker(s, sheet.user.email, sheetId, `Your timesheet for ${rangeOf(sheet)} was changed`, [
-        `${me.name} changed your timesheet.`,
-        `What changed: ${changes.join("; ")}.`,
-        `Reason: ${reason}`,
-      ])
+      await tellWorker(s, sheet.user, sheetId, "sheetChanged", { admin: me.name, range: rangeOf(sheet), changes: changes.join("; "), reason })
     } catch {
       // telling them is a courtesy; the change is saved either way
     }
@@ -108,11 +104,7 @@ export async function sendBack(sheetId: string, _: AdminState, f: FormData): Pro
   await logHistory(sheetId, me.id, "sent_back", `Sent back by ${me.name}: ${note}`)
   if (sheet.emailStatus === "DELIVERED") await emailSheet(sheetId, { kind: "ignore", note, previousSentAt }, me.id)
   try {
-    await tellWorker(await getSettings(), sheet.user.email, sheetId, `Your timesheet for ${rangeOf(sheet)} needs a fix`, [
-      `${me.name} sent it back to you.`,
-      `What needs fixing: ${note}`,
-      "It's unlocked again. Change it and press Send.",
-    ])
+    await tellWorker(await getSettings(), sheet.user, sheetId, "sheetSentBack", { admin: me.name, range: rangeOf(sheet), note })
   } catch {
     // they'll still see it on their home screen
   }
@@ -159,7 +151,7 @@ export async function invite(_: AdminState, f: FormData): Promise<AdminState> {
     data: { email, name: name || null, role, tokenHash: hashToken(token), createdById: me.id, expiresAt: new Date(Date.now() + INVITE_DAYS * 864e5) },
   })
   try {
-    await sendInviteEmail(s, email, token, role, me.name)
+    await sendInviteEmail(s, email, token, role, me.name, name || null)
   } catch (e) {
     await db.invite.update({ where: { id: inv.id }, data: { cancelledAt: new Date() } })
     return { error: e instanceof MailError ? `The invite email couldn't be sent: ${e.message}` : "The invite email couldn't be sent." }
@@ -175,7 +167,7 @@ export async function resendInvite(inviteId: string): Promise<AdminState> {
   const token = newToken()
   await db.invite.update({ where: { id: inviteId }, data: { tokenHash: hashToken(token), cancelledAt: null, expiresAt: new Date(Date.now() + INVITE_DAYS * 864e5) } })
   try {
-    await sendInviteEmail(await getSettings(), old.email, token, old.role, me.name)
+    await sendInviteEmail(await getSettings(), old.email, token, old.role, me.name, old.name)
   } catch (e) {
     return { error: e instanceof MailError ? e.message : "The email couldn't be sent." }
   }
@@ -220,7 +212,7 @@ export async function sendReset(userId: string): Promise<AdminState> {
   const token = newToken()
   await db.resetLink.create({ data: { userId, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + 864e5) } })
   try {
-    await sendResetEmail(await getSettings(), user.email, token)
+    await sendResetEmail(await getSettings(), user, token)
   } catch (e) {
     return { error: e instanceof MailError ? e.message : "The email couldn't be sent." }
   }
@@ -273,7 +265,6 @@ export async function saveEmailSettings(_: AdminState, f: FormData): Promise<Adm
     data: {
       sendTo: sendTo.join(", "),
       cc: cc.join(", "),
-      emailSubject: str(f, "emailSubject").replace(/\s+/g, " ").slice(0, 200),
       copyWorker: on(f, "copyWorker"),
       attachPdf: on(f, "attachPdf"),
       attachCsv: on(f, "attachCsv"),
@@ -293,9 +284,8 @@ export async function saveEmailSettings(_: AdminState, f: FormData): Promise<Adm
 export async function sendTestEmail(): Promise<AdminState> {
   const me = await requireAdmin()
   const s = await getSettings()
-  const m = simpleEmail({ title: "Clock'd can send email", lines: ["This is a test from Settings. Timesheets will be sent the same way."] })
   try {
-    await sendMail(s, { to: me.email, subject: "Clock'd test email", ...m })
+    await sendMail(s, { to: me.email, ...(await renderNotice(s, "test", { name: me.name, firstName: me.name.split(" ")[0] })) })
   } catch (e) {
     const note = e instanceof Error ? e.message : String(e)
     await db.settings.update({ where: { id: 1 }, data: { lastTestAt: new Date(), lastTestOk: false, lastTestNote: note.slice(0, 300) } })

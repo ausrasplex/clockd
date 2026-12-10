@@ -1,6 +1,7 @@
 import "server-only"
 import { db } from "@/lib/db"
-import { appUrl, sendMail } from "@/lib/mail"
+import { appUrl } from "@/lib/mail"
+import { firstName, sendNotice } from "@/lib/notify"
 import { getSettings } from "@/lib/settings"
 import { dayLong, fromDb, showHours, toDb } from "@/lib/hours"
 import { retotal, sheetFor } from "@/lib/timesheets"
@@ -132,47 +133,42 @@ export async function confirmLeave(sheetId: string) {
 }
 
 // ---------- emails ----------
-
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!)
-const mail = (lines: string[], button: string, href: string) =>
-  `<div style="font-family:'Plus Jakarta Sans','Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;color:#1f1c3b;line-height:1.5;">${lines.map((l) => `<p>${esc(l)}</p>`).join("")}<p><a href="${href}" style="display:inline-block;background:#2b2849;color:#fff;border-radius:999px;padding:12px 22px;font-weight:700;text-decoration:none;">${button}</a></p></div>`
+// The text of each comes from its template (Settings › Email Templates).
 
 async function full(requestId: string) {
   return db.leaveRequest.findUnique({ where: { id: requestId }, include: { user: { select: { name: true, email: true } }, type: true, decidedBy: { select: { name: true } } } })
+}
+
+function leaveValues(r: NonNullable<Awaited<ReturnType<typeof full>>>) {
+  const days = daysOfRequest(r)
+  return {
+    name: r.user.name,
+    firstName: firstName(r.user.name),
+    type: r.type.name.toLowerCase(),
+    Type: r.type.name,
+    days: leaveSpan(days),
+    hours: showHours(leaveTotal(days)),
+    count: String(days.length),
+  }
 }
 
 /** A request needs an admin: every admin is emailed. Best effort. */
 async function tellAdmins(requestId: string) {
   const [r, s, admins] = await Promise.all([full(requestId), getSettings(), db.user.findMany({ where: { role: "ADMIN", active: true }, select: { email: true } })])
   if (!r || !admins.length) return
-  const days = daysOfRequest(r)
-  const lines = [`${r.user.name} asked for ${r.type.name.toLowerCase()}: ${leaveSpan(days)} (${showHours(leaveTotal(days))}h over ${days.length} day${days.length === 1 ? "" : "s"}).`, r.note ? `“${r.note}”` : ""].filter(Boolean)
-  await sendMail(s, {
-    to: admins.map((a) => a.email),
-    replyTo: `${r.user.name} <${r.user.email}>`,
-    subject: `Leave request · ${r.user.name} · ${r.type.name} · ${leaveSpan(days)}`,
-    html: mail(lines, "Approve or Decline", `${appUrl()}/admin/leave`),
-    text: `${lines.join("\n")}\n\n${appUrl()}/admin/leave`,
-  }).catch((e) => console.warn("Leave request email not sent:", e instanceof Error ? e.message : e))
+  await sendNotice(s, "leaveRequest", { to: admins.map((a) => a.email), replyTo: `${r.user.name} <${r.user.email}>` }, { ...leaveValues(r), note: r.note }, { href: `${appUrl()}/admin/leave` }).catch((e) =>
+    console.warn("Leave request email not sent:", e instanceof Error ? e.message : e)
+  )
 }
 
 /** The person hears back when an admin decides. Best effort. */
 async function tellWorker(requestId: string) {
   const [r, s] = await Promise.all([full(requestId), getSettings()])
   if (!r) return
-  const days = daysOfRequest(r)
   const ok = r.status === "APPROVED"
-  const lines = [
-    `Hi ${r.user.name.split(" ")[0]},`,
-    `Your ${r.type.name.toLowerCase()} for ${leaveSpan(days)} was ${ok ? "approved" : "declined"}${r.decidedBy ? ` by ${r.decidedBy.name}` : ""}.${r.decisionNote ? ` “${r.decisionNote}”` : ""}`,
-    ok ? `It's on your timesheet${days.length > 1 ? "s" : ""}. In that week, press Confirm if you're still taking it.` : "",
-  ].filter(Boolean)
-  await sendMail(s, {
-    to: r.user.email,
-    subject: `Your ${r.type.name.toLowerCase()} for ${leaveSpan(days)} was ${ok ? "approved" : "declined"}`,
-    html: mail(lines, "Open Leave", `${appUrl()}/leave`),
-    text: `${lines.join("\n")}\n\n${appUrl()}/leave`,
-  }).catch((e) => console.warn("Leave decision email not sent:", e instanceof Error ? e.message : e))
+  await sendNotice(s, ok ? "leaveApproved" : "leaveDeclined", { to: r.user.email }, { ...leaveValues(r), admin: r.decidedBy?.name || "an admin", note: r.decisionNote ?? "" }, { href: `${appUrl()}/leave` }).catch((e) =>
+    console.warn("Leave decision email not sent:", e instanceof Error ? e.message : e)
+  )
 }
 
 export const dayName = (d: Date | string) => dayLong(typeof d === "string" ? d : fromDb(d))

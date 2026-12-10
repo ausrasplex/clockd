@@ -1,6 +1,10 @@
 import "server-only"
 import { db } from "@/lib/db"
 import { addresses, appUrl, MailError, sendMail, type Attachment } from "@/lib/mail"
+import { sendLook, templateText } from "@/lib/email-brand"
+import { button, esc, paragraphsHtml, paragraphsText, shell, SOFT, type Look } from "@/lib/email-layout"
+import { fillBody, fillLine, type TemplateText } from "@/lib/email-templates"
+import { firstName, sendNotice } from "@/lib/notify"
 import { getSettings } from "@/lib/settings"
 import { dayShort } from "@/lib/hours"
 import { plainMoney, showMoney } from "@/lib/money"
@@ -12,9 +16,7 @@ import { readReceiptFile } from "@/lib/receipts/files"
 // Emailing a claim to accounts. The summary PDF and CSV always go; the receipt files go too while they fit under
 // Settings' limit. Every email links to the claim's private page (Download All), so big claims still arrive whole.
 
-const C = { bg: "#f1f1f4", card: "#ffffff", ink: "#1f1c3b", muted: "#6b6985", line: "#ececf2", hero: "#2b2849", heroMuted: "#d8d6ea", a1: "#b8a5fa", a2: "#fddcb4", a3: "#e8fb4f" }
-const FONT = "'Plus Jakarta Sans', 'Segoe UI', Helvetica, Arial, sans-serif"
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!)
+const C = SOFT
 const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`
 const day = (d: Date) => d.toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: process.env.TZ || "Australia/Melbourne" })
 
@@ -77,19 +79,8 @@ export async function emailClaim(claimId: string, kind: ClaimEmailKind) {
     }
   }
 
-  const pre = kind === "resent" ? "[CORRECTED] " : ""
-  const subject = `${pre}Expense claim · ${c.user.name} · ${c.receipts.length} receipt${c.receipts.length === 1 ? "" : "s"} · ${showMoney(c.owedCents)} to reimburse`
   const files = attachments.map((a) => a.filename)
-  const html = claimHtml(c, { link, fits, fileBytes, files, kind, until: c.linkExpires!, company: s.companyName.trim() })
-  const text = [
-    subject,
-    "",
-    ...c.receipts.map((r, i) => `${i + 1}. ${dateOf(r)} ${r.store} · ${paidLabel(r)} · ${showMoney(r.totalCents)} (GST ${showMoney(r.gstCents)})${r.jobLabel ? ` · ${r.jobLabel}` : ""}`),
-    "",
-    `To reimburse ${showMoney(c.owedCents)} · business cards ${showMoney(c.cardCents)} · GST ${showMoney(c.gstCents)} · total ${showMoney(c.totalCents)}`,
-    fits ? "" : `The receipts are too big to attach (${mb(fileBytes)}).`,
-    `Receipts and Download All: ${link} (until ${day(c.linkExpires!)})`,
-  ].join("\n")
+  const { subject, html, text } = renderClaimEmail(c, await sendLook(s), templateText(s, "claim"), { link, fits, fileBytes, files, kind, until: c.linkExpires!, company: s.companyName.trim() })
   try {
     await sendMail(s, { to, cc: addresses(s.claimsCc), replyTo: `${c.user.name} <${c.user.email}>`, subject, html, text, attachments })
   } catch (e) {
@@ -99,7 +90,49 @@ export async function emailClaim(claimId: string, kind: ClaimEmailKind) {
   return { ok: true as const }
 }
 
-function claimHtml(c: FullClaim, o: { link: string; fits: boolean; fileBytes: number; files: string[]; kind: ClaimEmailKind; until: Date; company: string }) {
+/** The claim email: subject, HTML and plain text, in the brand's look with the Claim template's words. */
+export function renderClaimEmail(
+  c: FullClaim,
+  b: { look: Look; values: Record<string, string> },
+  tpl: TemplateText,
+  o: { link: string; fits: boolean; fileBytes: number; files: string[]; kind: ClaimEmailKind; until: Date; company: string }
+) {
+  const values = { ...b.values, ...claimValues(c) }
+  const pre = o.kind === "resent" ? "[CORRECTED] " : ""
+  const subject = (pre + fillLine(tpl.subject ?? "", values)).slice(0, 250)
+  const message = fillBody(tpl.body ?? "", values)
+  const html = claimHtml(c, b.look, { ...o, subject, message, buttonLabel: fillLine(tpl.button ?? "", values) || "Open Claim Files", values })
+  const text = [
+    subject,
+    "",
+    ...(message.length ? [paragraphsText(message), ""] : []),
+    ...c.receipts.map((r, i) => `${i + 1}. ${dateOf(r)} ${r.store} · ${paidLabel(r)} · ${showMoney(r.totalCents)} (GST ${showMoney(r.gstCents)})${r.jobLabel ? ` · ${r.jobLabel}` : ""}`),
+    "",
+    `To reimburse ${showMoney(c.owedCents)} · business cards ${showMoney(c.cardCents)} · GST ${showMoney(c.gstCents)} · total ${showMoney(c.totalCents)}`,
+    o.fits ? "" : `The receipts are too big to attach (${mb(o.fileBytes)}).`,
+    `Receipts and Download All: ${o.link} (until ${day(o.until)})`,
+  ].join("\n")
+  return { subject, html, text }
+}
+
+/** The placeholders a claim email can use. */
+export function claimValues(c: FullClaim) {
+  return {
+    name: c.user.name,
+    firstName: firstName(c.user.name),
+    receipts: `${c.receipts.length} receipt${c.receipts.length === 1 ? "" : "s"}`,
+    count: String(c.receipts.length),
+    owed: showMoney(c.owedCents),
+    total: showMoney(c.totalCents),
+    gst: showMoney(c.gstCents),
+    ref: claimRef(c.id),
+    span: claimSpan(c),
+  }
+}
+
+type ClaimOpts = { link: string; fits: boolean; fileBytes: number; files: string[]; kind: ClaimEmailKind; until: Date; company: string; subject: string; message: string[][]; buttonLabel: string; values: Record<string, string> }
+
+function claimHtml(c: FullClaim, L: Look, o: ClaimOpts) {
   const tile = (bg: string, label: string, value: string, sub: string) =>
     `<td width="33%" style="padding:0 4px;"><div style="background:${bg};border-radius:16px;padding:12px 14px;color:${C.ink};"><div style="font-size:12px;font-weight:700;">${label}</div><div style="font-size:24px;font-weight:800;line-height:1.2;">${value}</div><div style="font-size:11px;font-weight:600;">${esc(sub)}</div></div></td>`
   const th = (l: string, align = "left", w = "") => `<th align="${align}" style="padding:12px 8px 8px 0;font-size:12px;font-weight:700;color:${C.muted};${w ? `width:${w};` : ""}">${l}</th>`
@@ -120,20 +153,16 @@ function claimHtml(c: FullClaim, o: { link: string; fits: boolean; fileBytes: nu
     o.kind === "resent"
       ? `<tr><td style="padding:0 0 18px;"><div style="background:${C.a2};border-radius:16px;padding:14px 16px;font-size:13px;font-weight:700;">CORRECTED: this replaces the claim sent back for changes${c.sentBackWhy ? ` (“${esc(c.sentBackWhy)}”)` : ""}.</div></td></tr>`
       : ""
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Expense claim</title></head>
-<body style="margin:0;padding:0;background:${C.bg};">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.bg};"><tr><td align="center" style="padding:24px 12px;">
-<table role="presentation" width="640" cellpadding="0" cellspacing="0" style="max-width:640px;width:100%;font-family:${FONT};font-size:14px;color:${C.ink};">
-  <tr><td style="padding:0 0 18px;"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td><img src="cid:clockd-icon" width="36" height="36" alt="" style="display:block;border-radius:9px;"></td><td style="padding-left:10px;font-size:18px;font-weight:800;">Clock'd</td></tr></table></td></tr>
-  ${banner}
-  <tr><td style="padding:0 0 18px;"><div style="background:${C.hero};border-radius:24px;padding:22px;color:#ffffff;">
-    <div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${C.a1};">Expense claim · ${esc(claimSpan(c))}</div>
+  const rowsHtml = `${banner}
+  ${o.message.length ? `<tr><td style="padding:0 0 18px;"><div style="background:${C.card};border-radius:24px;padding:18px 20px 10px;">${paragraphsHtml(o.message)}</div></td></tr>` : ""}
+  <tr><td style="padding:0 0 18px;"><div style="background:${L.accent};border-radius:24px;padding:22px;color:${L.onAccent};">
+    <div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${L.eyebrow};">Expense claim · ${esc(claimSpan(c))}</div>
     <div style="font-size:26px;font-weight:800;letter-spacing:-0.02em;padding:4px 0;">${esc(c.user.name)}</div>
-    <div style="font-size:13px;color:${C.heroMuted};padding-bottom:16px;">Sent ${c.sentAt ? day(c.sentAt) : day(new Date())} · ${claimRef(c.id)}</div>
+    <div style="font-size:13px;color:${L.accentMuted};padding-bottom:16px;">Sent ${c.sentAt ? day(c.sentAt) : day(new Date())} · ${claimRef(c.id)}</div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 -4px;"><tr>
-      ${tile(C.a1, "To reimburse", showMoney(c.owedCents), [personal ? `Personal card ${showMoney(personal)}` : "", cash ? `cash ${showMoney(cash)}` : ""].filter(Boolean).join(" · ") || "Nothing owed")}
-      ${tile(C.a2, "On business cards", showMoney(c.cardCents), cards.join(", ") || "None")}
-      ${tile(C.a3, "GST included", showMoney(c.gstCents), `Total ${showMoney(c.totalCents)}`)}
+      ${tile(L.tiles[0], "To reimburse", showMoney(c.owedCents), [personal ? `Personal card ${showMoney(personal)}` : "", cash ? `cash ${showMoney(cash)}` : ""].filter(Boolean).join(" · ") || "Nothing owed")}
+      ${tile(L.tiles[1], "On business cards", showMoney(c.cardCents), cards.join(", ") || "None")}
+      ${tile(L.tiles[2], "GST included", showMoney(c.gstCents), `Total ${showMoney(c.totalCents)}`)}
     </tr></table></div></td></tr>
   <tr><td style="padding:0 0 18px;"><div style="background:${C.card};border-radius:24px;padding:8px 20px 12px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;color:${C.ink};border-collapse:collapse;">
@@ -144,10 +173,10 @@ function claimHtml(c: FullClaim, o: { link: string; fits: boolean; fileBytes: nu
   <tr><td style="padding:0 0 18px;"><div style="background:${C.card};border-radius:24px;padding:18px 20px;">
     <div style="font-size:15px;font-weight:800;">${o.fits ? `Receipts: ${c.receipts.length} file${c.receipts.length === 1 ? "" : "s"}, ${mb(o.fileBytes)}` : `The receipts are too big to attach (${mb(o.fileBytes)})`}</div>
     <div style="font-size:13px;color:${C.muted};line-height:1.45;padding:4px 0 14px;">${o.fits ? "Attached, and on the claim page with Download All." : "Open the claim to see each receipt, or press Download All for one ZIP."} The link works until ${day(o.until)}.</div>
-    <a href="${esc(o.link)}" style="display:inline-block;background:${C.hero};color:#ffffff;border-radius:999px;padding:12px 22px;font-size:14px;font-weight:700;text-decoration:none;">Open Claim Files</a>
+    ${button(L, o.buttonLabel, o.link)}
   </div></td></tr>
-  <tr><td style="font-size:12px;color:${C.muted};line-height:1.6;"><b style="color:${C.ink};">Attached</b><br>${o.files.map(esc).join(" · ")}<br><br>Reply to this email to reach ${esc(c.user.name.split(" ")[0])}. Sent by Clock'd${o.company ? ` for ${esc(o.company)}` : ""}.</td></tr>
-</table></td></tr></table></body></html>`
+  <tr><td style="font-size:12px;color:${C.muted};line-height:1.6;"><b style="color:${C.ink};">Attached</b><br>${o.files.map(esc).join(" · ")}<br><br>Reply to this email to reach ${esc(c.user.name.split(" ")[0])}.${o.company && o.company !== L.name ? ` Sent for ${esc(o.company)}.` : ""}</td></tr>`
+  return shell(L, { title: o.subject, width: 640, rows: rowsHtml, values: o.values })
 }
 
 /** Tells the worker their claim was sent back (with why) or paid. Best effort: a failure here doesn't undo anything. */
@@ -155,12 +184,11 @@ export async function notifyClaimOwner(claimId: string, what: "back" | "paid") {
   const s = await getSettings()
   const c = await loadClaim(claimId)
   if (!c) return
-  const first = c.user.name.split(" ")[0]
-  const subject = what === "back" ? `Your expense claim ${claimRef(c.id)} needs a change` : `Your expense claim ${claimRef(c.id)} has been paid`
-  const lines =
+  const values =
     what === "back"
-      ? [`Hi ${first},`, `Your claim was sent back${c.sentBackWhy ? `: “${c.sentBackWhy}”` : "."}`, "Fix it in Receipts, then send it again."]
-      : [`Hi ${first},`, `Your claim for ${showMoney(c.paidCents ?? c.owedCents)} was paid${c.paidAt ? ` on ${day(c.paidAt)}` : ""}${c.paidRef ? ` (${c.paidRef})` : ""}.`]
-  const html = `<div style="font-family:${FONT};font-size:15px;color:${C.ink};line-height:1.5;">${lines.map((l) => `<p>${esc(l)}</p>`).join("")}<p><a href="${appUrl()}/receipts" style="display:inline-block;background:${C.hero};color:#fff;border-radius:999px;padding:12px 22px;font-weight:700;text-decoration:none;">Open Receipts</a></p></div>`
-  await sendMail(s, { to: c.user.email, subject, html, text: `${lines.join("\n")}\n\n${appUrl()}/receipts` }).catch((e) => console.warn("Claim notice not sent:", e instanceof Error ? e.message : e))
+      ? { ...claimValues(c), reason: c.sentBackWhy ?? "" }
+      : { ...claimValues(c), amount: showMoney(c.paidCents ?? c.owedCents), paidOn: day(c.paidAt ?? new Date()), paidRef: c.paidRef ?? "" }
+  await sendNotice(s, what === "back" ? "claimBack" : "claimPaid", { to: c.user.email }, values, { href: `${appUrl()}/receipts` }).catch((e) =>
+    console.warn("Claim notice not sent:", e instanceof Error ? e.message : e)
+  )
 }
