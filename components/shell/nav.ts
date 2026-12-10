@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarClock, ClipboardList, FileText, Home, ListChecks, Plane, Receipt, ReceiptText, Settings, Users, UserRound, Wrench } from "lucide-react"
+import { CalendarCheck, CalendarClock, ClipboardList, FileText, Home, ListChecks, Mail, Plane, Receipt, ReceiptText, Settings, Users, UserRound, Wrench } from "lucide-react"
 
 
 /** admin: admins only. receipts: only when receipts are switched on in Settings. */
@@ -17,6 +17,7 @@ export const NAV: NavItem[] = [
   { href: "/admin/jobs", label: "Jobs & Sites", icon: Wrench, admin: true },
   { href: "/admin/settings", label: "Settings", icon: Settings, admin: true },
   { href: "/admin/layouts", label: "PDF Layouts", icon: FileText, admin: true },
+  { href: "/admin/emails", label: "Email Templates", icon: Mail, admin: true },
   { href: "/me", label: "Me", icon: UserRound },
 ]
 
@@ -53,6 +54,7 @@ const MORE: NavItem[] = [
   { href: "/admin/jobs", label: "Jobs & Sites", icon: Wrench },
   { href: "/admin/settings", label: "Settings", icon: Settings },
   { href: "/admin/layouts", label: "PDF Layouts", icon: FileText },
+  { href: "/admin/emails", label: "Email Templates", icon: Mail },
   { href: "/me", label: "Me", icon: UserRound },
 ]
 

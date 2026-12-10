@@ -96,7 +96,7 @@ The add-ons on one line, after `label` [Add-ons: ]. Hidden when there are none o
 
 ## Placeholders
 
-These also work in the email subject (Settings › Where timesheets go).
+These also work in the Timesheet email's subject and message (Settings › Email Templates).
 
 | placeholder | example |
 | --- | --- |

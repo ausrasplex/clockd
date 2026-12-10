@@ -2,19 +2,18 @@ import "server-only"
 import { dateShort, dayShort, hoursLabel, periodWord, showBreak, showHours, showTime } from "@/lib/hours"
 import { addonLabel, addonsOf, daysWorked, endOf, periodNoun, rowsOf, weeksOf, type Sheet } from "@/lib/timesheets"
 import type { WeekResult } from "@/lib/hours"
+import { button, esc, paragraphsHtml, paragraphsText, shell, SOFT, type Look } from "@/lib/email-layout"
 
 // The timesheet email, as in the mockup: table layout and inline styles only, so it looks the same in every
-// mail app. Colours are the Soft look's. The icon is attached inline (cid:clockd-icon) by lib/mail.ts.
+// mail app. The band, buttons, tiles, header and footer follow the email brand (lib/email-layout.ts); the optional
+// message and the button's words come from the Timesheet template. The header logo is attached inline by lib/mail.ts.
 
 export type EmailKind =
   | { kind: "sent" }
   | { kind: "amended"; changes: string[]; reason: string; previousSentAt: Date | null }
   | { kind: "ignore"; note: string; previousSentAt: Date | null }
 
-const C = { bg: "#f1f1f4", card: "#ffffff", ink: "#1f1c3b", muted: "#6b6985", line: "#ececf2", hero: "#2b2849", heroMuted: "#d8d6ea", a1: "#b8a5fa", a2: "#fddcb4", a3: "#e8fb4f", peach: "#fddcb4", red: "#fbe3e2", redInk: "#7d1d17" }
-const FONT = "'Plus Jakarta Sans', 'Segoe UI', Helvetica, Arial, sans-serif"
-
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!)
+const C = { ...SOFT, peach: SOFT.a2 }
 
 export function when(d: Date) {
   return new Intl.DateTimeFormat("en-AU", {
@@ -39,7 +38,19 @@ export function fileBase(sheet: Sheet) {
   return `${name}-${endOf(sheet)}`
 }
 
-export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: { appUrl: string; files: string[]; split?: boolean; subject?: string }) {
+export type EmailOpts = {
+  appUrl: string
+  files: string[]
+  split?: boolean
+  subject?: string
+  look: Look
+  message?: string[][] // the template's optional message, filled in
+  buttonLabel?: string
+  values: Record<string, string> // for the brand footer
+}
+
+export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: EmailOpts) {
+  const L = opts.look
   const end = endOf(sheet)
   const word = periodWord(sheet.periodDays)
   const totals = sheet.mode === "TOTALS"
@@ -112,22 +123,18 @@ export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: { a
 
   const addonText = addons.length ? addons.map((a) => `${addonLabel(a.addon)} · ${dateShort(a.date)} (${dayShort(a.date).split(" ")[0]})`).join("<br>") : `None this ${word}`
 
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(subjectOf(sheet, t, k, opts.subject))}</title></head>
-<body style="margin:0;padding:0;background:${C.bg};">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.bg};"><tr><td align="center" style="padding:24px 12px;">
-<table role="presentation" width="640" cellpadding="0" cellspacing="0" style="max-width:640px;width:100%;font-family:${FONT};font-size:14px;color:${C.ink};">
-  <tr><td style="padding:0 0 18px;"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
-    <td><img src="cid:clockd-icon" width="36" height="36" alt="" style="display:block;border-radius:9px;"></td>
-    <td style="padding-left:10px;font-size:18px;font-weight:800;">Clock'd</td></tr></table></td></tr>
-  ${banner ? `<tr><td style="padding:0 0 18px;">${banner}</td></tr>` : ""}
-  <tr><td style="padding:0 0 18px;${dim}"><div style="background:${C.hero};border-radius:24px;padding:22px;color:#ffffff;">
-    <div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${C.a1};">Timesheet · ${word} ending ${dayShort(end).split(" ")[0]} ${dateShort(end, true)}</div>
+  const subject = subjectOf(sheet, t, k, opts.subject)
+  const message = opts.message ?? []
+  const pageRows = `${banner ? `<tr><td style="padding:0 0 18px;">${banner}</td></tr>` : ""}
+  ${message.length ? `<tr><td style="padding:0 0 18px;${dim}"><div style="background:${C.card};border-radius:24px;padding:18px 20px 10px;">${paragraphsHtml(message)}</div></td></tr>` : ""}
+  <tr><td style="padding:0 0 18px;${dim}"><div style="background:${L.accent};border-radius:24px;padding:22px;color:${L.onAccent};">
+    <div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${L.eyebrow};">Timesheet · ${word} ending ${dayShort(end).split(" ")[0]} ${dateShort(end, true)}</div>
     <div style="font-size:26px;font-weight:800;letter-spacing:-0.02em;padding:4px 0;">${esc(sheet.user.name)}</div>
-    <div style="font-size:13px;color:${C.heroMuted};padding-bottom:16px;">Sent ${sheet.sentAt ? when(sheet.sentAt) : when(new Date())}${sheet.amendedAt ? ` · amended ${when(sheet.amendedAt)}` : ""}</div>
+    <div style="font-size:13px;color:${L.accentMuted};padding-bottom:16px;">Sent ${sheet.sentAt ? when(sheet.sentAt) : when(new Date())}${sheet.amendedAt ? ` · amended ${when(sheet.amendedAt)}` : ""}</div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 -4px;"><tr>
-      ${tile(C.a1, "Total hours", hoursLabel(t.totalMin), leaveMin ? `Plus ${showHours(leaveMin)}h leave` : "")}
-      ${tile(C.a2, "Days worked", String(daysWorked(sheet)))}
-      ${tile(C.a3, "Overtime", hoursLabel(t.otMin), otLine)}
+      ${tile(L.tiles[0], "Total hours", hoursLabel(t.totalMin), leaveMin ? `Plus ${showHours(leaveMin)}h leave` : "")}
+      ${tile(L.tiles[1], "Days worked", String(daysWorked(sheet)))}
+      ${tile(L.tiles[2], "Overtime", hoursLabel(t.otMin), otLine)}
     </tr></table></div></td></tr>
   <tr><td style="padding:0 0 18px;${dim}"><div style="background:${C.card};border-radius:24px;padding:8px 20px 12px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;color:${C.ink};border-collapse:collapse;">
@@ -141,12 +148,12 @@ export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: { a
       <td valign="top" width="50%"><div style="font-size:12px;font-weight:700;color:${C.muted};padding-bottom:4px;">Add-ons</div><div style="font-weight:700;">${addonText}</div></td>
       <td valign="top" width="50%"><div style="font-size:12px;font-weight:700;color:${C.muted};padding-bottom:4px;">Attached</div><div style="font-weight:700;">${opts.files.length ? opts.files.map(esc).join("<br>") : "Nothing"}</div></td>
     </tr></table></div></td></tr>
-  <tr><td align="center" style="padding:4px 0 14px;"><a href="${esc(opts.appUrl)}/admin/timesheets/${sheet.id}" style="display:inline-block;background:${C.hero};color:#ffffff;border-radius:999px;padding:14px 26px;font-size:15px;font-weight:700;text-decoration:none;">Open in Clock'd</a></td></tr>
-  <tr><td align="center" style="font-size:12px;color:${C.muted};line-height:1.5;">Sent by Clock'd for ${esc(sheet.user.name)}. Replying goes to ${esc(sheet.user.name.split(" ")[0])}.<br>Times are in ${esc(process.env.TZ || "Australia/Melbourne")}.</td></tr>
-</table></td></tr></table></body></html>`
+  <tr><td align="center" style="padding:4px 0 14px;">${button(L, opts.buttonLabel || `Open in ${L.name}`, `${opts.appUrl}/admin/timesheets/${sheet.id}`, "lg")}</td></tr>`
+  const footer = `Sent for ${esc(sheet.user.name)}. Replying goes to ${esc(sheet.user.name.split(" ")[0])}.<br>Times are in ${esc(process.env.TZ || "Australia/Melbourne")}.`
+  const html = shell(L, { title: subject, width: 640, rows: pageRows, footer, values: opts.values })
 
-  const text = textOf(sheet, t, k, rows, subjectOf(sheet, t, k, opts.subject))
-  return { html, text, subject: subjectOf(sheet, t, k, opts.subject) }
+  const text = textOf(sheet, t, k, rows, subject, message)
+  return { html, text, subject }
 }
 
 /** The day's last work row (leave rows don't carry the day's overtime note). */
@@ -161,8 +168,9 @@ function box(bg: string, fg: string, title: string, lines: string[]) {
     ${lines.filter(Boolean).map((l) => `<div style="font-size:13px;line-height:1.45;padding-top:4px;">${esc(l)}</div>`).join("")}</div>`
 }
 
-function textOf(sheet: Sheet, t: WeekResult, k: EmailKind, rows: ReturnType<typeof rowsOf>, subject: string) {
+function textOf(sheet: Sheet, t: WeekResult, k: EmailKind, rows: ReturnType<typeof rowsOf>, subject: string, message: string[][]) {
   const lines = [subject, ""]
+  if (message.length) lines.push(paragraphsText(message), "")
   if (k.kind === "amended") lines.push(`AMENDED BY ADMIN. ${k.changes.join("; ")}${k.reason ? ` Reason: ${k.reason}` : ""}`, "")
   if (k.kind === "ignore") lines.push(`PLEASE IGNORE: sent back to ${sheet.user.name} for changes. A corrected one will follow.`, "")
   for (const r of rows) {

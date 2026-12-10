@@ -205,6 +205,11 @@ model Settings {
   attachPdf    Boolean @default(true)
   attachCsv    Boolean @default(true)
 
+  // how emails look and read (lib/email-templates.ts): the branding, and each email's edited text by template key.
+  // Anything left out uses the built-in default.
+  emailBrand     Json @default("{}")
+  emailTemplates Json @default("{}")
+
   smtpHost     String    @default("")
   smtpPort     Int       @default(587)
   smtpSecure   Boolean   @default(false) // true: TLS from the start (port 465); false: STARTTLS

@@ -1,10 +1,10 @@
 import "server-only"
 import nodemailer from "nodemailer"
 import { open } from "@/lib/secret"
-import { ICON_PNG_BASE64 } from "@/lib/icon-email"
+import { sendLook } from "@/lib/email-brand"
 import type { SettingsRow } from "@/lib/settings"
 
-// Sends email through the SMTP server set in Settings.
+// Sends email through the SMTP server set in Settings, from the brand's name, with its header logo attached inline.
 
 export type Attachment = { filename: string; content: Buffer | string; contentType: string }
 
@@ -30,9 +30,10 @@ export async function sendMail(
   msg: { to: string | string[]; cc?: string | string[]; replyTo?: string; subject: string; html: string; text: string; attachments?: Attachment[] }
 ) {
   const t = transport(s)
+  const brand = await sendLook(s)
   try {
     const info = await t.sendMail({
-      from: { name: "Clock'd", address: s.mailFrom },
+      from: { name: brand.fromName, address: s.mailFrom },
       to: msg.to,
       cc: msg.cc,
       replyTo: msg.replyTo,
@@ -40,7 +41,7 @@ export async function sendMail(
       html: msg.html,
       text: msg.text,
       attachments: [
-        { filename: "clockd.png", content: Buffer.from(ICON_PNG_BASE64, "base64"), contentType: "image/png", cid: "clockd-icon" },
+        ...(brand.inline ? [brand.inline] : []),
         ...(msg.attachments ?? []),
       ],
     })

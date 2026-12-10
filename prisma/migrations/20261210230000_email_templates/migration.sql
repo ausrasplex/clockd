@@ -1,0 +1,2 @@
+ALTER TABLE "Settings" ADD COLUMN "emailBrand" JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE "Settings" ADD COLUMN "emailTemplates" JSONB NOT NULL DEFAULT '{}';
