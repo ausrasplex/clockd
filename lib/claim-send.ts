@@ -2,7 +2,7 @@ import "server-only"
 import { db } from "@/lib/db"
 import { addresses, appUrl, MailError, sendMail, type Attachment } from "@/lib/mail"
 import { sendLook, templateText } from "@/lib/email-brand"
-import { button, esc, paragraphsHtml, paragraphsText, shell, SOFT, type Look } from "@/lib/email-layout"
+import { button, buttonRow, ta, MSG, esc, paragraphsHtml, paragraphsText, shell, SOFT, type Look } from "@/lib/email-layout"
 import { fillBody, fillLine, type TemplateText } from "@/lib/email-templates"
 import { firstName, sendNotice } from "@/lib/notify"
 import { getSettings } from "@/lib/settings"
@@ -134,7 +134,7 @@ type ClaimOpts = { link: string; fits: boolean; fileBytes: number; files: string
 
 function claimHtml(c: FullClaim, L: Look, o: ClaimOpts) {
   const tile = (bg: string, label: string, value: string, sub: string) =>
-    `<td width="33%" style="padding:0 4px;"><div style="background:${bg};border-radius:16px;padding:12px 14px;color:${C.ink};"><div style="font-size:12px;font-weight:700;">${label}</div><div style="font-size:24px;font-weight:800;line-height:1.2;">${value}</div><div style="font-size:11px;font-weight:600;">${esc(sub)}</div></div></td>`
+    `<td width="33%" style="padding:0 4px;"><div style="background:${bg};border-radius:${L.radius.tile}px;padding:12px 14px;color:${C.ink};"><div style="font-size:12px;font-weight:700;">${label}</div><div style="font-size:24px;font-weight:800;line-height:1.2;">${value}</div><div style="font-size:11px;font-weight:600;">${esc(sub)}</div></div></td>`
   const th = (l: string, align = "left", w = "") => `<th align="${align}" style="padding:12px 8px 8px 0;font-size:12px;font-weight:700;color:${C.muted};${w ? `width:${w};` : ""}">${l}</th>`
   const personal = c.receipts.filter((r) => r.paidWith === "PERSONAL_CARD").reduce((a, r) => a + r.totalCents, 0)
   const cash = c.receipts.filter((r) => r.paidWith === "CASH").reduce((a, r) => a + r.totalCents, 0)
@@ -151,29 +151,29 @@ function claimHtml(c: FullClaim, L: Look, o: ClaimOpts) {
     .join("")
   const banner =
     o.kind === "resent"
-      ? `<tr><td style="padding:0 0 18px;"><div style="background:${C.a2};border-radius:16px;padding:14px 16px;font-size:13px;font-weight:700;">CORRECTED: this replaces the claim sent back for changes${c.sentBackWhy ? ` (“${esc(c.sentBackWhy)}”)` : ""}.</div></td></tr>`
+      ? `<tr><td style="padding:0 0 18px;"><div style="background:${C.a2};border-radius:${L.radius.tile}px;padding:14px 16px;font-size:13px;font-weight:700;">CORRECTED: this replaces the claim sent back for changes${c.sentBackWhy ? ` (“${esc(c.sentBackWhy)}”)` : ""}.</div></td></tr>`
       : ""
   const rowsHtml = `${banner}
-  ${o.message.length ? `<tr><td style="padding:0 0 18px;"><div style="background:${C.card};border-radius:24px;padding:18px 20px 10px;">${paragraphsHtml(o.message)}</div></td></tr>` : ""}
-  <tr><td style="padding:0 0 18px;"><div style="background:${L.accent};border-radius:24px;padding:22px;color:${L.onAccent};">
-    <div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${L.eyebrow};">Expense claim · ${esc(claimSpan(c))}</div>
-    <div style="font-size:26px;font-weight:800;letter-spacing:-0.02em;padding:4px 0;">${esc(c.user.name)}</div>
-    <div style="font-size:13px;color:${L.accentMuted};padding-bottom:16px;">Sent ${c.sentAt ? day(c.sentAt) : day(new Date())} · ${claimRef(c.id)}</div>
+  ${o.message.length ? `<tr><td style="padding:0 0 18px;"><div style="background:${C.card};border-radius:${L.radius.card}px;padding:18px 20px 10px;">${paragraphsHtml(o.message, MSG + ta(L.align.content))}</div></td></tr>` : ""}
+  <tr><td style="padding:0 0 18px;"><div style="background:${L.accent};border-radius:${L.radius.card}px;padding:22px;color:${L.onAccent};">
+    <div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${L.eyebrow};${ta(L.align.heading)}">Expense claim · ${esc(claimSpan(c))}</div>
+    <div style="font-size:26px;font-weight:800;letter-spacing:-0.02em;padding:4px 0;${ta(L.align.heading)}">${esc(c.user.name)}</div>
+    <div style="font-size:13px;color:${L.accentMuted};padding-bottom:16px;${ta(L.align.heading)}">Sent ${c.sentAt ? day(c.sentAt) : day(new Date())} · ${claimRef(c.id)}</div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 -4px;"><tr>
       ${tile(L.tiles[0], "To reimburse", showMoney(c.owedCents), [personal ? `Personal card ${showMoney(personal)}` : "", cash ? `cash ${showMoney(cash)}` : ""].filter(Boolean).join(" · ") || "Nothing owed")}
       ${tile(L.tiles[1], "On business cards", showMoney(c.cardCents), cards.join(", ") || "None")}
       ${tile(L.tiles[2], "GST included", showMoney(c.gstCents), `Total ${showMoney(c.totalCents)}`)}
     </tr></table></div></td></tr>
-  <tr><td style="padding:0 0 18px;"><div style="background:${C.card};border-radius:24px;padding:8px 20px 12px;">
+  <tr><td style="padding:0 0 18px;"><div style="background:${C.card};border-radius:${L.radius.card}px;padding:8px 20px 12px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;color:${C.ink};border-collapse:collapse;">
       <tr>${th("Date", "left", "56px")}${th("Store and note")}${th("Job or site", "left", "140px")}${th("Paid with", "left", "92px")}${th("Amount", "right", "70px")}</tr>
       ${rows}
       <tr><td colspan="4" style="border-top:2px solid ${C.ink};padding:12px 8px 4px 0;font-weight:800;">Total · ${c.receipts.length} receipt${c.receipts.length === 1 ? "" : "s"}</td><td align="right" style="border-top:2px solid ${C.ink};padding:12px 0 4px 8px;font-size:16px;font-weight:800;">${showMoney(c.totalCents)}</td></tr>
     </table></div></td></tr>
-  <tr><td style="padding:0 0 18px;"><div style="background:${C.card};border-radius:24px;padding:18px 20px;">
+  <tr><td style="padding:0 0 18px;"><div style="background:${C.card};border-radius:${L.radius.card}px;padding:18px 20px;">
     <div style="font-size:15px;font-weight:800;">${o.fits ? `Receipts: ${c.receipts.length} file${c.receipts.length === 1 ? "" : "s"}, ${mb(o.fileBytes)}` : `The receipts are too big to attach (${mb(o.fileBytes)})`}</div>
     <div style="font-size:13px;color:${C.muted};line-height:1.45;padding:4px 0 14px;">${o.fits ? "Attached, and on the claim page with Download All." : "Open the claim to see each receipt, or press Download All for one ZIP."} The link works until ${day(o.until)}.</div>
-    ${button(L, o.buttonLabel, o.link)}
+    ${buttonRow(L, button(L, o.buttonLabel, o.link), "left")}
   </div></td></tr>
   <tr><td style="font-size:12px;color:${C.muted};line-height:1.6;"><b style="color:${C.ink};">Attached</b><br>${o.files.map(esc).join(" · ")}<br><br>Reply to this email to reach ${esc(c.user.name.split(" ")[0])}.${o.company && o.company !== L.name ? ` Sent for ${esc(o.company)}.` : ""}</td></tr>`
   return shell(L, { title: o.subject, width: 640, rows: rowsHtml, values: o.values })

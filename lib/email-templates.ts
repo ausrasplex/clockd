@@ -9,6 +9,21 @@
 export type BrandLook = "clockd" | "company"
 export type HeaderStyle = "both" | "logo" | "name"
 export type TileStyle = "soft" | "tint"
+export type Corners = "round" | "soft" | "square"
+export type ButtonShape = "pill" | "rounded" | "square"
+export type ButtonFill = "solid" | "outline"
+export type FontKey = "jakarta" | "system" | "arial" | "verdana" | "trebuchet" | "georgia"
+export type Align = "left" | "center"
+
+/** Fonts that hold up in mail apps: each falls back to something every phone and PC has. */
+export const FONTS: Record<FontKey, { label: string; stack: string }> = {
+  jakarta: { label: "Plus Jakarta Sans", stack: "'Plus Jakarta Sans', 'Segoe UI', Helvetica, Arial, sans-serif" },
+  system: { label: "Phone and PC default", stack: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" },
+  arial: { label: "Arial / Helvetica", stack: "Arial, Helvetica, sans-serif" },
+  verdana: { label: "Verdana", stack: "Verdana, Geneva, sans-serif" },
+  trebuchet: { label: "Trebuchet", stack: "'Trebuchet MS', 'Lucida Grande', sans-serif" },
+  georgia: { label: "Georgia (serif)", stack: "Georgia, 'Times New Roman', serif" },
+}
 
 /** What's saved (Settings.emailBrand). Blank strings mean "use the default". */
 export type EmailBrand = {
@@ -19,9 +34,35 @@ export type EmailBrand = {
   accent: string // #rrggbb for the header band and buttons; blank: Clock'd's ink, or the company colour
   tiles: TileStyle // the three number tiles on timesheet and claim emails: Clock'd's pastels, or tints of the accent
   footer: string // a line under every email (address, ABN, phone); may use {company} and {app}
+  corners: Corners // the cards, band and tiles
+  button: ButtonShape
+  buttonFill: ButtonFill
+  background: string // #rrggbb behind the cards; blank: Soft grey
+  font: FontKey
+  alignHeader: Align // the logo and name at the top
+  alignHeading: Align // headings, and the band on timesheet and claim emails
+  alignContent: Align // the message
+  alignButton: Align | "auto" // auto: as each email has it (centred on timesheets, left elsewhere)
 }
 
-export const DEFAULT_BRAND: EmailBrand = { look: "clockd", name: "", fromName: "", header: "both", accent: "", tiles: "soft", footer: "" }
+export const DEFAULT_BRAND: EmailBrand = {
+  look: "clockd",
+  name: "",
+  fromName: "",
+  header: "both",
+  accent: "",
+  tiles: "soft",
+  footer: "",
+  corners: "round",
+  button: "pill",
+  buttonFill: "solid",
+  background: "",
+  font: "jakarta",
+  alignHeader: "left",
+  alignHeading: "left",
+  alignContent: "left",
+  alignButton: "auto",
+}
 
 const HEX = /^#[0-9a-fA-F]{6}$/
 
@@ -29,6 +70,8 @@ const HEX = /^#[0-9a-fA-F]{6}$/
 export function brandOf(saved: unknown): EmailBrand {
   const v = (saved && typeof saved === "object" ? saved : {}) as Record<string, unknown>
   const s = (k: string, max: number) => (typeof v[k] === "string" ? (v[k] as string).slice(0, max) : "")
+  const one = <T extends string>(k: string, ok: readonly T[], d: T): T => (ok.includes(v[k] as T) ? (v[k] as T) : d)
+  const al = (k: string) => one<Align>(k, ["left", "center"], "left")
   return {
     look: v.look === "company" ? "company" : "clockd",
     name: s("name", 60).trim(),
@@ -37,6 +80,15 @@ export function brandOf(saved: unknown): EmailBrand {
     accent: HEX.test(s("accent", 7)) ? s("accent", 7).toLowerCase() : "",
     tiles: v.tiles === "tint" ? "tint" : "soft",
     footer: s("footer", 300).trim(),
+    corners: one<Corners>("corners", ["round", "soft", "square"], "round"),
+    button: one<ButtonShape>("button", ["pill", "rounded", "square"], "pill"),
+    buttonFill: one<ButtonFill>("buttonFill", ["solid", "outline"], "solid"),
+    background: HEX.test(s("background", 7)) ? s("background", 7).toLowerCase() : "",
+    font: one<FontKey>("font", Object.keys(FONTS) as FontKey[], "jakarta"),
+    alignHeader: al("alignHeader"),
+    alignHeading: al("alignHeading"),
+    alignContent: al("alignContent"),
+    alignButton: one<Align | "auto">("alignButton", ["left", "center", "auto"], "auto"),
   }
 }
 

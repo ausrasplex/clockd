@@ -2,7 +2,7 @@ import "server-only"
 import { dateShort, dayShort, hoursLabel, periodWord, showBreak, showHours, showTime } from "@/lib/hours"
 import { addonLabel, addonsOf, daysWorked, endOf, periodNoun, rowsOf, weeksOf, type Sheet } from "@/lib/timesheets"
 import type { WeekResult } from "@/lib/hours"
-import { button, esc, paragraphsHtml, paragraphsText, shell, SOFT, type Look } from "@/lib/email-layout"
+import { button, buttonRow, ta, MSG, esc, paragraphsHtml, paragraphsText, shell, SOFT, type Look } from "@/lib/email-layout"
 
 // The timesheet email, as in the mockup: table layout and inline styles only, so it looks the same in every
 // mail app. The band, buttons, tiles, header and footer follow the email brand (lib/email-layout.ts); the optional
@@ -74,16 +74,16 @@ export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: Ema
           `This replaces the timesheet sent ${k.previousSentAt ? when(k.previousSentAt) : "earlier"}.`,
           k.changes.length ? `Changed: ${k.changes.join("; ")}.` : "",
           k.reason ? `Reason: “${k.reason}”` : "",
-        ])
+        ], L.radius.tile)
       : k.kind === "ignore"
         ? box(C.red, C.redInk, "PLEASE IGNORE THIS TIMESHEET", [
             `It was sent back to ${sheet.user.name} for changes. A corrected one will follow; don't pay from the version sent ${k.previousSentAt ? when(k.previousSentAt) : "earlier"}.`,
             k.note ? `What needs fixing: “${k.note}”` : "",
-          ])
+          ], L.radius.tile)
         : ""
 
   const tile = (bg: string, label: string, value: string, sub = "") =>
-    `<td width="33%" style="padding:0 4px;"><div style="background:${bg};border-radius:16px;padding:12px 14px;color:${C.ink};">
+    `<td width="33%" style="padding:0 4px;"><div style="background:${bg};border-radius:${L.radius.tile}px;padding:12px 14px;color:${C.ink};">
       <div style="font-size:12px;font-weight:700;">${label}</div>
       <div style="font-size:24px;font-weight:800;line-height:1.2;">${value}</div>
       ${sub ? `<div style="font-size:11px;font-weight:600;">${esc(sub)}</div>` : ""}</div></td>`
@@ -126,29 +126,29 @@ export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: Ema
   const subject = subjectOf(sheet, t, k, opts.subject)
   const message = opts.message ?? []
   const pageRows = `${banner ? `<tr><td style="padding:0 0 18px;">${banner}</td></tr>` : ""}
-  ${message.length ? `<tr><td style="padding:0 0 18px;${dim}"><div style="background:${C.card};border-radius:24px;padding:18px 20px 10px;">${paragraphsHtml(message)}</div></td></tr>` : ""}
-  <tr><td style="padding:0 0 18px;${dim}"><div style="background:${L.accent};border-radius:24px;padding:22px;color:${L.onAccent};">
-    <div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${L.eyebrow};">Timesheet · ${word} ending ${dayShort(end).split(" ")[0]} ${dateShort(end, true)}</div>
-    <div style="font-size:26px;font-weight:800;letter-spacing:-0.02em;padding:4px 0;">${esc(sheet.user.name)}</div>
-    <div style="font-size:13px;color:${L.accentMuted};padding-bottom:16px;">Sent ${sheet.sentAt ? when(sheet.sentAt) : when(new Date())}${sheet.amendedAt ? ` · amended ${when(sheet.amendedAt)}` : ""}</div>
+  ${message.length ? `<tr><td style="padding:0 0 18px;${dim}"><div style="background:${C.card};border-radius:${L.radius.card}px;padding:18px 20px 10px;">${paragraphsHtml(message, MSG + ta(L.align.content))}</div></td></tr>` : ""}
+  <tr><td style="padding:0 0 18px;${dim}"><div style="background:${L.accent};border-radius:${L.radius.card}px;padding:22px;color:${L.onAccent};">
+    <div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${L.eyebrow};${ta(L.align.heading)}">Timesheet · ${word} ending ${dayShort(end).split(" ")[0]} ${dateShort(end, true)}</div>
+    <div style="font-size:26px;font-weight:800;letter-spacing:-0.02em;padding:4px 0;${ta(L.align.heading)}">${esc(sheet.user.name)}</div>
+    <div style="font-size:13px;color:${L.accentMuted};padding-bottom:16px;${ta(L.align.heading)}">Sent ${sheet.sentAt ? when(sheet.sentAt) : when(new Date())}${sheet.amendedAt ? ` · amended ${when(sheet.amendedAt)}` : ""}</div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 -4px;"><tr>
       ${tile(L.tiles[0], "Total hours", hoursLabel(t.totalMin), leaveMin ? `Plus ${showHours(leaveMin)}h leave` : "")}
       ${tile(L.tiles[1], "Days worked", String(daysWorked(sheet)))}
       ${tile(L.tiles[2], "Overtime", hoursLabel(t.otMin), otLine)}
     </tr></table></div></td></tr>
-  <tr><td style="padding:0 0 18px;${dim}"><div style="background:${C.card};border-radius:24px;padding:8px 20px 12px;">
+  <tr><td style="padding:0 0 18px;${dim}"><div style="background:${C.card};border-radius:${L.radius.card}px;padding:8px 20px 12px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;color:${C.ink};border-collapse:collapse;">
       <tr>${th("Day", "left", "64px")}${th("Job / site")}${th(totals ? "Normal" : "Time", "left", "104px")}${th(totals ? "Overtime" : "Break", "left", "60px")}${th("Hours", "right", "52px")}</tr>
       ${body || `<tr><td colspan="5" style="border-top:1px solid ${C.line};padding:12px 0;color:${C.muted};">No hours this ${word}</td></tr>`}
       <tr><td colspan="4" style="border-top:2px solid ${C.ink};padding:12px 8px 4px 0;font-weight:800;">${periodNoun(sheet.periodDays)} total${t.otMin ? ` <span style="font-weight:600;color:${C.muted};">incl. ${showHours(t.otMin)}h overtime</span>` : ""}</td>
         <td align="right" style="border-top:2px solid ${C.ink};padding:12px 0 4px 8px;font-size:16px;font-weight:800;">${hoursLabel(t.totalMin)}</td></tr>
     </table></div></td></tr>
-  <tr><td style="padding:0 0 18px;${dim}"><div style="background:${C.card};border-radius:24px;padding:18px 20px;">
+  <tr><td style="padding:0 0 18px;${dim}"><div style="background:${C.card};border-radius:${L.radius.card}px;padding:18px 20px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;color:${C.ink};"><tr>
       <td valign="top" width="50%"><div style="font-size:12px;font-weight:700;color:${C.muted};padding-bottom:4px;">Add-ons</div><div style="font-weight:700;">${addonText}</div></td>
       <td valign="top" width="50%"><div style="font-size:12px;font-weight:700;color:${C.muted};padding-bottom:4px;">Attached</div><div style="font-weight:700;">${opts.files.length ? opts.files.map(esc).join("<br>") : "Nothing"}</div></td>
     </tr></table></div></td></tr>
-  <tr><td align="center" style="padding:4px 0 14px;">${button(L, opts.buttonLabel || `Open in ${L.name}`, `${opts.appUrl}/admin/timesheets/${sheet.id}`, "lg")}</td></tr>`
+  <tr><td style="padding:4px 0 14px;">${buttonRow(L, button(L, opts.buttonLabel || `Open in ${L.name}`, `${opts.appUrl}/admin/timesheets/${sheet.id}`, "lg"), "center")}</td></tr>`
   const footer = `Sent for ${esc(sheet.user.name)}. Replying goes to ${esc(sheet.user.name.split(" ")[0])}.<br>Times are in ${esc(process.env.TZ || "Australia/Melbourne")}.`
   const html = shell(L, { title: subject, width: 640, rows: pageRows, footer, values: opts.values })
 
@@ -162,8 +162,8 @@ function isLastOfDay(rows: ReturnType<typeof rowsOf>, r: ReturnType<typeof rowsO
   return same[same.length - 1] === r
 }
 
-function box(bg: string, fg: string, title: string, lines: string[]) {
-  return `<div style="background:${bg};color:${fg};border-radius:16px;padding:14px 16px;">
+function box(bg: string, fg: string, title: string, lines: string[], radius = 16) {
+  return `<div style="background:${bg};color:${fg};border-radius:${radius}px;padding:14px 16px;">
     <div style="font-size:13px;font-weight:800;letter-spacing:0.06em;">${title}</div>
     ${lines.filter(Boolean).map((l) => `<div style="font-size:13px;line-height:1.45;padding-top:4px;">${esc(l)}</div>`).join("")}</div>`
 }

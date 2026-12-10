@@ -12,6 +12,8 @@ import { Panel } from "@/components/shell/page-header"
 import {
   COMMON_PLACEHOLDERS,
   FIELD_LABEL,
+  FONTS,
+  type FontKey,
   TEMPLATES,
   textOf,
   unknownIn,
@@ -155,7 +157,7 @@ export function EmailStudio(p: Props) {
   return (
     <>
       <Panel
-        title="Look"
+        title="Look and Layout"
         action={
           brandDirty ? (
             <span className="rounded-full bg-a2 px-2.5 py-1 text-[11px] font-extrabold text-on-a">Not saved</span>
@@ -240,6 +242,98 @@ export function EmailStudio(p: Props) {
         <Field label="Footer (optional)" hint="Under every email. {company} and {app} work here.">
           <Input value={brand.footer} onChange={(e) => set("footer", e.target.value)} maxLength={300} placeholder="Acme Electrical Pty Ltd · ABN 12 345 678 901 · 03 9000 0000" />
         </Field>
+        <h3 className="pt-2 text-sm font-extrabold">Shape and style</h3>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="Corners" hint="The cards, the coloured band and the number tiles.">
+            <Seg
+              label="Corners"
+              value={brand.corners}
+              onChange={(v) => set("corners", v)}
+              options={[
+                { v: "round", label: "Round" },
+                { v: "soft", label: "Slight" },
+                { v: "square", label: "Square" },
+              ]}
+            />
+          </Field>
+          <Field label="Font" hint="Falls back to a similar font where it isn't installed.">
+            <Pick aria-label="Font" value={brand.font} onValueChange={(v) => set("font", v as FontKey)} options={(Object.keys(FONTS) as FontKey[]).map((k) => ({ value: k, label: FONTS[k].label }))} />
+          </Field>
+          <Field label="Button shape">
+            <Seg
+              label="Button shape"
+              value={brand.button}
+              onChange={(v) => set("button", v)}
+              options={[
+                { v: "pill", label: "Pill" },
+                { v: "rounded", label: "Rounded" },
+                { v: "square", label: "Square" },
+              ]}
+            />
+          </Field>
+          <Field label="Button style">
+            <Seg
+              label="Button style"
+              value={brand.buttonFill}
+              onChange={(v) => set("buttonFill", v)}
+              options={[
+                { v: "solid", label: "Filled" },
+                { v: "outline", label: "Outline" },
+              ]}
+            />
+          </Field>
+          <Field label="Background" hint="Behind the cards. The header name and footer switch to white on dark colours.">
+            <span className="flex h-12 items-center gap-2 rounded-md border border-line bg-surface2 px-2">
+              <input
+                type="color"
+                aria-label="Email background colour"
+                value={brand.background || "#f1f1f4"}
+                onChange={(e) => set("background", e.target.value)}
+                className="h-8 w-10 cursor-pointer border-0 bg-transparent p-0"
+              />
+              <span className="flex-1 font-mono text-sm font-medium text-muted-foreground">{brand.background || "#f1f1f4 (default)"}</span>
+              {brand.background ? (
+                <Button type="button" variant="ghost" size="sm" onClick={() => set("background", "")}>
+                  Default
+                </Button>
+              ) : null}
+            </span>
+          </Field>
+        </div>
+        <h3 className="pt-2 text-sm font-extrabold">Centring</h3>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {(
+            [
+              ["alignHeader", "Logo and name", "The header at the top."],
+              ["alignHeading", "Headings", "Each email's heading, and the coloured band on timesheets and claims."],
+              ["alignContent", "Message", "The paragraphs you write. Tables always stay lined up on the left."],
+            ] as const
+          ).map(([k, label, hint]) => (
+            <Field key={k} label={label} hint={hint}>
+              <Seg
+                label={label}
+                value={brand[k]}
+                onChange={(v) => set(k, v)}
+                options={[
+                  { v: "left", label: "Left" },
+                  { v: "center", label: "Centre" },
+                ]}
+              />
+            </Field>
+          ))}
+          <Field label="Buttons" hint="As built: centred on timesheets, on the left elsewhere.">
+            <Seg
+              label="Buttons"
+              value={brand.alignButton}
+              onChange={(v) => set("alignButton", v)}
+              options={[
+                { v: "auto", label: "As built" },
+                { v: "left", label: "Left" },
+                { v: "center", label: "Centre" },
+              ]}
+            />
+          </Field>
+        </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" disabled={!brandDirty || brandPending} onClick={() => runBrand(() => saveEmailBrand(brand), () => setSavedBrand(JSON.stringify(brand)))}>
             {brandPending ? <Loader2 className="animate-spin" /> : null}
