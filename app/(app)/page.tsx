@@ -7,7 +7,8 @@ import { StatusPill } from "@/components/status"
 import { db } from "@/lib/db"
 import { requireUser } from "@/lib/dal"
 import { dayLong, fromDb, hoursLabel, toDb, today } from "@/lib/hours"
-import { periodNoun, rangeOf, sheetFor, totalsOf } from "@/lib/timesheets"
+import { loadSheet, periodNoun, rangeOf, sheetFor, totalsOf } from "@/lib/timesheets"
+import { syncSheetHolidays } from "@/lib/holidays"
 import { when } from "@/lib/email-html"
 import { daysOfRequest, leaveSpan } from "@/lib/leave"
 
@@ -16,7 +17,8 @@ export const metadata = { title: "Clock'd" }
 export default async function HomePage() {
   const me = await requireUser()
   const now = today()
-  const sheet = await sheetFor(me.id, now)
+  let sheet = await sheetFor(me.id, now)
+  if (await syncSheetHolidays(sheet.id)) sheet = (await loadSheet(sheet.id))!
   const start = sheet.periodStart
   const noun = periodNoun(sheet.periodDays)
   const t = await totalsOf(sheet)

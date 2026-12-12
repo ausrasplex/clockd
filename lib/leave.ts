@@ -6,6 +6,7 @@ import { getSettings } from "@/lib/settings"
 import { dayLong, fromDb, showHours, toDb } from "@/lib/hours"
 import { retotal, sheetFor } from "@/lib/timesheets"
 import { leaveTotal, type LeaveDay } from "@/lib/leave-days"
+import { holidayDates } from "@/lib/holidays"
 
 // Leave: a request (type, days and hours) is approved automatically or by an admin, depending on its type. Approved
 // leave goes onto the person's timesheets: each day gets the type and its hours, tagged and not counted as worked.
@@ -28,10 +29,17 @@ export function leaveSpan(days: LeaveDay[]) {
   return a === b ? f(a) : `${f(a)} – ${f(b)}`
 }
 
-/** Makes a request. Types that don't need an admin are approved (and on the timesheets) straight away. */
-export async function requestLeave(userId: string, typeId: string, days: LeaveDay[], note: string) {
+/**
+ * Makes a request. Types that don't need an admin are approved (and on the timesheets) straight away. Public holidays
+ * (for the person's state) are left out: the holiday's hours cover those days.
+ */
+export async function requestLeave(userId: string, typeId: string, asked: LeaveDay[], note: string) {
   const type = await db.leaveType.findUnique({ where: { id: typeId } })
   if (!type || !type.active) return { error: "Choose a type of leave." }
+  const holidays = await holidayDates(userId, asked[0].date, asked[asked.length - 1].date)
+  const days = asked.filter((d) => !holidays.has(d.date))
+  if (!days.length) return { error: "Those days are public holidays, so there's no leave to take." }
+  const holidaysLeftOut = asked.length - days.length
   const clash = await db.leaveRequest.findFirst({
     where: { userId, status: { in: ["PENDING", "APPROVED"] }, fromDate: { lte: toDb(days[days.length - 1].date) }, toDate: { gte: toDb(days[0].date) } },
     include: { type: true },
@@ -44,10 +52,10 @@ export async function requestLeave(userId: string, typeId: string, days: LeaveDa
   })
   if (type.autoApprove) {
     const skipped = await applyLeave(r.id)
-    return { ok: true as const, approved: true, skipped }
+    return { ok: true as const, approved: true, skipped, holidaysLeftOut }
   }
   await tellAdmins(r.id)
-  return { ok: true as const, approved: false, skipped: [] as string[] }
+  return { ok: true as const, approved: false, skipped: [] as string[], holidaysLeftOut }
 }
 
 /**

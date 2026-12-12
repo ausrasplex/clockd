@@ -21,6 +21,7 @@ export const daysOf = (sheet: Sheet): EditorSetup["days"] =>
     notes: d.notes,
     addons: d.addons,
     leave: d.leaveMin ? { type: d.leaveType?.name ?? "Leave", min: d.leaveMin, confirmed: d.leaveConfirmed } : undefined,
+    holiday: d.holidayName ? { name: d.holidayName, min: d.holidayMin } : undefined,
     entries: d.entries.map((e) => ({
       key: e.id,
       jobId: e.jobId,

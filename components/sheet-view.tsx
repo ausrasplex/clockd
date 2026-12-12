@@ -57,7 +57,7 @@ export function SheetView({ sheet, t }: { sheet: Sheet; t: WeekResult }) {
                       <span className="block font-bold">{r.job}</span>
                       {r.note ? <span className="block text-xs text-muted-foreground">{r.note}</span> : null}
                     </td>
-                    <td className="px-2 py-2.5 align-top whitespace-nowrap tabular-nums">{totals ? showHours(r.normalMin ?? 0) : `${showTime(r.start)} – ${showTime(r.finish)}`}</td>
+                    <td className="px-2 py-2.5 align-top whitespace-nowrap tabular-nums">{r.leave ? "Leave" : r.holiday && !totals ? "Holiday" : totals ? showHours(r.normalMin ?? 0) : `${showTime(r.start)} – ${showTime(r.finish)}`}</td>
                     <td className="px-2 py-2.5 align-top text-muted-foreground tabular-nums">
                       {totals ? (r.otMin ? showHours(r.otMin) : "–") : r.breakMin != null ? (r.breakMin ? `${r.breakMin}m` : "–") : ""}
                     </td>
@@ -99,7 +99,11 @@ export function SheetView({ sheet, t }: { sheet: Sheet; t: WeekResult }) {
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-sm font-bold">{r.job}</span>
                 <span className="text-xs text-muted-foreground tabular-nums">
-                  {totals
+                  {r.leave
+                    ? "Leave"
+                    : r.holiday
+                    ? "Public holiday · normal hours"
+                    : totals
                     ? `${showHours(r.normalMin ?? 0)} normal${r.otMin ? ` · ${showHours(r.otMin)} overtime` : ""}`
                     : `${showTime(r.start)} – ${showTime(r.finish)}${r.breakMin ? ` · ${r.breakMin} min break` : ""}`}
                 </span>

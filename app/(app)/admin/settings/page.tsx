@@ -6,6 +6,7 @@ import { addDays, fromDb, mondayOf, showHours, showTime, today } from "@/lib/hou
 import { getSettings } from "@/lib/settings"
 import { ReceiptPanels } from "./receipt-panels"
 import { LeavePanel } from "./leave-panel"
+import { HolidaysPanel } from "./holidays-panel"
 import { layoutFor } from "@/lib/pdf/layouts"
 import Link from "next/link"
 import { when } from "@/lib/email-html"
@@ -148,6 +149,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
           </ActionForm>
         </Panel>
         <LeavePanel s={s} />
+        <HolidaysPanel s={s} />
 
         <ReceiptPanels s={s} />
 

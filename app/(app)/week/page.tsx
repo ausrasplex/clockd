@@ -10,6 +10,7 @@ import { daysOf, editorSetup } from "@/lib/editor-data"
 import { addDays, dayLong, isDateStr, periodEnd, periodRange, today } from "@/lib/hours"
 import { getSettings } from "@/lib/settings"
 import { PLAN_AHEAD_DAYS, canWorkerEdit, isPlanned, loadSheet, periodNoun, periodOfSheet, sheetCovering, sheetFor } from "@/lib/timesheets"
+import { syncSheetHolidays } from "@/lib/holidays"
 import { confirmLeaveAction, dropLeaveDayAction, saveDayAction, sendSheetAction } from "./actions"
 
 export const metadata = { title: "This Week · Clock'd" }
@@ -22,7 +23,8 @@ export default async function WeekPage({ searchParams }: PageProps<"/week">) {
   const date = typeof sp.w === "string" && isDateStr(sp.w) ? sp.w : now
   if (date > addDays(now, PLAN_AHEAD_DAYS)) redirect("/week")
 
-  const sheet = await sheetFor(me.id, date)
+  let sheet = await sheetFor(me.id, date)
+  if (await syncSheetHolidays(sheet.id)) sheet = (await loadSheet(sheet.id))!
   const p = periodOfSheet(sheet)
   const noun = periodNoun(p.days)
   if (!canWorkerEdit(sheet)) redirect(`/timesheets/${sheet.id}`)
@@ -70,6 +72,7 @@ export default async function WeekPage({ searchParams }: PageProps<"/week">) {
       <PageBody className="max-w-[640px]">
         {sp.leave === "approved" ? <Notice>Leave added. Confirm it below when you&apos;re sure it&apos;s still on.</Notice> : null}
         {sp.leave === "asked" ? <Notice>Leave sent for approval. Once an admin approves it, it shows up on these days.</Notice> : null}
+        {sp.leave && sp.holidays ? <Notice>{holidayNote(String(sp.holidays))}</Notice> : null}
         {sheet.status === "SENT_BACK" && sheet.sendBackNote ? (
           <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm font-semibold text-danger">Sent back: “{sheet.sendBackNote}”</p>
         ) : null}
@@ -78,3 +81,5 @@ export default async function WeekPage({ searchParams }: PageProps<"/week">) {
     </>
   )
 }
+
+const holidayNote = (n: string) => `${n === "1" ? "1 day was a public holiday" : `${n} days were public holidays`}, so ${n === "1" ? "it's" : "they're"} not counted as leave.`

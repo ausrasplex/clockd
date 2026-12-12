@@ -37,6 +37,7 @@ export default async function LeavePage({ searchParams }: PageProps<"/leave">) {
       <PageBody>
         {sp.done === "approved" ? <Notice>Added. It&apos;s on your timesheets; confirm it in that week.{sp.skipped ? ` ${sp.skipped} day(s) were on a timesheet already sent.` : ""}</Notice> : null}
         {sp.done === "asked" ? <Notice>Sent for approval. You&apos;ll get an email when an admin decides.</Notice> : null}
+        {sp.holidays ? <Notice>{holidayNote(String(sp.holidays))}</Notice> : null}
         <Hero
           eyebrow="Your leave"
           title={next ? `Next: ${next.type.name}, ${leaveSpan(daysOfRequest(next))}` : pending.length ? "Waiting for approval" : "No leave coming up"}
@@ -108,3 +109,5 @@ export default async function LeavePage({ searchParams }: PageProps<"/leave">) {
     </>
   )
 }
+
+const holidayNote = (n: string) => `${n === "1" ? "1 day was a public holiday" : `${n} days were public holidays`}, so ${n === "1" ? "it's" : "they're"} not counted as leave.`

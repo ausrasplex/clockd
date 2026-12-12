@@ -275,7 +275,7 @@ function cell(field: Col["field"], r: RowData, m: Model): React.ReactNode {
       return e ? e.job : d.entries.map((x) => x.job).join(", ")
     case "description": {
       if (!d.entries.length) return d.addons.length && m.showNotes ? d.addons.join(", ") : ""
-      const lines = d.entries.map((x) => (hoursMode ? `${x.job}   ${fmtTime(x.start)} – ${fmtTime(x.finish)}` : `${x.job}   ${fmtHours(x.spanMin)}h`))
+      const lines = d.entries.map((x) => (hoursMode && !x.holiday ? `${x.job}   ${fmtTime(x.start)} – ${fmtTime(x.finish)}` : `${x.job}   ${fmtHours(x.spanMin)}h`))
       const extra = [d.breakMin ? `${showBreak(d.breakMin)} break` : "", ...(m.showNotes ? [...d.addons, d.notes] : [])].filter(Boolean).join(" · ")
       return [...lines, extra].filter(Boolean).join("\n")
     }
@@ -286,13 +286,13 @@ function cell(field: Col["field"], r: RowData, m: Model): React.ReactNode {
     case "finish":
       return e ? fmtTime(e.finish) : finishes.length ? fmtTime(Math.max(...finishes)) : ""
     case "time":
-      if (e) return hoursMode ? `${fmtTime(e.start)} – ${fmtTime(e.finish)}` : ""
+      if (e) return hoursMode && !e.holiday ? `${fmtTime(e.start)} – ${fmtTime(e.finish)}` : ""
       return starts.length && finishes.length ? `${fmtTime(Math.min(...starts))} – ${fmtTime(Math.max(...finishes))}` : ""
     case "break":
       return dayOnly && d.breakMin ? `${d.breakMin}m` : ""
     case "hours":
-      if (e) return fmtHours(d.entries.length > 1 ? e.spanMin : d.workedMin)
-      return d.entries.length ? fmtHours(d.workedMin) : ""
+      if (e) return fmtHours(e.holiday || d.entries.filter((x) => !x.holiday).length > 1 ? e.spanMin : d.workedMin)
+      return d.entries.length ? fmtHours(d.workedMin + d.holidayMin) : ""
     case "normal":
       return dayOnly && d.entries.length ? fmtHours(d.normalMin) : ""
     case "overtime":

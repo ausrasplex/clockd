@@ -1,18 +1,20 @@
 import "server-only"
 import { addDays, dateShort, dayShort, fromDb, periodDates, periodRange, periodWord, showHours, showTime, weekday, type WeekResult } from "@/lib/hours"
-import { addonLabel, endOf, periodOfSheet, type Sheet } from "@/lib/timesheets"
+import { HOLIDAY_WORKED, addonLabel, endOf, periodOfSheet, type Sheet } from "@/lib/timesheets"
 import { when } from "@/lib/email-html"
 import type { SettingsRow } from "@/lib/settings"
 
 // Everything a layout can show, worked out once from a timesheet: days, jobs, totals and the {placeholders}.
 
 /** spanMin: the job's own time; netMin: after the day's break (taken off the first job). */
-export type EntryVM = { job: string; start: number | null; finish: number | null; spanMin: number; netMin: number; normalMin: number | null; otMin: number | null; ot2Min: number | null }
+/** holiday: the day's public holiday, as a row of its own after the jobs (its hours are paid normal hours, not worked). */
+export type EntryVM = { job: string; start: number | null; finish: number | null; spanMin: number; netMin: number; normalMin: number | null; otMin: number | null; ot2Min: number | null; holiday?: true }
 export type DayVM = {
   date: string
   entries: EntryVM[]
   breakMin: number
   workedMin: number
+  holidayMin: number // public holiday hours (in normalMin, not in workedMin)
   normalMin: number
   otMin: number
   ot15Min: number
@@ -69,17 +71,26 @@ export function buildModel(sheet: Sheet, t: WeekResult, s: SettingsRow): Model {
       otMin: e.otMin,
       ot2Min: e.ot2Min,
     }))
+    const worked = entries.length
+    if (d?.holidayName) {
+      entries.push({ job: `Public Holiday · ${d.holidayName}`, start: null, finish: null, spanMin: d.holidayMin, netMin: d.holidayMin, normalMin: d.holidayMin, otMin: null, ot2Min: null, holiday: true })
+    }
     return {
       date,
       entries,
       breakMin: hoursMode && sheet.breaks ? (d?.breakMin ?? 0) : 0,
       workedMin: r?.workedMin ?? 0,
+      holidayMin: d?.holidayMin ?? 0,
       normalMin: r?.normalMin ?? 0,
       otMin: r?.otMin ?? 0,
       ot15Min: r?.ot15Min ?? 0,
       ot2Min: r?.ot2Min ?? 0,
       // leave travels with the add-ons, so every layout shows it: "Annual Leave 7.6h"
-      addons: [...(d?.addons ?? []).map(addonLabel), ...(d?.leaveMin ? [`${d.leaveType?.name ?? "Leave"} ${showHours(d.leaveMin)}h`] : [])],
+      addons: [
+        ...(d?.addons ?? []).map(addonLabel),
+        ...(d?.leaveMin ? [`${d.leaveType?.name ?? "Leave"} ${showHours(d.leaveMin)}h`] : []),
+        ...(d?.holidayName && worked ? [HOLIDAY_WORKED] : []),
+      ],
       notes: d?.notes ?? "",
     }
   })
@@ -89,6 +100,7 @@ export function buildModel(sheet: Sheet, t: WeekResult, s: SettingsRow): Model {
   for (const d of days) {
     let breakLeft = d.breakMin
     for (const e of d.entries) {
+      if (e.holiday) continue
       const take = Math.min(breakLeft, e.spanMin)
       breakLeft -= take
       e.netMin = e.spanMin - take
@@ -103,7 +115,7 @@ export function buildModel(sheet: Sheet, t: WeekResult, s: SettingsRow): Model {
 
   const weeks = Array.from({ length: Math.max(1, Math.round(p.days / 7)) }, (_, i) => {
     const wd = dates.slice(i * 7, i * 7 + 7)
-    return { n: i + 1, label: `Week ${i + 1} · ${periodRange({ start: wd[0], days: 7 })}`, dates: wd, totalMin: days.filter((d) => wd.includes(d.date)).reduce((x, d) => x + d.workedMin, 0) }
+    return { n: i + 1, label: `Week ${i + 1} · ${periodRange({ start: wd[0], days: 7 })}`, dates: wd, totalMin: days.filter((d) => wd.includes(d.date)).reduce((x, d) => x + d.workedMin + d.holidayMin, 0) }
   })
 
   const word = periodWord(p.days)
@@ -126,6 +138,7 @@ export function buildModel(sheet: Sheet, t: WeekResult, s: SettingsRow): Model {
     periodEndDay: dayShort(end).split(" ")[0],
     ending: `${p.days === 14 ? "fortnight ending" : "w/e"} ${dateShort(end, true)}`,
     leave: showHours(sheet.days.reduce((a, d) => a + d.leaveMin, 0)),
+    holidays: showHours(sheet.days.reduce((a, d) => a + d.holidayMin, 0)),
     sent: sheet.sentAt ? when(sheet.sentAt) : "not sent yet",
     amended: sheet.amendedAt ? when(sheet.amendedAt) : "",
     total: h(t.totalMin),
@@ -141,7 +154,7 @@ export function buildModel(sheet: Sheet, t: WeekResult, s: SettingsRow): Model {
             .filter((d) => d.otMin)
             .map((d) => `${dayShort(d.date).split(" ")[0]} ${showHours(d.otMin)}`)
             .join(" · ") || `None this ${word}`,
-    days: String(days.filter((d) => d.entries.length).length),
+    days: String(days.filter((d) => d.entries.some((e) => !e.holiday)).length),
     jobs: String(jobs.length),
     ref: `CK-${sheet.id.slice(-6).toUpperCase()}`,
   }

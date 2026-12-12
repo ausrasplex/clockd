@@ -8,6 +8,7 @@ import { requireAdmin } from "@/lib/dal"
 import { editorSetup } from "@/lib/editor-data"
 import { dateShort } from "@/lib/hours"
 import { endOf, loadSheet, periodNoun } from "@/lib/timesheets"
+import { syncSheetHolidays } from "@/lib/holidays"
 import { amendSheet } from "../../../actions"
 
 export const metadata = { title: "Edit timesheet · Clock'd" }
@@ -15,8 +16,9 @@ export const metadata = { title: "Edit timesheet · Clock'd" }
 export default async function EditSheetPage({ params }: PageProps<"/admin/timesheets/[id]/edit">) {
   await requireAdmin()
   const { id } = await params
-  const sheet = await loadSheet(id)
+  let sheet = await loadSheet(id)
   if (!sheet) notFound()
+  if (await syncSheetHolidays(sheet.id)) sheet = (await loadSheet(sheet.id))!
   const setup = await editorSetup(sheet)
   return (
     <>

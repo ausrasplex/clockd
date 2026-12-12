@@ -65,8 +65,11 @@ model User {
   leave          LeaveRequest[]
   leaveDecided   LeaveRequest[] @relation("LeaveDecidedBy")
 
-  /// Hours a leave day fills in for this person (part-timers); null: Settings' default
+  /// Hours a leave day fills in for this person (part-timers); null: Settings' default. Public holidays fill in the same.
   leaveDayMin Int?
+
+  /// The state whose public holidays this person gets (VIC, NSW …); null: Settings' default. Set by admins.
+  state String?
 
   @@map("user")
 }
@@ -232,6 +235,13 @@ model Settings {
   // leave
   leaveDayMin Int @default(456) // hours a leave day fills in by default (7.6h); people can have their own
 
+  // public holidays (lib/holidays.ts)
+  holidaysOn      Boolean   @default(true)
+  holidayState    String    @default("VIC") // people without their own state get this one's holidays
+  holidaysBuiltin Boolean   @default(true) // fill the list from the built-in calendar (date-holidays)
+  holidaySyncAt   DateTime? // the list was last refreshed from its sources
+  holidaySyncNote String    @default("")
+
   updatedAt DateTime @updatedAt
 }
 
@@ -249,6 +259,7 @@ model Timesheet {
   // worked out on every save, so lists and totals don't recalculate
   totalMin  Int @default(0)
   leaveMin  Int @default(0) // leave hours on this timesheet (not in totalMin)
+  holidayMin Int @default(0) // public holiday hours on this timesheet (in totalMin and normalMin)
   normalMin Int @default(0)
   otMin     Int @default(0)
   ot15Min   Int @default(0) // otMin split into time and a half …
@@ -289,6 +300,11 @@ model Day {
   leaveRequestId String?
   leaveRequest   LeaveRequest? @relation(fields: [leaveRequestId], references: [id], onDelete: SetNull)
   leaveConfirmed Boolean       @default(false) // the person said, in that week, they're still taking it
+
+  // a public holiday on this day, for this person's state: its name and the hours it fills in (counted as normal
+  // hours, so toward overtime limits). Jobs on the same day were worked on the holiday.
+  holidayName String @default("")
+  holidayMin  Int    @default(0)
 
   @@unique([timesheetId, date])
 }
@@ -453,4 +469,34 @@ model LeaveRequest {
   createdAt    DateTime    @default(now())
 
   @@index([userId, status])
+}
+
+/// A public holiday: a date and a name, for every state (states empty) or some. From the built-in calendar, an iCal
+/// source, or added by hand. Hidden ones are deleted by an admin and stay deleted when the sources refresh.
+model PublicHoliday {
+  id        String         @id @default(cuid())
+  date      DateTime       @db.Date
+  name      String
+  states    String[] // ["VIC"], or [] for every state
+  fullDay   Boolean        @default(true) // false: part of a day (e.g. from 7 pm): named on the day, no hours filled in
+  origin    String         @default("manual") // "builtin", "ical" or "manual"
+  sourceId  String?
+  source    HolidaySource? @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  hidden    Boolean        @default(false)
+  createdAt DateTime       @default(now())
+
+  @@unique([date, name])
+  @@index([date])
+}
+
+/// An iCal link (a Google Calendar's secret address, Outlook, a council .ics …) that public holidays are read from.
+model HolidaySource {
+  id        String          @id @default(cuid())
+  name      String
+  url       String
+  states    String[] // every holiday from it is for these states; [] = work the state out from each name (or every state)
+  syncAt    DateTime?
+  syncNote  String          @default("")
+  holidays  PublicHoliday[]
+  createdAt DateTime        @default(now())
 }

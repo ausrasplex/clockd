@@ -59,6 +59,7 @@ export function dayIns(sheet: Sheet): DayIn[] {
     date: fromDb(d.date),
     breakMin: d.breakMin,
     entries: d.entries.map((e) => ({ startMin: e.startMin, finishMin: e.finishMin, normalMin: e.normalMin, otMin: e.otMin, ot2Min: e.ot2Min })),
+    holidayMin: d.holidayMin,
   }))
 }
 
@@ -73,7 +74,8 @@ export async function retotal(id: string) {
   if (!sheet) return null
   const t = await totalsOf(sheet)
   const leaveMin = sheet.days.reduce((a, d) => a + d.leaveMin, 0)
-  await db.timesheet.update({ where: { id }, data: { totalMin: t.totalMin, normalMin: t.normalMin, otMin: t.otMin, ot15Min: t.ot15Min, ot2Min: t.ot2Min, leaveMin } })
+  const holidayMin = sheet.days.reduce((a, d) => a + d.holidayMin, 0)
+  await db.timesheet.update({ where: { id }, data: { totalMin: t.totalMin, normalMin: t.normalMin, otMin: t.otMin, ot15Min: t.ot15Min, ot2Min: t.ot2Min, leaveMin, holidayMin } })
   return t
 }
 
@@ -88,12 +90,12 @@ export type EntryInput = {
 }
 export type DayInput = { date: string; breakMin: number; notes: string; addons: string[]; entries: EntryInput[] }
 
-/** Replaces one day's jobs, break, notes and add-ons (its leave stays as it is). A day with nothing in it is removed. */
+/** Replaces one day's jobs, break, notes and add-ons (its leave and public holiday stay as they are). A day with nothing in it is removed. */
 export async function saveDay(sheetId: string, input: DayInput) {
   const empty = !input.entries.length && !input.notes && !input.addons.length
   await db.$transaction(async (tx) => {
     const existing = await tx.day.findUnique({ where: { timesheetId_date: { timesheetId: sheetId, date: toDb(input.date) } } })
-    if (empty && !existing?.leaveMin) {
+    if (empty && !existing?.leaveMin && !existing?.holidayName) {
       if (existing) await tx.day.delete({ where: { id: existing.id } })
       return
     }
@@ -130,7 +132,11 @@ export type SheetRow = {
   dayMin: number // the whole day's hours, after the break
   note: string
   leave?: boolean // a leave row: its hours are leave, not worked
+  holiday?: boolean // a public holiday row: its hours are paid normal hours, not worked
+  holidayWorked?: boolean // a job worked on a public holiday (flagged; penalty rates can come later)
 }
+
+export const HOLIDAY_WORKED = "Worked on a public holiday"
 
 export function rowsOf(sheet: Sheet): SheetRow[] {
   const rows: SheetRow[] = []
@@ -165,14 +171,33 @@ export function rowsOf(sheet: Sheet): SheetRow[] {
         ot2Min: e.ot2Min,
         hoursMin: split ? spans[i] : dayMin,
         dayMin,
-        note: [last ? d.notes : "", dayNote].filter(Boolean).join(" · "),
+        note: [i === 0 && d.holidayName ? HOLIDAY_WORKED : "", last ? d.notes : "", dayNote].filter(Boolean).join(" · "),
+        holidayWorked: !!d.holidayName || undefined,
       })
     })
+    // a public holiday: its own row with its paid hours (normal hours, in the totals)
+    if (d.holidayName) {
+      rows.push({
+        date,
+        first: !d.entries.length,
+        job: `Public Holiday · ${d.holidayName}`,
+        start: null,
+        finish: null,
+        breakMin: null,
+        normalMin: d.holidayMin,
+        otMin: null,
+        ot2Min: null,
+        hoursMin: d.holidayMin,
+        dayMin: d.holidayMin,
+        note: d.entries.length ? "" : d.notes,
+        holiday: true,
+      })
+    }
     // leave: its own row, so it's clear which hours are leave (they aren't in the worked totals)
     if (d.leaveMin > 0) {
       rows.push({
         date,
-        first: !d.entries.length,
+        first: !d.entries.length && !d.holidayName,
         job: d.leaveType?.name ?? "Leave",
         start: null,
         finish: null,
@@ -182,7 +207,7 @@ export function rowsOf(sheet: Sheet): SheetRow[] {
         ot2Min: null,
         hoursMin: d.leaveMin,
         dayMin: d.leaveMin,
-        note: d.entries.length ? "" : d.notes,
+        note: d.entries.length || d.holidayName ? "" : d.notes,
         leave: true,
       })
     }
@@ -204,7 +229,7 @@ export function weeksOf(sheet: Sheet, t: WeekResult) {
     return {
       n: i + 1,
       label: `Week ${i + 1} · ${periodRange({ start, days: 7 })}`,
-      totalMin: days.reduce((x, d) => x + d.workedMin, 0),
+      totalMin: days.reduce((x, d) => x + d.workedMin + d.holidayMin, 0),
       otMin: days.reduce((x, d) => x + d.otMin, 0),
       rows: rows.filter((r) => r.date >= start && r.date <= end),
     }

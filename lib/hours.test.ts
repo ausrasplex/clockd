@@ -175,3 +175,30 @@ test("split overtime in totals mode keeps what was typed", () => {
   )
   assert.deepEqual([r.totalMin, r.ot15Min, r.ot2Min, r.otMin], [660, 120, 60, 180])
 })
+
+test("public holiday hours count toward the weekly limit but aren't overtime themselves", () => {
+  const days: DayIn[] = [
+    { date: "2026-11-30", breakMin: 0, entries: [], holidayMin: 456 },
+    ...["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"].map((d) => day(d, [[6, 16]])), // 9.5h each
+  ]
+  const t = computeWeek("HOURS", days, rules, true)
+  assert.equal(t.totalMin, 4 * 570 + 456)
+  assert.equal(t.otMin, 456) // weekly: 38h + 7.6h holiday is 7.6h over (more than the daily 4 × 1.5h)
+  assert.equal(t.normalMin, t.totalMin - t.otMin)
+  assert.equal(t.days[0].otMin, 0) // the holiday itself stays normal
+  assert.equal(t.days[0].normalMin, 456)
+})
+
+test("working on a public holiday: the holiday counts toward the daily limit", () => {
+  const t = computeWeek("HOURS", [{ ...day("2026-12-25", [[7, 15]], 0), holidayMin: 456 }], { dailyMin: 480, weeklyMin: null, weekendAllOt: false }, true)
+  assert.equal(t.days[0].workedMin, 480)
+  assert.equal(t.days[0].otMin, 456)
+  assert.equal(t.totalMin, 936)
+})
+
+test("totals mode adds holiday hours to normal", () => {
+  const t = computeWeek("TOTALS", [{ date: "2026-12-25", breakMin: 0, entries: [], holidayMin: 456 }], rules, false)
+  assert.equal(t.normalMin, 456)
+  assert.equal(t.totalMin, 456)
+  assert.equal(t.otMin, 0)
+})
