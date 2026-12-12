@@ -35,9 +35,9 @@ export async function applyForLeave(_: AdminState, f: FormData): Promise<AdminSt
   const res = await requestLeave(me.id, str(f, "typeId"), days, str(f, "note"))
   if ("error" in res) return { error: res.error }
   done()
-  const q = new URLSearchParams({ done: res.approved ? "approved" : "asked", ...(res.skipped.length ? { skipped: String(res.skipped.length) } : {}) })
+  const q = new URLSearchParams({ done: res.approved ? "approved" : "asked", ...(res.skipped.length ? { skipped: String(res.skipped.length) } : {}), ...(res.holidaysLeftOut ? { holidays: String(res.holidaysLeftOut) } : {}) })
   // applied from a week's Leave button: back to that week, which now shows it (or says it's waiting)
-  if (str(f, "back") === "week") redirect(`/week?w=${from}&leave=${res.approved ? "approved" : "asked"}`)
+  if (str(f, "back") === "week") redirect(`/week?w=${from}&leave=${res.approved ? "approved" : "asked"}${res.holidaysLeftOut ? `&holidays=${res.holidaysLeftOut}` : ""}`)
   redirect(`/leave?${q}`)
 }
 

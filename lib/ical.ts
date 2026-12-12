@@ -4,6 +4,7 @@ import { addDays, fromDb, hoursLabel, periodEnd, periodRange, today, toDb, zoned
 import { appUrl } from "@/lib/mail"
 import { getSettings, periodOf, type SettingsRow } from "@/lib/settings"
 import { periodNoun, periodOfSheet } from "@/lib/timesheets"
+import { holidaysIn, stateOf } from "@/lib/holidays"
 
 // The calendar link (RFC 5545). Each person subscribes to /api/ical/<token>.ics in their calendar app and gets a
 // "Timesheet due" event, with an alert, for each of their periods; once sent it reads "Timesheet sent ✓". Admins
@@ -44,15 +45,19 @@ function fold(line: string) {
   return out.join("\r\n ")
 }
 
-type Event = { uid: string; start: Date; minutes: number; summary: string; description: string; url: string; alarmMin: number | null }
+/** allDay: a whole-day event on this date (a public holiday) instead of start and minutes. */
+type Event = { uid: string; start: Date; minutes: number; summary: string; description: string; url: string; alarmMin: number | null; allDay?: string }
+
+const icsDay = (d: string) => d.replace(/-/g, "")
 
 function vevent(e: Event, now: Date) {
   const lines = [
     "BEGIN:VEVENT",
     `UID:${e.uid}`,
     `DTSTAMP:${stamp(now)}`,
-    `DTSTART:${stamp(e.start)}`,
-    `DTEND:${stamp(new Date(e.start.getTime() + e.minutes * 60_000))}`,
+    ...(e.allDay
+      ? [`DTSTART;VALUE=DATE:${icsDay(e.allDay)}`, `DTEND;VALUE=DATE:${icsDay(addDays(e.allDay, 1))}`]
+      : [`DTSTART:${stamp(e.start)}`, `DTEND:${stamp(new Date(e.start.getTime() + e.minutes * 60_000))}`]),
     `SUMMARY:${text(e.summary)}`,
     `DESCRIPTION:${text(e.description)}`,
     `URL:${e.url}`,
@@ -114,6 +119,14 @@ export async function feedFor(user: { id: string; name: string; role: "ADMIN" | 
       alarmMin: s.remindMin,
     }
   })
+
+  // their state's public holidays, as all-day events
+  if (s.holidaysOn) {
+    const holidays = await holidaysIn(await stateOf(user.id, s), from, addDays(day, 366))
+    for (const [date, h] of holidays) {
+      events.push({ uid: `holiday-${date}-${user.id}@clockd`, start: new Date(0), minutes: 0, summary: `Public holiday: ${h.name}`, description: h.fullDay ? "Public holiday." : "Public holiday (part of the day).", url: `${base}/week?w=${date}`, alarmMin: null, allDay: date })
+    }
+  }
 
   if (user.role === "ADMIN") events.push(...(await adminEvents(s, from, to, base)))
 

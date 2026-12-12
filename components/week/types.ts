@@ -17,7 +17,9 @@ export type EntryState = {
 
 /** Leave on a day, from an approved request. Read-only in the editor: changed with Confirm or Not Taking It. */
 export type DayLeave = { type: string; min: number; confirmed: boolean }
-export type DayState = { date: string; breakMin: number; notes: string; addons: string[]; entries: EntryState[]; leave?: DayLeave }
+/** A public holiday on a day (for the person's state). Read-only: it comes from Settings › Public Holidays. */
+export type DayHoliday = { name: string; min: number }
+export type DayState = { date: string; breakMin: number; notes: string; addons: string[]; entries: EntryState[]; leave?: DayLeave; holiday?: DayHoliday }
 
 export type EditorSetup = {
   sheetId: string

@@ -57,6 +57,7 @@ export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: Ema
   const dim = k.kind === "ignore" ? "opacity:0.55;" : ""
   const rows = rowsOf(sheet)
   const leaveMin = rows.filter((r) => r.leave).reduce((a, r) => a + r.hoursMin, 0)
+  const holidayMin = rows.filter((r) => r.holiday).reduce((a, r) => a + r.hoursMin, 0)
   const addons = addonsOf(sheet)
   const otByDay = new Map(t.days.map((d) => [d.date, d.otMin]))
   const otLine = opts.split
@@ -97,13 +98,13 @@ export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: Ema
       const newDay = r.date !== lastDate
       lastDate = r.date
       const border = newDay ? `border-top:1px solid ${C.line};` : ""
-      const a = r.leave ? "Leave" : totals ? showHours(r.normalMin ?? 0) : `${showTime(r.start)} – ${showTime(r.finish)}`
-      const b = r.leave ? "" : totals ? (r.otMin ? showHours(r.otMin) : "–") : r.breakMin != null ? (r.breakMin ? `${r.breakMin}m` : "–") : ""
+      const a = r.leave ? "Leave" : r.holiday && !totals ? "Holiday" : totals ? showHours(r.normalMin ?? 0) : `${showTime(r.start)} – ${showTime(r.finish)}`
+      const b = r.leave || r.holiday ? "" : totals ? (r.otMin ? showHours(r.otMin) : "–") : r.breakMin != null ? (r.breakMin ? `${r.breakMin}m` : "–") : ""
       const dayOt = otByDay.get(r.date) ?? 0
       const note = [r.note, !totals && isLastOfDay(rs, r) && dayOt ? `${showHours(dayOt)}h overtime` : ""].filter(Boolean).join(" · ")
       return `<tr>
         <td valign="top" style="${border}padding:9px 8px 9px 0;font-weight:800;white-space:nowrap;">${newDay ? dayShort(r.date) : ""}</td>
-        <td valign="top" style="${border}padding:9px 8px;"><div style="font-weight:700;">${esc(r.job)}${r.leave ? ` <span style="font-size:11px;font-weight:700;background:${C.a1};border-radius:999px;padding:1px 7px;">LEAVE</span>` : ""}</div>${note ? `<div style="font-size:12px;color:${C.muted};">${esc(note)}</div>` : ""}</td>
+        <td valign="top" style="${border}padding:9px 8px;"><div style="font-weight:700;">${esc(r.job)}${r.leave ? ` <span style="font-size:11px;font-weight:700;background:${C.a1};border-radius:999px;padding:1px 7px;">LEAVE</span>` : ""}${r.holiday ? ` <span style="font-size:11px;font-weight:700;background:${C.peach};border-radius:999px;padding:1px 7px;">HOLIDAY</span>` : ""}</div>${note ? `<div style="font-size:12px;color:${C.muted};">${esc(note)}</div>` : ""}</td>
         <td valign="top" style="${border}padding:9px 8px;white-space:nowrap;">${a}</td>
         <td valign="top" style="${border}padding:9px 8px;color:${C.muted};white-space:nowrap;">${b}</td>
         <td valign="top" align="right" style="${border}padding:9px 0 9px 8px;font-weight:800;">${showHours(r.hoursMin)}</td>
@@ -132,7 +133,7 @@ export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: Ema
     <div style="font-size:26px;font-weight:800;letter-spacing:-0.02em;padding:4px 0;${ta(L.align.heading)}">${esc(sheet.user.name)}</div>
     <div style="font-size:13px;color:${L.accentMuted};padding-bottom:16px;${ta(L.align.heading)}">Sent ${sheet.sentAt ? when(sheet.sentAt) : when(new Date())}${sheet.amendedAt ? ` · amended ${when(sheet.amendedAt)}` : ""}</div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 -4px;"><tr>
-      ${tile(L.tiles[0], "Total hours", hoursLabel(t.totalMin), leaveMin ? `Plus ${showHours(leaveMin)}h leave` : "")}
+      ${tile(L.tiles[0], "Total hours", hoursLabel(t.totalMin), [holidayMin ? `Incl. ${showHours(holidayMin)}h public holiday` : "", leaveMin ? `Plus ${showHours(leaveMin)}h leave` : ""].filter(Boolean).join(" · "))}
       ${tile(L.tiles[1], "Days worked", String(daysWorked(sheet)))}
       ${tile(L.tiles[2], "Overtime", hoursLabel(t.otMin), otLine)}
     </tr></table></div></td></tr>
@@ -158,7 +159,7 @@ export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: Ema
 
 /** The day's last work row (leave rows don't carry the day's overtime note). */
 function isLastOfDay(rows: ReturnType<typeof rowsOf>, r: ReturnType<typeof rowsOf>[number]) {
-  const same = rows.filter((x) => x.date === r.date && !x.leave)
+  const same = rows.filter((x) => x.date === r.date && !x.leave && !x.holiday)
   return same[same.length - 1] === r
 }
 
@@ -174,7 +175,7 @@ function textOf(sheet: Sheet, t: WeekResult, k: EmailKind, rows: ReturnType<type
   if (k.kind === "amended") lines.push(`AMENDED BY ADMIN. ${k.changes.join("; ")}${k.reason ? ` Reason: ${k.reason}` : ""}`, "")
   if (k.kind === "ignore") lines.push(`PLEASE IGNORE: sent back to ${sheet.user.name} for changes. A corrected one will follow.`, "")
   for (const r of rows) {
-    const a = sheet.mode === "TOTALS" ? `${showHours(r.normalMin ?? 0)} normal, ${showHours(r.otMin ?? 0)} OT` : `${showTime(r.start)}–${showTime(r.finish)}${r.breakMin ? `, ${showBreak(r.breakMin)} break` : ""}`
+    const a = r.leave ? "leave" : r.holiday ? "public holiday" : sheet.mode === "TOTALS" ? `${showHours(r.normalMin ?? 0)} normal, ${showHours(r.otMin ?? 0)} OT` : `${showTime(r.start)}–${showTime(r.finish)}${r.breakMin ? `, ${showBreak(r.breakMin)} break` : ""}`
     lines.push(`${r.first ? dayShort(r.date).padEnd(7) : "       "} ${r.job} · ${a} · ${showHours(r.hoursMin)}h`)
   }
   lines.push("", `Total ${hoursLabel(t.totalMin)} (normal ${hoursLabel(t.normalMin)}, overtime ${hoursLabel(t.otMin)})`)

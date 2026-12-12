@@ -7,6 +7,7 @@ import { checkDay, jobOptions } from "@/lib/editor-data"
 import { emailSheet } from "@/lib/send"
 import { confirmLeave, dropLeaveDay } from "@/lib/leave"
 import { canWorkerEdit, isPlanned, loadSheet, logHistory, periodNoun, saveDay, sheetDates } from "@/lib/timesheets"
+import { syncSheetHolidays } from "@/lib/holidays"
 import { today } from "@/lib/hours"
 import type { DayState } from "@/components/week/types"
 
@@ -26,10 +27,13 @@ export async function saveDayAction(sheetId: string, day: DayState) {
 /** Send: locks the timesheet and emails it to payroll. */
 export async function sendSheetAction(sheetId: string) {
   const me = await requireUser()
-  const sheet = await loadSheet(sheetId)
-  if (!sheet || sheet.userId !== me.id) return { error: "That timesheet isn't yours." }
-  if (!canWorkerEdit(sheet)) return { error: "This timesheet has already been sent." }
-  if (!sheet.days.some((d) => d.entries.length || d.leaveMin)) return { error: "Add some hours before sending." }
+  const mine = await loadSheet(sheetId)
+  if (!mine || mine.userId !== me.id) return { error: "That timesheet isn't yours." }
+  if (!canWorkerEdit(mine)) return { error: "This timesheet has already been sent." }
+  // public holidays up to date first (a change to the list, or their state, since the page opened)
+  await syncSheetHolidays(sheetId)
+  const sheet = (await loadSheet(sheetId))!
+  if (!sheet.days.some((d) => d.entries.length || d.leaveMin || d.holidayMin)) return { error: "Add some hours before sending." }
   const unconfirmed = sheet.days.filter((d) => d.leaveMin && !d.leaveConfirmed)
   if (unconfirmed.length) return { error: `Confirm your leave this ${periodNoun(sheet.periodDays).toLowerCase()} first (or say which days you're not taking).` }
   if (isPlanned(sheet, today())) return { error: `This ${periodNoun(sheet.periodDays).toLowerCase()} hasn't started yet. It can be sent once it starts.` }

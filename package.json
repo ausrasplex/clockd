@@ -24,6 +24,7 @@
     "better-auth": "^1.7.25",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "date-holidays": "^3.40.1",
     "dotenv": "^18.0.10",
     "heic-convert": "^2.1.0",
     "lucide-react": "^1.73.0",

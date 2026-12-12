@@ -6,7 +6,8 @@ export type Mode = "HOURS" | "TOTALS"
 
 /** A job's hours. HOURS mode: start and finish. TOTALS mode: normal and overtime (with split overtime, otMin is 1.5× and ot2Min 2×). */
 export type EntryIn = { startMin?: number | null; finishMin?: number | null; normalMin?: number | null; otMin?: number | null; ot2Min?: number | null }
-export type DayIn = { date: string; breakMin: number; entries: EntryIn[] }
+/** holidayMin: a public holiday's paid hours that day. They're normal hours that count toward the overtime limits, but never become overtime themselves. */
+export type DayIn = { date: string; breakMin: number; entries: EntryIn[]; holidayMin?: number }
 
 export type Rules = {
   dailyMin: number | null // overtime after this many minutes in a day
@@ -17,8 +18,9 @@ export type Rules = {
   split?: { tier1Min: number; sundayDouble: boolean } | null
 }
 
-/** otMin is all overtime; ot15Min and ot2Min are its split (with split overtime off, it's all in ot15Min). */
-export type DayResult = { date: string; workedMin: number; normalMin: number; otMin: number; ot15Min: number; ot2Min: number }
+/** otMin is all overtime; ot15Min and ot2Min are its split (with split overtime off, it's all in ot15Min). normalMin includes holidayMin. */
+export type DayResult = { date: string; workedMin: number; holidayMin: number; normalMin: number; otMin: number; ot15Min: number; ot2Min: number }
+/** totalMin is worked plus public holiday hours. */
 export type WeekResult = { days: DayResult[]; totalMin: number; normalMin: number; otMin: number; ot15Min: number; ot2Min: number }
 
 // ---------- dates ----------
@@ -218,18 +220,19 @@ export function computePeriod(mode: Mode, days: DayIn[], rules: Rules, breaks: b
       const normalMin = d.entries.reduce((t, e) => t + (e.normalMin ?? 0), 0)
       const ot15Min = d.entries.reduce((t, e) => t + (e.otMin ?? 0), 0)
       const ot2Min = rules.split ? d.entries.reduce((t, e) => t + (e.ot2Min ?? 0), 0) : 0
-      return { date: d.date, workedMin: normalMin + ot15Min + ot2Min, normalMin, otMin: ot15Min + ot2Min, ot15Min, ot2Min }
+      const holidayMin = d.holidayMin ?? 0
+      return { date: d.date, workedMin: normalMin + ot15Min + ot2Min, holidayMin, normalMin: normalMin + holidayMin, otMin: ot15Min + ot2Min, ot15Min, ot2Min }
     })
     return sum(out)
   }
 
-  const worked = sorted.map((d) => ({ date: d.date, workedMin: dayWorked(d, breaks) }))
+  const worked = sorted.map((d) => ({ date: d.date, workedMin: dayWorked(d, breaks), holidayMin: d.holidayMin ?? 0 }))
   const weekendOt = (d: { date: string; workedMin: number }) => (rules.weekendAllOt && isWeekend(d.date) ? d.workedMin : 0)
   const base = () => worked.map((d) => ({ ...d, otMin: weekendOt(d) }))
 
   /** Overtime past a limit across a group of days, counted from the last day back. */
   function overLimit(out: ReturnType<typeof base>, idx: number[], limit: number) {
-    const ordinary = idx.reduce((t, i) => t + (out[i].otMin ? 0 : out[i].workedMin), 0)
+    const ordinary = idx.reduce((t, i) => t + (out[i].otMin ? 0 : out[i].workedMin) + out[i].holidayMin, 0)
     let left = Math.max(0, ordinary - limit)
     for (let k = idx.length - 1; k >= 0 && left > 0; k--) {
       const d = out[idx[k]]
@@ -243,7 +246,7 @@ export function computePeriod(mode: Mode, days: DayIn[], rules: Rules, breaks: b
 
   const options: ReturnType<typeof base>[] = []
   if (rules.dailyMin != null) {
-    options.push(worked.map((d) => ({ ...d, otMin: weekendOt(d) || Math.max(0, d.workedMin - rules.dailyMin!) })))
+    options.push(worked.map((d) => ({ ...d, otMin: weekendOt(d) || Math.min(d.workedMin, Math.max(0, d.workedMin + d.holidayMin - rules.dailyMin!)) })))
   }
   if (rules.weeklyMin != null) {
     const out = base()
@@ -269,7 +272,7 @@ export function computePeriod(mode: Mode, days: DayIn[], rules: Rules, breaks: b
           ot2Min = Math.max(0, otMin - rules.split.tier1Min)
         }
       }
-      return { date: d.date, workedMin: d.workedMin, normalMin: d.workedMin - otMin, otMin, ot15Min: otMin - ot2Min, ot2Min }
+      return { date: d.date, workedMin: d.workedMin, holidayMin: d.holidayMin, normalMin: d.workedMin - otMin + d.holidayMin, otMin, ot15Min: otMin - ot2Min, ot2Min }
     })
   )
 }
@@ -278,7 +281,7 @@ export function computePeriod(mode: Mode, days: DayIn[], rules: Rules, breaks: b
 function sum(days: DayResult[]): WeekResult {
   return {
     days,
-    totalMin: days.reduce((t, d) => t + d.workedMin, 0),
+    totalMin: days.reduce((t, d) => t + d.workedMin + d.holidayMin, 0),
     normalMin: days.reduce((t, d) => t + d.normalMin, 0),
     otMin: days.reduce((t, d) => t + d.otMin, 0),
     ot15Min: days.reduce((t, d) => t + d.ot15Min, 0),

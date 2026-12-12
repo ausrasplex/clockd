@@ -62,6 +62,7 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
         otMin: parseHours(e.ot) ?? 0,
         ot2Min: parseHours(e.ot2) ?? 0,
       })),
+      holidayMin: d.holiday?.min ?? 0,
     }))
     return computePeriod(setup.mode, ins, setup.rules, setup.breaks)
   }, [days, setup.mode, setup.rules, setup.breaks])
@@ -110,7 +111,7 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
     const byDate = new Map(prev.days.map((d) => [d.date, d]))
     let n = 0
     for (const date of dates) {
-      if (days[date]?.entries.length || days[date]?.addons.length || days[date]?.leave) continue
+      if (days[date]?.entries.length || days[date]?.addons.length || days[date]?.leave || days[date]?.holiday?.min) continue
       let src = addDays(date, -prev.periodDays)
       while (src >= setup.periodStart) src = addDays(src, -prev.periodDays) // a fortnight after a week: both weeks copy it
       const from = byDate.get(src)
@@ -124,6 +125,8 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
   const leaveDates = dates.filter((d) => days[d]?.leave)
   const leaveMin = leaveDates.reduce((t, d) => t + (days[d]?.leave?.min ?? 0), 0)
   const leaveToConfirm = leaveDates.filter((d) => !days[d]?.leave?.confirmed)
+  const holidayDates = dates.filter((d) => days[d]?.holiday)
+  const holidayMin = holidayDates.reduce((t, d) => t + (days[d]?.holiday?.min ?? 0), 0)
 
   function doConfirmLeave() {
     if (!confirmLeave) return
@@ -164,7 +167,7 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
   const filled = dates.filter((d) => days[d]?.entries.length)
 
   /** Hours in the week starting on this Monday (a fortnight's Week 1 or Week 2). */
-  const weekTotal = (monday: string) => totals.days.filter((d) => d.date >= monday && d.date <= addDays(monday, 6)).reduce((x, d) => x + d.workedMin, 0)
+  const weekTotal = (monday: string) => totals.days.filter((d) => d.date >= monday && d.date <= addDays(monday, 6)).reduce((x, d) => x + d.workedMin + d.holidayMin, 0)
 
   function renderDay(date: string) {
     const d = days[date]
@@ -203,8 +206,27 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
                 + {d.leave.type} {showHours(d.leave.min)}h{d.leave.confirmed ? "" : " · to confirm"}
               </span>
             ) : null}
+            {d.holiday ? (
+              <span className="mt-0.5 self-start rounded-full bg-t2 px-2 py-0.5 text-[11px] font-bold text-on-a">
+                Worked on a public holiday · {d.holiday.name}
+                {d.holiday.min ? ` (+ ${showHours(d.holiday.min)}h)` : ""}
+              </span>
+            ) : null}
           </span>
           <span className="text-[15px] font-extrabold tabular-nums">{hoursLabel(t?.workedMin ?? 0)}</span>
+        </button>
+      )
+    }
+    if (d?.holiday && !d.entries.length) {
+      // a public holiday (for their state): its hours fill in; tapping it adds hours worked on the day
+      return (
+        <button key={date} type="button" onClick={() => startDay(date)} className="lift flex cursor-pointer items-center gap-3 rounded-xl bg-t2 px-3.5 py-3 text-left">
+          <DateBadge date={date} />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-[15px] font-bold">{d.holiday.name}</span>
+            <span className="truncate text-xs text-muted-foreground">Public holiday{d.leave ? ` · ${d.leave.type} ${showHours(d.leave.min)}h` : ""} · tap if you worked</span>
+          </span>
+          <span className="text-[15px] font-extrabold tabular-nums">{d.holiday.min ? hoursLabel(d.holiday.min) : "–"}</span>
         </button>
       )
     }
@@ -277,7 +299,7 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
     sendTo,
     send,
     waiting: saving === "saving",
-    disabled: !filled.length && !leaveDates.length,
+    disabled: !filled.length && !leaveDates.length && !holidayMin,
     word,
     opensOn: setup.planned?.startsOn,
     held: leaveToConfirm.length ? "Confirm your leave above first" : undefined,
@@ -343,7 +365,7 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
         </div>
         <div className="-mt-2 flex items-center justify-between gap-3">
           <span className="text-xs text-muted-foreground">
-            {filled.length} {filled.length === 1 ? "day" : "days"} · {showHours(totals.otMin)}h overtime{leaveMin ? ` · ${showHours(leaveMin)}h leave` : ""}
+            {filled.length} {filled.length === 1 ? "day" : "days"} · {showHours(totals.otMin)}h overtime{holidayMin ? ` · ${showHours(holidayMin)}h public holiday` : ""}{leaveMin ? ` · ${showHours(leaveMin)}h leave` : ""}
           </span>
           {saveDay ? (
             <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground" aria-live="polite">
@@ -603,6 +625,11 @@ function DayEditor({
       </div>
 
       <OverNotice worked={total} usual={setup.dayNoticeMin} />
+      {day.holiday ? (
+        <p className="rounded-xl bg-t2 px-3.5 py-2.5 text-[13px] leading-snug font-semibold text-on-a">
+          {day.holiday.name} is a public holiday{day.holiday.min ? ` (${showHours(day.holiday.min)}h filled in)` : ""}. Hours you add here are marked as worked on a public holiday.
+        </p>
+      ) : null}
 
       {day.entries.map((e, i) => (
         <div key={e.key} className="flex flex-col gap-2.5 rounded-xl bg-surface2 p-3">

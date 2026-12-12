@@ -15,7 +15,7 @@ const cell = (v: string | number) => {
 export function csvOf(sheet: Sheet, t: WeekResult, split = false) {
   const otByDay = new Map(t.days.map((d) => [d.date, d]))
   const addons = addonsOf(sheet)
-  const head = ["Person", "Email", "Period ending", "Date", "Job", "Start", "Finish", "Break (min)", "Job hours", "Normal hours", "Overtime hours", "Day total", "Day overtime", ...(split ? ["Day overtime 1.5×", "Day overtime 2×"] : []), "Add-ons", "Notes", "Leave hours"]
+  const head = ["Person", "Email", "Period ending", "Date", "Job", "Start", "Finish", "Break (min)", "Job hours", "Normal hours", "Overtime hours", "Day total", "Day overtime", ...(split ? ["Day overtime 1.5×", "Day overtime 2×"] : []), "Add-ons", "Notes", "Leave hours", "Public holiday hours", "Worked on public holiday"]
   const lines = [head]
   for (const r of rowsOf(sheet)) {
     lines.push([
@@ -36,9 +36,12 @@ export function csvOf(sheet: Sheet, t: WeekResult, split = false) {
       r.first ? addons.filter((a) => a.date === r.date).map((a) => a.addon).join(" ") : "",
       r.note,
       r.leave ? showHours(r.hoursMin) : "",
+      r.holiday ? showHours(r.hoursMin) : "",
+      r.holidayWorked ? "Yes" : "",
     ])
   }
   const leaveMin = rowsOf(sheet).filter((r) => r.leave).reduce((a, r) => a + r.hoursMin, 0)
-  lines.push(["Total", "", "", "", "", "", "", "", "", showHours(t.normalMin), showHours(t.otMin), showHours(t.totalMin), showHours(t.otMin), ...(split ? [showHours(t.ot15Min), showHours(t.ot2Min)] : []), "", "", leaveMin ? showHours(leaveMin) : ""])
+  const holidayMin = rowsOf(sheet).filter((r) => r.holiday).reduce((a, r) => a + r.hoursMin, 0)
+  lines.push(["Total", "", "", "", "", "", "", "", "", showHours(t.normalMin), showHours(t.otMin), showHours(t.totalMin), showHours(t.otMin), ...(split ? [showHours(t.ot15Min), showHours(t.ot2Min)] : []), "", "", leaveMin ? showHours(leaveMin) : "", holidayMin ? showHours(holidayMin) : "", ""])
   return lines.map((l) => l.map(cell).join(",")).join("\r\n") + "\r\n"
 }
