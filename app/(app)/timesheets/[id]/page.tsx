@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { PageBody, PageHeader } from "@/components/shell/page-header"
 import { HistoryList, SheetView } from "@/components/sheet-view"
 import { StatusPill } from "@/components/status"
+import { BackLink } from "../../receipts/back-link"
 import { db } from "@/lib/db"
 import { requireUser } from "@/lib/dal"
 import { fromDb, hoursLabel } from "@/lib/hours"
@@ -28,7 +29,11 @@ export default async function TimesheetPage({ params, searchParams }: PageProps<
 
   return (
     <>
-      <PageHeader title={`${noun} of ${rangeOf(sheet)}`} actions={<StatusPill sheet={sheet} />} />
+      <PageHeader
+        back={mine ? <BackLink href="/timesheets" label="Back to My Timesheets" /> : <BackLink href="/admin" label="Back to All Timesheets" />}
+        title={`${noun} of ${rangeOf(sheet)}`}
+        actions={<StatusPill sheet={sheet} />}
+      />
       <PageBody className="max-w-[760px]">
         {sp.sent && sheet.status === "SENT" ? (
           sheet.emailStatus === "FAILED" ? (
