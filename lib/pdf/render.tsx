@@ -5,7 +5,7 @@ import { Document, Font, Image, Page, StyleSheet, Text, View, renderToBuffer } f
 import type { Style } from "@react-pdf/stylesheet"
 import { dayShort, showBreak } from "@/lib/hours"
 import type { Block, Column, LayoutSpec, Line, Stat } from "./spec"
-import { fill, fmtHours, fmtTime, weekdayName, type DayVM, type Model } from "./model"
+import { fill, fmtHours, fmtTime, notWorked, weekdayName, type DayVM, type Model } from "./model"
 
 // Draws a layout (lib/pdf/spec.ts) for a timesheet (lib/pdf/model.ts). Each block type has one function below;
 // a new block type means a new entry in spec.ts and a function here.
@@ -275,7 +275,7 @@ function cell(field: Col["field"], r: RowData, m: Model): React.ReactNode {
       return e ? e.job : d.entries.map((x) => x.job).join(", ")
     case "description": {
       if (!d.entries.length) return d.addons.length && m.showNotes ? d.addons.join(", ") : ""
-      const lines = d.entries.map((x) => (hoursMode && !x.holiday ? `${x.job}   ${fmtTime(x.start)} – ${fmtTime(x.finish)}` : `${x.job}   ${fmtHours(x.spanMin)}h`))
+      const lines = d.entries.map((x) => (hoursMode && !notWorked(x) ? `${x.job}   ${fmtTime(x.start)} – ${fmtTime(x.finish)}` : `${x.job}   ${fmtHours(x.spanMin)}h`))
       const extra = [d.breakMin ? `${showBreak(d.breakMin)} break` : "", ...(m.showNotes ? [...d.addons, d.notes] : [])].filter(Boolean).join(" · ")
       return [...lines, extra].filter(Boolean).join("\n")
     }
@@ -286,13 +286,13 @@ function cell(field: Col["field"], r: RowData, m: Model): React.ReactNode {
     case "finish":
       return e ? fmtTime(e.finish) : finishes.length ? fmtTime(Math.max(...finishes)) : ""
     case "time":
-      if (e) return hoursMode && !e.holiday ? `${fmtTime(e.start)} – ${fmtTime(e.finish)}` : ""
+      if (e) return hoursMode && !notWorked(e) ? `${fmtTime(e.start)} – ${fmtTime(e.finish)}` : ""
       return starts.length && finishes.length ? `${fmtTime(Math.min(...starts))} – ${fmtTime(Math.max(...finishes))}` : ""
     case "break":
       return dayOnly && d.breakMin ? `${d.breakMin}m` : ""
     case "hours":
-      if (e) return fmtHours(e.holiday || d.entries.filter((x) => !x.holiday).length > 1 ? e.spanMin : d.workedMin)
-      return d.entries.length ? fmtHours(d.workedMin + d.holidayMin) : ""
+      if (e) return fmtHours(notWorked(e) || d.entries.filter((x) => !notWorked(x)).length > 1 ? e.spanMin : d.workedMin)
+      return d.entries.length ? fmtHours(d.workedMin + d.holidayMin + d.leaveMin) : ""
     case "normal":
       return dayOnly && d.entries.length ? fmtHours(d.normalMin) : ""
     case "overtime":
@@ -466,7 +466,7 @@ const TONES = ["#e6e0fd", "#fde8d0", "#f3fcc5"]
 
 function JobSummary({ b, ctx, gap }: { b: Extract<Block, { type: "jobSummary" }>; ctx: Ctx; gap: number }) {
   const { m } = ctx
-  const total = m.t.totalMin || 1
+  const total = m.workedMin || 1
   const narrow = m.dates.length > 7
   return (
     <View style={{ marginBottom: gap }}>
@@ -515,7 +515,7 @@ function JobSummary({ b, ctx, gap }: { b: Extract<Block, { type: "jobSummary" }>
                 {d.workedMin ? fmtHours(d.workedMin) : "–"}
               </Text>
             ))}
-            <Text style={{ width: 40, textAlign: "right" }}>{fmtHours(m.t.totalMin)}</Text>
+            <Text style={{ width: 40, textAlign: "right" }}>{fmtHours(m.workedMin)}</Text>
           </View>
         </View>
       ) : null}
