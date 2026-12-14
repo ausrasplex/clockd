@@ -3,8 +3,8 @@ import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { db } from "@/lib/db"
 import { requireAdmin } from "@/lib/dal"
 import { addJob, archiveJob, deleteJob, editJob } from "../actions"
-import { EditJob } from "./edit-job"
-import { ActionButton, ActionForm, SubmitButton } from "../forms"
+import { JobMenu } from "./job-menu"
+import { ActionForm, SubmitButton } from "../forms"
 
 export const metadata = { title: "Jobs & Sites · Clock'd" }
 
@@ -37,15 +37,15 @@ export default async function JobsPage() {
                       {j.archivedAt ? " · hidden from the list" : ""}
                     </span>
                   </span>
-                  <EditJob code={j.code} name={j.name} action={editJob.bind(null, j.id)} />
-                  <ActionButton variant="outline" size="xs" run={archiveJob.bind(null, j.id, !j.archivedAt)}>
-                    {j.archivedAt ? "Show Again" : "Hide"}
-                  </ActionButton>
-                  {j._count.entries || j._count.receipts ? null : (
-                    <ActionButton variant="destructive" size="xs" run={deleteJob.bind(null, j.id)} confirm={`Delete ${[j.code, j.name].filter(Boolean).join(" · ")}?`}>
-                      Delete
-                    </ActionButton>
-                  )}
+                  <JobMenu
+                    code={j.code}
+                    name={j.name}
+                    hidden={!!j.archivedAt}
+                    canDelete={!j._count.entries && !j._count.receipts}
+                    edit={editJob.bind(null, j.id)}
+                    setHidden={archiveJob.bind(null, j.id)}
+                    remove={deleteJob.bind(null, j.id)}
+                  />
                 </li>
               ))}
             </ul>
