@@ -7,14 +7,17 @@ import type { SettingsRow } from "@/lib/settings"
 // Everything a layout can show, worked out once from a timesheet: days, jobs, totals and the {placeholders}.
 
 /** spanMin: the job's own time; netMin: after the day's break (taken off the first job). */
-/** holiday: the day's public holiday, as a row of its own after the jobs (its hours are paid normal hours, not worked). */
-export type EntryVM = { job: string; start: number | null; finish: number | null; spanMin: number; netMin: number; normalMin: number | null; otMin: number | null; ot2Min: number | null; holiday?: true }
+/** holiday / leave: the day's public holiday or leave, as a row of its own after the jobs (paid normal hours, not worked). */
+export type EntryVM = { job: string; start: number | null; finish: number | null; spanMin: number; netMin: number; normalMin: number | null; otMin: number | null; ot2Min: number | null; holiday?: true; leave?: true }
+/** A row that's paid but not worked (a public holiday or leave): no times, and not a job. */
+export const notWorked = (e: EntryVM) => !!(e.holiday || e.leave)
 export type DayVM = {
   date: string
   entries: EntryVM[]
   breakMin: number
   workedMin: number
   holidayMin: number // public holiday hours (in normalMin, not in workedMin)
+  leaveMin: number // leave hours (in normalMin, not in workedMin)
   normalMin: number
   otMin: number
   ot15Min: number
@@ -35,7 +38,8 @@ export type Model = {
   days: DayVM[] // every date in the period, empty or not
   weeks: { n: number; label: string; dates: string[]; totalMin: number }[]
   jobs: JobVM[]
-  t: WeekResult
+  t: WeekResult // the hours to be paid: worked, public holidays and leave
+  workedMin: number // worked hours only
   values: Record<string, string> // the {placeholders}
   company: string
   brand: string
@@ -75,20 +79,24 @@ export function buildModel(sheet: Sheet, t: WeekResult, s: SettingsRow): Model {
     if (d?.holidayName) {
       entries.push({ job: `Public Holiday · ${d.holidayName}`, start: null, finish: null, spanMin: d.holidayMin, netMin: d.holidayMin, normalMin: d.holidayMin, otMin: null, ot2Min: null, holiday: true })
     }
+    // leave (Annual, RDO, Sick…) is a line of its own too, paid at normal time
+    const leaveMin = d?.leaveMin ?? 0
+    if (leaveMin > 0) {
+      entries.push({ job: d?.leaveType?.name ?? "Leave", start: null, finish: null, spanMin: leaveMin, netMin: leaveMin, normalMin: leaveMin, otMin: null, ot2Min: null, leave: true })
+    }
     return {
       date,
       entries,
-      breakMin: hoursMode && sheet.breaks ? (d?.breakMin ?? 0) : 0,
+      breakMin: hoursMode && sheet.breaks && worked ? (d?.breakMin ?? 0) : 0, // no break on a day of only leave or a holiday
       workedMin: r?.workedMin ?? 0,
       holidayMin: d?.holidayMin ?? 0,
-      normalMin: r?.normalMin ?? 0,
+      leaveMin,
+      normalMin: (r?.normalMin ?? 0) + leaveMin,
       otMin: r?.otMin ?? 0,
       ot15Min: r?.ot15Min ?? 0,
       ot2Min: r?.ot2Min ?? 0,
-      // leave travels with the add-ons, so every layout shows it: "Annual Leave 7.6h"
       addons: [
         ...(d?.addons ?? []).map(addonLabel),
-        ...(d?.leaveMin ? [`${d.leaveType?.name ?? "Leave"} ${showHours(d.leaveMin)}h`] : []),
         ...(d?.holidayName && worked ? [HOLIDAY_WORKED] : []),
       ],
       notes: d?.notes ?? "",
@@ -100,7 +108,7 @@ export function buildModel(sheet: Sheet, t: WeekResult, s: SettingsRow): Model {
   for (const d of days) {
     let breakLeft = d.breakMin
     for (const e of d.entries) {
-      if (e.holiday) continue
+      if (notWorked(e)) continue
       const take = Math.min(breakLeft, e.spanMin)
       breakLeft -= take
       e.netMin = e.spanMin - take
@@ -115,8 +123,13 @@ export function buildModel(sheet: Sheet, t: WeekResult, s: SettingsRow): Model {
 
   const weeks = Array.from({ length: Math.max(1, Math.round(p.days / 7)) }, (_, i) => {
     const wd = dates.slice(i * 7, i * 7 + 7)
-    return { n: i + 1, label: `Week ${i + 1} · ${periodRange({ start: wd[0], days: 7 })}`, dates: wd, totalMin: days.filter((d) => wd.includes(d.date)).reduce((x, d) => x + d.workedMin + d.holidayMin, 0) }
+    return { n: i + 1, label: `Week ${i + 1} · ${periodRange({ start: wd[0], days: 7 })}`, dates: wd, totalMin: days.filter((d) => wd.includes(d.date)).reduce((x, d) => x + d.workedMin + d.holidayMin + d.leaveMin, 0) }
   })
+
+  // totals are the hours to be paid, so leave is in them (as normal hours)
+  const leaveTotal = days.reduce((a, d) => a + d.leaveMin, 0)
+  const paid: WeekResult = { ...t, totalMin: t.totalMin + leaveTotal, normalMin: t.normalMin + leaveTotal }
+  const workedMin = days.reduce((a, d) => a + d.workedMin, 0)
 
   const word = periodWord(p.days)
   const end = endOf(sheet)
@@ -137,12 +150,13 @@ export function buildModel(sheet: Sheet, t: WeekResult, s: SettingsRow): Model {
     periodEnd: dateShort(end, true),
     periodEndDay: dayShort(end).split(" ")[0],
     ending: `${p.days === 14 ? "fortnight ending" : "w/e"} ${dateShort(end, true)}`,
-    leave: showHours(sheet.days.reduce((a, d) => a + d.leaveMin, 0)),
+    leave: showHours(leaveTotal),
     holidays: showHours(sheet.days.reduce((a, d) => a + d.holidayMin, 0)),
     sent: sheet.sentAt ? when(sheet.sentAt) : "not sent yet",
     amended: sheet.amendedAt ? when(sheet.amendedAt) : "",
-    total: h(t.totalMin),
-    normal: h(t.normalMin),
+    total: h(paid.totalMin),
+    worked: h(workedMin),
+    normal: h(paid.normalMin),
     overtime: h(t.otMin),
     ot15: h(t.ot15Min),
     ot2: h(t.ot2Min),
@@ -154,7 +168,7 @@ export function buildModel(sheet: Sheet, t: WeekResult, s: SettingsRow): Model {
             .filter((d) => d.otMin)
             .map((d) => `${dayShort(d.date).split(" ")[0]} ${showHours(d.otMin)}`)
             .join(" · ") || `None this ${word}`,
-    days: String(days.filter((d) => d.entries.some((e) => !e.holiday)).length),
+    days: String(days.filter((d) => d.entries.some((e) => !notWorked(e))).length),
     jobs: String(jobs.length),
     ref: `CK-${sheet.id.slice(-6).toUpperCase()}`,
   }
@@ -170,7 +184,8 @@ export function buildModel(sheet: Sheet, t: WeekResult, s: SettingsRow): Model {
     days,
     weeks,
     jobs,
-    t,
+    t: paid,
+    workedMin,
     values,
     company,
     brand: s.brandColor || "#2f86e6",

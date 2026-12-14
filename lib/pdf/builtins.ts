@@ -164,7 +164,7 @@ export const BUILT_INS: Record<string, LayoutInput> = {
           { field: "start", label: "Start", width: 44 },
           { field: "finish", label: "Finish", width: 44 },
           { field: "break", label: "Break", width: 40 },
-          { field: "hours", label: "Worked", width: 46, align: "right", bold: true },
+          { field: "hours", label: "Hours", width: 46, align: "right", bold: true },
           { field: "normal", label: "Normal", width: 46, align: "right" },
           { field: "overtime", label: "OT", width: 38, align: "right" },
           { field: "jobHours", label: "Jobs", width: "flex" },

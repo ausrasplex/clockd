@@ -108,10 +108,11 @@ These also work in the Timesheet email's subject and message (Settings › Email
 | `{range}` | 30 Nov – 6 Dec |
 | `{periodStart}`, `{periodEnd}`, `{periodEndDay}` | 30 Nov 2026, 6 Dec 2026, Sun |
 | `{ending}` | w/e 6 Dec 2026 (or: fortnight ending 13 Dec 2026) |
-| `{leave}` | 7.6 (leave hours this period; leave days also show with the add-ons) |
+| `{leave}` | 7.6 (leave hours this period, included in `{total}` and `{normal}`; each day's leave is a row of its own) |
 | `{holidays}` | 7.6 (public holiday hours this period, included in `{total}` and `{normal}`; each holiday is a row of its own) |
 | `{sent}`, `{amended}` | Wed 2 Dec, 3:51 pm (or "not sent yet"); when an admin changed it (or empty) |
-| `{total}`, `{normal}`, `{overtime}`, `{ot15}`, `{ot2}` | 40.0h, 39.5h, 0.5h, 0.5h, 0.0h |
+| `{total}`, `{normal}`, `{overtime}`, `{ot15}`, `{ot2}` | 40.0h, 39.5h, 0.5h, 0.5h, 0.0h (`{total}` is the hours to be paid: worked, public holidays and leave) |
+| `{worked}` | 32.4h (worked hours only) |
 | `{overtimeDetail}` | 1.5× 0.5 · 2× 0.0 (split overtime) or Tue 0.5 |
 | `{days}`, `{jobs}` | 5, 3 |
 | `{ref}` | CK-1A2B3C, a short reference for the timesheet |
