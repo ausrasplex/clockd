@@ -52,12 +52,15 @@ export function ActionButton({
 
 export { SubmitButton }
 
-export type MenuAction = { label: string; run: () => Promise<AdminState | void>; confirm?: string; danger?: boolean; icon?: React.ReactNode }
+export type MenuAction = { label: string; run: () => Promise<AdminState | void>; confirm?: string; danger?: boolean; icon: React.ReactNode }
 
-/** A ⋯ button at the end of a row that opens its actions as a menu, to keep long lists compact. */
+/**
+ * A ⋯ button at the end of a row that opens its actions as a menu, to keep long lists compact. Styled as Docket's:
+ * a ghost icon button, a w-56 menu with the standard item size, an icon on every item, and the red items below a divider.
+ */
 export function RowMenu({ label, items }: { label: string; items: MenuAction[] }) {
   const [pending, start] = useTransition()
-  if (!items.length) return <span className="size-9 flex-none" />
+  if (!items.length) return <span className="size-10 flex-none" />
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -65,13 +68,12 @@ export function RowMenu({ label, items }: { label: string; items: MenuAction[] }
           {pending ? <Loader2 className="animate-spin" /> : <MoreHorizontal />}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-48 rounded-2xl p-1.5">
+      <DropdownMenuContent align="end" className="w-56">
         {items.map((it, i) => (
           <div key={it.label}>
-            {it.danger && i > 0 ? <DropdownMenuSeparator /> : null}
+            {it.danger && i > 0 && !items[i - 1].danger ? <DropdownMenuSeparator /> : null}
             <DropdownMenuItem
               variant={it.danger ? "destructive" : "default"}
-              className="rounded-xl px-3 py-2.5 text-sm font-semibold"
               onSelect={() => {
                 if (it.confirm && !window.confirm(it.confirm)) return
                 start(async () => {

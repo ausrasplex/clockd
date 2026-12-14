@@ -2,15 +2,15 @@ import { Input } from "@/components/ui/input"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { db } from "@/lib/db"
 import { requireAdmin } from "@/lib/dal"
-import { addJob, archiveJob, editJob } from "../actions"
-import { EditJob } from "./edit-job"
-import { ActionButton, ActionForm, SubmitButton } from "../forms"
+import { addJob, archiveJob, deleteJob, editJob } from "../actions"
+import { JobMenu } from "./job-menu"
+import { ActionForm, SubmitButton } from "../forms"
 
 export const metadata = { title: "Jobs & Sites · Clock'd" }
 
 export default async function JobsPage() {
   await requireAdmin()
-  const jobs = await db.job.findMany({ orderBy: [{ archivedAt: { sort: "asc", nulls: "first" } }, { code: "asc" }, { name: "asc" }], include: { _count: { select: { entries: true } } } })
+  const jobs = await db.job.findMany({ orderBy: [{ archivedAt: { sort: "asc", nulls: "first" } }, { code: "asc" }, { name: "asc" }], include: { _count: { select: { entries: true, receipts: true } } } })
   return (
     <>
       <PageHeader title="Jobs & Sites" subtitle="The list people pick from. A job or site typed into a timesheet that isn't here is added when the timesheet is sent." />
@@ -33,13 +33,19 @@ export default async function JobsPage() {
                     <span className={j.archivedAt ? "font-bold text-muted-foreground line-through" : "font-bold"}>{[j.code, j.name].filter(Boolean).join(" · ")}</span>
                     <span className="text-xs text-muted-foreground">
                       {j._count.entries} {j._count.entries === 1 ? "entry" : "entries"}
+                      {j._count.receipts ? ` · ${j._count.receipts} ${j._count.receipts === 1 ? "receipt" : "receipts"}` : ""}
                       {j.archivedAt ? " · hidden from the list" : ""}
                     </span>
                   </span>
-                  <EditJob code={j.code} name={j.name} action={editJob.bind(null, j.id)} />
-                  <ActionButton variant="outline" size="xs" run={archiveJob.bind(null, j.id, !j.archivedAt)}>
-                    {j.archivedAt ? "Show Again" : "Hide"}
-                  </ActionButton>
+                  <JobMenu
+                    code={j.code}
+                    name={j.name}
+                    hidden={!!j.archivedAt}
+                    canDelete={!j._count.entries && !j._count.receipts}
+                    edit={editJob.bind(null, j.id)}
+                    setHidden={archiveJob.bind(null, j.id)}
+                    remove={deleteJob.bind(null, j.id)}
+                  />
                 </li>
               ))}
             </ul>

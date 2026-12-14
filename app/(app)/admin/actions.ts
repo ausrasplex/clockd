@@ -247,6 +247,17 @@ export async function archiveJob(jobId: string, archived: boolean) {
   revalidatePath("/admin/jobs")
 }
 
+/** Delete a job or site, but only one nothing has been booked to (no timesheet entries, no receipts). */
+export async function deleteJob(jobId: string): Promise<AdminState> {
+  await requireAdmin()
+  const job = await db.job.findUnique({ where: { id: jobId }, include: { _count: { select: { entries: true, receipts: true } } } })
+  if (!job) return { error: "That job is already gone." }
+  if (job._count.entries || job._count.receipts) return { error: "It's been used on timesheets or receipts, so it can only be hidden." }
+  await db.job.delete({ where: { id: jobId } })
+  revalidatePath("/admin/jobs")
+  return { ok: `Deleted ${jobLabelOf(job)}.` }
+}
+
 // ---------- settings ----------
 
 export async function saveEmailSettings(_: AdminState, f: FormData): Promise<AdminState> {

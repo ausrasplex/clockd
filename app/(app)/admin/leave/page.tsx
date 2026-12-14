@@ -1,3 +1,4 @@
+import { CalendarX2 } from "lucide-react"
 import Link from "next/link"
 import { Hero, Tile } from "@/components/shell/hero"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
@@ -143,6 +144,7 @@ export default async function AdminLeavePage({ searchParams }: PageProps<"/admin
                       items={[
                         {
                           label: "Cancel Leave",
+                          icon: <CalendarX2 />,
                           danger: true,
                           run: adminCancelLeave.bind(null, r.id),
                           confirm: `Cancel ${r.user.name}'s ${r.type.name.toLowerCase()} for ${leaveSpan(daysOfRequest(r))}? It comes off their unsent timesheets.`,

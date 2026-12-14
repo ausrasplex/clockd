@@ -1,4 +1,4 @@
-import { CreditCard } from "lucide-react"
+import { CreditCard, Eye, EyeOff, Trash2 } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Panel } from "@/components/shell/page-header"
 import { db } from "@/lib/db"
@@ -103,8 +103,8 @@ export async function ReceiptPanels({ s }: { s: SettingsRow }) {
                   <RowMenu
                     label={`Options for ${c.name}`}
                     items={[
-                      { label: c.hidden ? "Show Again" : "Hide", run: setCardHidden.bind(null, c.id, !c.hidden) },
-                      { label: "Delete", run: deleteCard.bind(null, c.id), danger: true, confirm: `Delete ${c.name}?` },
+                      { label: c.hidden ? "Show Again" : "Hide", icon: c.hidden ? <Eye /> : <EyeOff />, run: setCardHidden.bind(null, c.id, !c.hidden) },
+                      { label: "Delete", icon: <Trash2 />, run: deleteCard.bind(null, c.id), danger: true, confirm: `Delete ${c.name}?` },
                     ]}
                   />
                 </li>
