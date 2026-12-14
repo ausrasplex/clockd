@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Plus } from "lucide-react"
+import { CalendarX2, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Notice } from "@/components/auth-card"
 import { Hero, Tile } from "@/components/shell/hero"
@@ -78,7 +78,7 @@ export default async function LeavePage({ searchParams }: PageProps<"/leave">) {
                   <span className="sm:hidden">
                     <RowMenu
                       label={`Options for ${r.type.name}, ${leaveSpan(daysOfRequest(r))}`}
-                      items={[{ label: "Cancel Leave", danger: true, run: cancelMyLeave.bind(null, r.id), confirm: `Cancel your ${r.type.name.toLowerCase()} for ${leaveSpan(daysOfRequest(r))}? It comes off your timesheets.` }]}
+                      items={[{ label: "Cancel Leave", icon: <CalendarX2 />, danger: true, run: cancelMyLeave.bind(null, r.id), confirm: `Cancel your ${r.type.name.toLowerCase()} for ${leaveSpan(daysOfRequest(r))}? It comes off your timesheets.` }]}
                     />
                   </span>
                 </li>

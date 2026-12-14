@@ -1,3 +1,4 @@
+import { Trash2, Unlink } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Panel } from "@/components/shell/page-header"
 import { Pick } from "@/components/ui/pick"
@@ -100,7 +101,7 @@ export async function HolidaysPanel({ s }: { s: SettingsRow }) {
                     {h.fullDay ? "" : " · part day (no hours)"} · {h.source?.name ?? ORIGIN[h.origin] ?? h.origin}
                   </span>
                 </span>
-                <RowMenu label={`${h.name} options`} items={[{ label: "Delete", danger: true, confirm: `Delete ${h.name}? It comes off timesheets not sent yet.`, run: removeHoliday.bind(null, h.id) }]} />
+                <RowMenu label={`${h.name} options`} items={[{ label: "Delete", icon: <Trash2 />, danger: true, confirm: `Delete ${h.name}? It comes off timesheets not sent yet.`, run: removeHoliday.bind(null, h.id) }]} />
               </li>
             ))}
           </ul>
@@ -164,7 +165,7 @@ export async function HolidaysPanel({ s }: { s: SettingsRow }) {
                     {src.syncNote ? ` · ${src.syncNote}` : ""}
                   </span>
                 </span>
-                <RowMenu label={`${src.name} options`} items={[{ label: "Remove (and its days)", danger: true, confirm: `Remove ${src.name} and the days it added?`, run: removeSource.bind(null, src.id) }]} />
+                <RowMenu label={`${src.name} options`} items={[{ label: "Remove (and its days)", icon: <Unlink />, danger: true, confirm: `Remove ${src.name} and the days it added?`, run: removeSource.bind(null, src.id) }]} />
               </li>
             ))}
           </ul>

@@ -1,3 +1,4 @@
+import { KeyRound, MailX, Send, ShieldCheck, UserCheck, UserRound, UserX } from "lucide-react"
 import { cn } from "cn"
 import { Input } from "@/components/ui/input"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
@@ -71,8 +72,8 @@ export default async function PeoplePage() {
                       <RowMenu
                         label={`Options for ${i.email}`}
                         items={[
-                          { label: "Resend Invite", run: resendInvite.bind(null, i.id) },
-                          { label: "Cancel Invite", run: cancelInvite.bind(null, i.id), danger: true, confirm: `Cancel the invite for ${i.email}? The link stops working.` },
+                          { label: "Resend Invite", icon: <Send />, run: resendInvite.bind(null, i.id) },
+                          { label: "Cancel Invite", icon: <MailX />, run: cancelInvite.bind(null, i.id), danger: true, confirm: `Cancel the invite for ${i.email}? The link stops working.` },
                         ]}
                       />
                     </li>
@@ -92,15 +93,15 @@ export default async function PeoplePage() {
               const you = p.id === me.id
               const items: MenuAction[] = p.active
                 ? [
-                    { label: p.role === "ADMIN" ? "Make Worker" : "Make Admin", run: setRole.bind(null, p.id, p.role === "ADMIN" ? "WORKER" : "ADMIN") },
+                    { label: p.role === "ADMIN" ? "Make Worker" : "Make Admin", icon: p.role === "ADMIN" ? <UserRound /> : <ShieldCheck />, run: setRole.bind(null, p.id, p.role === "ADMIN" ? "WORKER" : "ADMIN") },
                     ...(!you
                       ? [
-                          { label: "Reset Password", run: sendReset.bind(null, p.id), confirm: `Email ${p.name} a link to set a new password?` },
-                          { label: "Switch Off", run: setActive.bind(null, p.id, false), danger: true, confirm: `Switch ${p.name} off? They won't be able to sign in; their timesheets stay.` },
+                          { label: "Reset Password", icon: <KeyRound />, run: sendReset.bind(null, p.id), confirm: `Email ${p.name} a link to set a new password?` },
+                          { label: "Switch Off", icon: <UserX />, run: setActive.bind(null, p.id, false), danger: true, confirm: `Switch ${p.name} off? They won't be able to sign in; their timesheets stay.` },
                         ]
                       : []),
                   ]
-                : [{ label: "Switch On", run: setActive.bind(null, p.id, true) }]
+                : [{ label: "Switch On", icon: <UserCheck />, run: setActive.bind(null, p.id, true) }]
               return (
                 <li key={p.id} className={cn("flex items-center gap-2.5 border-t border-line py-3 first:border-t-0", !p.active && "opacity-70")}>
                   <Initials name={p.name} size={36} />
