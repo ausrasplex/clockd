@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
 import { requireAdmin, requireUser } from "@/lib/dal"
 import { SIZE_FIELDS, defaultSize, sizeOptions, sizesOf, type Sizes, type WorkwearStatus } from "@/lib/workwear"
+import { tellAdminsWorkwear, tellPersonWorkwear } from "@/lib/workwear-mail"
 import type { AdminState } from "../admin/actions"
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim()
@@ -45,7 +46,8 @@ export async function requestItem(_: AdminState, f: FormData): Promise<AdminStat
   } else size = ""
   const qty = Math.round(Number(str(f, "qty")) || 1)
   if (qty < 1 || qty > item.maxQty) return { error: `Ask for between 1 and ${item.maxQty}.` }
-  await db.workwearRequest.create({ data: { userId: me.id, itemId: item.id, item: item.name, size, qty, note: str(f, "note").slice(0, 300) } })
+  const r = await db.workwearRequest.create({ data: { userId: me.id, itemId: item.id, item: item.name, size, qty, note: str(f, "note").slice(0, 300) } })
+  await tellAdminsWorkwear(r.id)
   done()
   return { ok: `Asked for ${qty > 1 ? `${qty} × ` : ""}${item.name}. An admin will sort it out.` }
 }
@@ -80,8 +82,10 @@ export async function setRequestStatus(id: string, status: WorkwearStatus, note 
   if (!NEXT[r.status]?.includes(status)) return { error: "That request has already moved on. Refresh the page." }
   await db.workwearRequest.update({
     where: { id },
-    data: { status, decidedById: me.id, decidedAt: new Date(), ...(note.trim() || status === "REQUESTED" ? { decisionNote: note.trim().slice(0, 300) } : {}) },
+    data: { status, decidedById: me.id, decidedAt: new Date(), decisionNote: note.trim().slice(0, 300) }, // each step's own note (they see the latest)
   })
+  // they hear about Ordered, Handed Over and Declined; moving one back to Requested is an admin tidy-up, so no email
+  if (status !== "REQUESTED") await tellPersonWorkwear(id)
   done()
   return { ok: SAID[status] }
 }

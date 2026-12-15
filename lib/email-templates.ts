@@ -105,6 +105,10 @@ export type TemplateKey =
   | "leaveDeclined"
   | "claimBack"
   | "claimPaid"
+  | "workwearRequest"
+  | "workwearOrdered"
+  | "workwearGiven"
+  | "workwearDeclined"
   | "test"
 
 export type TemplateField = "subject" | "heading" | "body" | "button"
@@ -256,6 +260,58 @@ export const TEMPLATES: TemplateDef[] = [
       button: "Open Receipts",
     },
     sample: { ...PERSON, ref: "CL-7F3A2B", amount: "$142.50", paidOn: "Fri 11 Dec 2026", paidRef: "EFT 88213" },
+  },
+  {
+    key: "workwearOrdered",
+    group: "To people",
+    title: "Workwear ordered",
+    when: "An admin marks a workwear request ordered.",
+    defaults: {
+      subject: "Ordered: {request}",
+      heading: "Workwear ordered",
+      body: "Hi {firstName},\n\n{admin} has ordered your {request}.\n\n“{note}”\n\nYou'll get another email when it's handed over.",
+      button: "Open Workwear",
+    },
+    sample: { ...PERSON, request: "2 × Hi-Vis Polo, Short Sleeve · L", item: "Hi-Vis Polo, Short Sleeve", size: "L", qty: "2", admin: "Alex Morgan", note: "Should be here next week" },
+  },
+  {
+    key: "workwearGiven",
+    group: "To people",
+    title: "Workwear handed over",
+    when: "An admin marks a workwear request handed over.",
+    defaults: {
+      subject: "Handed over: {request}",
+      heading: "Workwear handed over",
+      body: "Hi {firstName},\n\n{admin} marked your {request} as handed over.\n\n“{note}”\n\nNot got it yet? Let an admin know.",
+      button: "Open Workwear",
+    },
+    sample: { ...PERSON, request: "2 × Hi-Vis Polo, Short Sleeve · L", item: "Hi-Vis Polo, Short Sleeve", size: "L", qty: "2", admin: "Alex Morgan", note: "Left in the site office" },
+  },
+  {
+    key: "workwearDeclined",
+    group: "To people",
+    title: "Workwear declined",
+    when: "An admin declines a workwear request.",
+    defaults: {
+      subject: "Declined: {request}",
+      heading: "Workwear request declined",
+      body: "Hi {firstName},\n\nYour request for {request} was declined by {admin}.\n\n“{note}”",
+      button: "Open Workwear",
+    },
+    sample: { ...PERSON, request: "2 × Hi-Vis Polo, Short Sleeve · L", item: "Hi-Vis Polo, Short Sleeve", size: "L", qty: "2", admin: "Alex Morgan", note: "You got two in October; talk to me" },
+  },
+  {
+    key: "workwearRequest",
+    group: "To admins",
+    title: "Workwear request",
+    when: "Someone requests workwear (every admin gets it).",
+    defaults: {
+      subject: "Workwear request · {name} · {request}",
+      heading: "{name} asked for workwear",
+      body: "{name} asked for {request}.\n\n“{note}”\n\nTheir saved sizes: {sizes}",
+      button: "Open All Workwear",
+    },
+    sample: { ...PERSON, request: "2 × Hi-Vis Polo, Short Sleeve · L", item: "Hi-Vis Polo, Short Sleeve", size: "L", qty: "2", note: "Old ones faded", sizes: "Shirt L · Pants waist 87 cm, Long · Boot 10 AU/UK" },
   },
   {
     key: "leaveRequest",
