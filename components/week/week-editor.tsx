@@ -276,7 +276,12 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
     }
     return (
       <div key={date} className="flex items-stretch gap-2 rounded-xl border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_14%,transparent)] hover:bg-surface">
-        <button type="button" onClick={() => startDay(date)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3 pl-3.5 text-left">
+        {/* weekends (and admins' edits) have no Leave button after it, so the + needs its own space on the right */}
+        <button
+          type="button"
+          onClick={() => startDay(date)}
+          className={cn("flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3 pl-3.5 text-left", !(!weekend && saveDay) && "pr-3.5")}
+        >
           <DateBadge date={date} plain />
           <span className="flex-1 truncate text-sm font-bold text-muted-foreground">{weekend ? "Add hours (optional)" : "Add hours"}</span>
           <Plus className="size-5 flex-none text-muted-foreground" />
