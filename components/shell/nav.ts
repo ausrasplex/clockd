@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarClock, ClipboardList, FileText, Home, ListChecks, Mail, Plane, Receipt, ReceiptText, Settings, Users, UserRound, Wrench } from "lucide-react"
+import { CalendarCheck, Shirt, CalendarClock, ClipboardList, FileText, Home, ListChecks, Mail, Plane, Receipt, ReceiptText, Settings, Users, UserRound, Wrench } from "lucide-react"
 
 
 /** admin: admins only. receipts: only when receipts are switched on in Settings. */
@@ -10,9 +10,11 @@ export const NAV: NavItem[] = [
   { href: "/timesheets", label: "My Timesheets", icon: ClipboardList },
   { href: "/receipts", label: "My Receipts", icon: Receipt, receipts: true },
   { href: "/leave", label: "My Leave", icon: Plane },
+  { href: "/workwear", label: "My Workwear", icon: Shirt },
   { href: "/admin", label: "All Timesheets", icon: ListChecks, admin: true },
   { href: "/admin/claims", label: "All Claims", icon: ReceiptText, admin: true, receipts: true },
   { href: "/admin/leave", label: "All Leave", icon: CalendarCheck, admin: true },
+  { href: "/admin/workwear", label: "All Workwear", icon: Shirt, admin: true },
   { href: "/admin/people", label: "People", icon: Users, admin: true },
   { href: "/admin/jobs", label: "Jobs & Sites", icon: Wrench, admin: true },
   { href: "/admin/settings", label: "Settings", icon: Settings, admin: true },
@@ -50,6 +52,8 @@ export function moreFor(receipts: boolean): NavItem[] {
 const MORE: NavItem[] = [
   { href: "/admin/leave", label: "All Leave", icon: CalendarCheck },
   { href: "/leave", label: "My Leave", icon: Plane },
+  { href: "/admin/workwear", label: "All Workwear", icon: Shirt },
+  { href: "/workwear", label: "My Workwear", icon: Shirt },
   { href: "/admin/people", label: "People", icon: Users },
   { href: "/admin/jobs", label: "Jobs & Sites", icon: Wrench },
   { href: "/admin/settings", label: "Settings", icon: Settings },

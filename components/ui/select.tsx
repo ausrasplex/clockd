@@ -3,7 +3,7 @@
 import * as React from "react"
 import { cn } from "cn"
 import { Select as SelectPrimitive } from "radix-ui"
-import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
+import { ChevronDownIcon, CheckIcon } from "lucide-react"
 
 function Select({
   ...props
@@ -147,14 +147,12 @@ function SelectScrollUpButton({
     <SelectPrimitive.ScrollUpButton
       data-slot="select-scroll-up-button"
       className={cn(
-        "z-10 flex cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4",
+        "pointer-events-none absolute inset-x-0 top-0 z-10 h-9 bg-linear-to-b from-surface via-surface/80 to-transparent",
         className
       )}
+      aria-hidden
       {...props}
-    >
-      <ChevronUpIcon
-      />
-    </SelectPrimitive.ScrollUpButton>
+    />
   )
 }
 
@@ -166,14 +164,12 @@ function SelectScrollDownButton({
     <SelectPrimitive.ScrollDownButton
       data-slot="select-scroll-down-button"
       className={cn(
-        "z-10 flex cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4",
+        "pointer-events-none absolute inset-x-0 bottom-0 z-10 h-9 bg-linear-to-t from-surface via-surface/80 to-transparent",
         className
       )}
+      aria-hidden
       {...props}
-    >
-      <ChevronDownIcon
-      />
-    </SelectPrimitive.ScrollDownButton>
+    />
   )
 }
 

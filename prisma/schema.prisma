@@ -71,6 +71,13 @@ model User {
   /// The state whose public holidays this person gets (VIC, NSW …); null: Settings' default. Set by admins.
   state String?
 
+  /// Their clothing sizes, set on Me: { shirt: "L", pants: "87", boots: "10" … } (lib/workwear.ts). When last changed.
+  sizes   Json      @default("{}")
+  sizesAt DateTime?
+
+  workwear        WorkwearRequest[]
+  workwearDecided WorkwearRequest[] @relation("WorkwearDecidedBy")
+
   @@map("user")
 }
 
@@ -257,13 +264,13 @@ model Timesheet {
   breaks      Boolean     @default(true)
 
   // worked out on every save, so lists and totals don't recalculate
-  totalMin  Int @default(0)
-  leaveMin  Int @default(0) // leave hours on this timesheet (not in totalMin)
+  totalMin   Int @default(0)
+  leaveMin   Int @default(0) // leave hours on this timesheet (not in totalMin)
   holidayMin Int @default(0) // public holiday hours on this timesheet (in totalMin and normalMin)
-  normalMin Int @default(0)
-  otMin     Int @default(0)
-  ot15Min   Int @default(0) // otMin split into time and a half …
-  ot2Min    Int @default(0) // … and double time (all in ot15Min when overtime isn't split)
+  normalMin  Int @default(0)
+  otMin      Int @default(0)
+  ot15Min    Int @default(0) // otMin split into time and a half …
+  ot2Min     Int @default(0) // … and double time (all in ot15Min when overtime isn't split)
 
   sentAt       DateTime?
   amendedAt    DateTime?
@@ -499,4 +506,53 @@ model HolidaySource {
   syncNote  String          @default("")
   holidays  PublicHoliday[]
   createdAt DateTime        @default(now())
+}
+
+enum WorkwearStatus {
+  REQUESTED // waiting for an admin
+  ORDERED // an admin has ordered it
+  GIVEN // handed over
+  DECLINED
+  CANCELLED // by them
+}
+
+/// Something people can ask for, on the list admins keep: a name, a photo to go by, and which of a person's sizes it
+/// uses (so the size fills in), or its own sizes, or none. Hidden items stay on past requests.
+model WorkwearItem {
+  id          String            @id @default(cuid())
+  name        String // Hi-Vis Polo, Long Sleeve
+  category    String            @default("") // a heading on the list: Shirts, Pants, Boots, PPE …
+  description String            @default("")
+  sizeKind    String            @default("none") // a size on Me (shirt, pants, boots … lib/workwear.ts), "custom" or "none"
+  sizes       String[]          @default([]) // the sizes to pick from, for "custom"
+  maxQty      Int               @default(5)
+  photo       Bytes? // JPEG, shrunk to 1200px
+  photoAt     DateTime? // when the photo last changed (keeps browsers from showing an old one)
+  active      Boolean           @default(true)
+  position    Int               @default(0)
+  requests    WorkwearRequest[]
+  createdAt   DateTime          @default(now())
+}
+
+/// Someone asking for clothing or gear: what, the size, how many, and what happened to it (lib/workwear.ts).
+model WorkwearRequest {
+  id           String         @id @default(cuid())
+  userId       String
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemId       String?
+  itemRef      WorkwearItem?  @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  item         String // the item's name when asked for (kept if it's renamed or deleted)
+  size         String         @default("")
+  qty          Int            @default(1)
+  note         String         @default("")
+  status       WorkwearStatus @default(REQUESTED)
+  decidedById  String?
+  decidedBy    User?          @relation("WorkwearDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt    DateTime?
+  decisionNote String         @default("")
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([userId, status])
+  @@index([status])
 }

@@ -1,4 +1,5 @@
-import { LogOut } from "lucide-react"
+import Link from "next/link"
+import { LogOut, Shirt } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { Initials } from "@/components/shell/initials"
@@ -8,12 +9,15 @@ import { NameForm, PasswordForm } from "./forms"
 import { CalendarLink } from "./calendar"
 import { db } from "@/lib/db"
 import { appUrl } from "@/lib/mail"
+import { sizesOf } from "@/lib/workwear"
+import { SizesForm } from "../workwear/sizes-form"
 
 export const metadata = { title: "Me · Clock'd" }
 
 export default async function MePage() {
   const me = await requireUser()
-  const token = (await db.user.findUnique({ where: { id: me.id }, select: { icalToken: true } }))?.icalToken
+  const row = await db.user.findUnique({ where: { id: me.id }, select: { icalToken: true, sizes: true } })
+  const token = row?.icalToken
   const base = appUrl()
   // Google and Outlook fetch the link from their own servers, so a LAN or localhost address won't work for them
   const host = new URL(base).hostname
@@ -33,6 +37,20 @@ export default async function MePage() {
             </span>
           </div>
           <NameForm name={me.name} />
+        </Panel>
+        <Panel
+          title="Clothing sizes"
+          action={
+            <Button asChild variant="outline" size="xs">
+              <Link href="/workwear">
+                <Shirt />
+                Request Workwear
+              </Link>
+            </Button>
+          }
+        >
+          <p className="text-[13px] leading-normal text-muted-foreground">Admins use these when ordering your workwear, and they fill in when you request an item.</p>
+          <SizesForm sizes={sizesOf(row?.sizes)} />
         </Panel>
         <Panel title="Calendar reminders">
           <p className="text-[13px] leading-normal text-muted-foreground">

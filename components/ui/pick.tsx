@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { Select as P } from "radix-ui"
-import { Check, ChevronDown, ChevronUp } from "lucide-react"
+import { Check, ChevronDown } from "lucide-react"
 import { cn } from "cn"
 
 /** group: options with the same group sit together under it as a heading (e.g. business cards by who holds them). */
@@ -20,6 +20,9 @@ const LOOK = {
   // a filter above a list: a white pill like the outline buttons
   pill: "h-11 rounded-full border border-outline bg-surface pr-3 pl-4 text-[13px] font-bold focus-visible:ring-2 focus-visible:ring-sel-soft",
 } as const
+
+/** The top and bottom edge of a long list: a soft shadow in the list's background colour. Not clickable; just swipe. */
+const FADE = "pointer-events-none absolute inset-x-0 z-10 h-9 from-surface via-surface/80 to-transparent"
 
 /**
  * The app's dropdown: a themed button that opens a rounded list (Soft theme, big touch targets) instead of the
@@ -92,11 +95,10 @@ export function Pick({
             position="popper"
             sideOffset={6}
             collisionPadding={12}
-            className="z-50 max-h-[min(var(--radix-select-content-available-height),22rem)] min-w-(--radix-select-trigger-width) overflow-hidden rounded-[20px] border border-line bg-surface text-ink shadow-menu data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95"
+            className="relative z-50 max-h-[min(var(--radix-select-content-available-height),22rem)] min-w-(--radix-select-trigger-width) overflow-hidden rounded-[20px] border border-line bg-surface text-ink shadow-menu data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95"
           >
-            <P.ScrollUpButton className="flex h-7 items-center justify-center text-muted-foreground">
-              <ChevronUp className="size-4" />
-            </P.ScrollUpButton>
+            {/* no arrows: a fade in the list's own colour shows there's more above (Radix only shows it then) */}
+            <P.ScrollUpButton aria-hidden className={FADE + " top-0 bg-linear-to-b"} />
             <P.Viewport className="p-1.5">
               {/* consecutive options sharing a group go in one SelectGroup (Radix needs labels inside one) */}
               {options
@@ -135,9 +137,7 @@ export function Pick({
                   )
                 })}
             </P.Viewport>
-            <P.ScrollDownButton className="flex h-7 items-center justify-center text-muted-foreground">
-              <ChevronDown className="size-4" />
-            </P.ScrollDownButton>
+            <P.ScrollDownButton aria-hidden className={FADE + " bottom-0 bg-linear-to-t"} />
           </P.Content>
         </P.Portal>
       </P.Root>
