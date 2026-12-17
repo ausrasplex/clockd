@@ -10,29 +10,58 @@ import { signOut } from "@/app/(auth)/actions"
 import { anyAdminArea } from "@/lib/roles"
 import { NAV, isActive, isAdminItem, moreFor, shows, tabsFor, type Access, type NavItem } from "./nav"
 
+/** The two halves of the nav: their own things, then (for admins and custom roles) the admin pages. */
+function groups<T extends NavItem>(items: T[]) {
+  const admin = items.filter(isAdminItem)
+  return admin.length
+    ? [
+        { title: "Personal", items: items.filter((n) => !isAdminItem(n)) },
+        { title: "Admin", items: admin },
+      ]
+    : [{ title: null, items }]
+}
+
+/** A small heading over a group of nav items. */
+function GroupTitle({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <p className={cn("px-3.5 pb-1.5 text-[11px] font-extrabold tracking-[0.08em] text-muted-foreground uppercase", className)}>{children}</p>
+}
+
 export function SideNav({ access, noun, receipts }: { access: Access; noun: string; receipts: boolean }) {
   const pathname = usePathname()
   const items = NAV.filter((n) => shows(n, access) && (receipts || !n.receipts)).map((n) => named(n, noun))
   return (
-    <ul className="flex flex-col gap-1.5">
-      {items.map((n, i) => (
-        <li key={n.href} className={cn(isAdminItem(n) && !(items[i - 1] && isAdminItem(items[i - 1])) && "mt-4 border-t border-line pt-4")}>
-          <Link
-            href={n.href}
-            aria-current={isActive(pathname, n.href) ? "page" : undefined}
-            className={cn(
-              "flex min-h-11 items-center gap-3 rounded-md px-3.5 text-sm font-semibold",
-              isActive(pathname, n.href)
-                ? "bg-surface text-ink shadow-[0_1px_3px_color-mix(in_srgb,var(--ink)_8%,transparent)]"
-                : "text-muted-foreground hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] hover:text-ink"
-            )}
-          >
-            <n.icon className="size-5" />
-            {n.label}
-          </Link>
-        </li>
+    <div className="flex flex-col">
+      {groups(items).map((g, gi) => (
+        <section key={g.title ?? "all"} aria-label={g.title ?? undefined} className={cn(gi > 0 && "mt-4 border-t border-line pt-4")}>
+          {g.title ? <GroupTitle>{g.title}</GroupTitle> : null}
+          <ul className="flex flex-col gap-1.5">
+            {g.items.map((n) => (
+              <SideLink key={n.href} n={n} pathname={pathname} />
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+    </div>
+  )
+}
+
+function SideLink({ n, pathname }: { n: NavItem; pathname: string }) {
+  return (
+    <li>
+      <Link
+        href={n.href}
+        aria-current={isActive(pathname, n.href) ? "page" : undefined}
+        className={cn(
+          "flex min-h-11 items-center gap-3 rounded-md px-3.5 text-sm font-semibold",
+          isActive(pathname, n.href)
+            ? "bg-surface text-ink shadow-[0_1px_3px_color-mix(in_srgb,var(--ink)_8%,transparent)]"
+            : "text-muted-foreground hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] hover:text-ink"
+        )}
+      >
+        <n.icon className="size-5" />
+        {n.label}
+      </Link>
+    </li>
   )
 }
 
@@ -59,7 +88,7 @@ export function TabNav({ access, name, noun, receipts }: { access: Access; name:
   )
 }
 
-/** Admins (and custom roles) on a phone: More opens a sheet with the pages that have no tab (People, Jobs & Sites, Settings, Me). */
+/** Admins (and custom roles) on a phone: More opens a sheet with the pages that have no tab, in Personal and Admin groups. */
 function MoreMenu({ name, on, items }: { name: string; on: boolean; items: NavItem[] }) {
   const [open, setOpen] = useState(false)
   const pathname = usePathname()
@@ -78,27 +107,31 @@ function MoreMenu({ name, on, items }: { name: string; on: boolean; items: NavIt
         <DialogTitle className="px-2 pt-1 text-lg font-extrabold">More</DialogTitle>
         <DialogDescription className="-mt-2 px-2 text-xs">Signed in as {name}</DialogDescription>
         {/* fits the screen: the list scrolls (admins have a long one), the title and Sign Out stay put */}
-        <ul className="-mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-1">
-          {items.map((m) => (
-            <li key={m.href}>
-              <Link
-                href={m.href}
-                onClick={() => setOpen(false)}
-                aria-current={isActive(pathname, m.href) ? "page" : undefined}
-                className={cn(
-                  "flex min-h-13 items-center gap-3 rounded-xl px-3 text-[15px] font-bold",
-                  isActive(pathname, m.href) ? "bg-nav-on" : "hover:bg-surface2"
-                )}
-              >
-                <span className="flex size-9 items-center justify-center rounded-full bg-surface2">
-                  <m.icon className="size-[18px]" />
-                </span>
-                <span className="flex-1">{m.label}</span>
-                <ChevronRight className="size-4 text-muted-foreground" />
-              </Link>
-            </li>
+        <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-1">
+          {groups(items).map((g) => (
+            <section key={g.title ?? "all"} aria-label={g.title ?? undefined}>
+              {g.title ? <GroupTitle className="px-3">{g.title}</GroupTitle> : null}
+              <ul className="flex flex-col gap-1">
+                {g.items.map((m) => (
+                  <li key={m.href}>
+                    <Link
+                      href={m.href}
+                      onClick={() => setOpen(false)}
+                      aria-current={isActive(pathname, m.href) ? "page" : undefined}
+                      className={cn("flex min-h-13 items-center gap-3 rounded-xl px-3 text-[15px] font-bold", isActive(pathname, m.href) ? "bg-nav-on" : "hover:bg-surface2")}
+                    >
+                      <span className="flex size-9 items-center justify-center rounded-full bg-surface2">
+                        <m.icon className="size-[18px]" />
+                      </span>
+                      <span className="flex-1">{m.label}</span>
+                      <ChevronRight className="size-4 text-muted-foreground" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
         <form action={signOut} className="border-t border-line pt-2">
           <button type="submit" className="flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-[15px] font-bold text-danger hover:bg-danger-soft">
             <span className="flex size-9 items-center justify-center rounded-full bg-danger-soft">
