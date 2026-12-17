@@ -8,6 +8,7 @@ import { cleanLeaveDays } from "@/lib/leave-days"
 import { cancelLeave, decideLeave, requestLeave } from "@/lib/leave"
 import { parseHours, showHours } from "@/lib/hours"
 import { titleCase } from "@/lib/names"
+import { addresses, isEmail } from "@/lib/mail"
 import type { AdminState } from "../admin/actions"
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim()
@@ -82,6 +83,9 @@ export async function saveLeaveSettings(_: AdminState, f: FormData): Promise<Adm
   await requireAdmin()
   const def = parseHours(str(f, "leaveDay"))
   if (def == null || def <= 0 || def > 24 * 60) return { error: "Hours a leave day fills in: use hours like 7.6." }
+  const leaveTo = addresses(str(f, "leaveTo"))
+  const leaveCc = addresses(str(f, "leaveCc"))
+  if ([...leaveTo, ...leaveCc].some((a) => !isEmail(a))) return { error: "One of the leave request addresses doesn't look right." }
   const types = await db.leaveType.findMany()
   for (const t of types) {
     const name = titleCase(str(f, `name_${t.id}`)).slice(0, 60)
@@ -97,7 +101,7 @@ export async function saveLeaveSettings(_: AdminState, f: FormData): Promise<Adm
     if (v && (min == null || min <= 0 || min > 24 * 60)) return { error: `Use hours like 3.8 for people's own leave days (or blank).` }
     await db.user.update({ where: { id: p.id }, data: { leaveDayMin: min } })
   }
-  await db.settings.update({ where: { id: 1 }, data: { leaveDayMin: def } })
+  await db.settings.update({ where: { id: 1 }, data: { leaveDayMin: def, leaveTo: leaveTo.join(", "), leaveCc: leaveCc.join(", ") } })
   revalidatePath("/admin/settings")
   return { ok: `Saved. A leave day is ${showHours(def)}h unless someone has their own.` }
 }

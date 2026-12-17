@@ -15,6 +15,7 @@ import { backupSettings, backupStatus } from "@/lib/backup"
 import { ActionButton, ActionForm, SubmitButton } from "../forms"
 import { FieldsForm } from "./fields"
 import { Pick } from "@/components/ui/pick"
+import { Recipients } from "@/components/ui/recipients"
 
 export const metadata = { title: "Settings · Clock'd" }
 
@@ -47,6 +48,17 @@ function Check({ name, label, checked }: { name: string; label: string; checked:
   )
 }
 
+/** Like Field, but a div: the address chips have their own buttons, which a <label> would click. */
+function Group({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5 text-xs font-bold">
+      {label}
+      {children}
+      {hint ? <span className="font-medium text-muted-foreground">{hint}</span> : null}
+    </div>
+  )
+}
+
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="flex min-w-0 flex-col gap-1.5 text-xs font-bold">
@@ -72,12 +84,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
 
         <Panel title="Where timesheets go">
           <ActionForm action={saveEmailSettings}>
-            <Field label="Send to" hint="Payroll's address. Separate several with commas.">
-              <Input name="sendTo" defaultValue={s.sendTo} placeholder="payroll@yourcompany.com.au" required />
-            </Field>
-            <Field label="CC (optional)">
-              <Input name="cc" defaultValue={s.cc} placeholder="office@yourcompany.com.au" />
-            </Field>
+            <Group label="Send to" hint="Payroll's address. Add as many as you like: press Enter or comma after each.">
+              <Recipients name="sendTo" label="Send timesheets to" defaultValue={s.sendTo} placeholder="payroll@yourcompany.com.au" />
+            </Group>
+            <Group label="CC (optional)">
+              <Recipients name="cc" label="CC timesheets to" defaultValue={s.cc} placeholder="office@yourcompany.com.au" />
+            </Group>
             <p className="rounded-xl bg-surface2 p-3 text-[13px] leading-normal font-medium">
               The subject, wording and look of every email (logo, colour, footer) are in{" "}
               <Link href="/admin/emails" className="font-bold underline">

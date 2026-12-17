@@ -234,6 +234,8 @@ model Settings {
   receiptsOn        Boolean  @default(false)
   claimsTo          String   @default("") // blank: the timesheet Send to address
   claimsCc          String   @default("")
+  leaveTo           String   @default("") // who's emailed a leave request that needs approving; blank: every admin
+  leaveCc           String   @default("")
   attachLimitMb     Int      @default(15) // receipts bigger than this together go as a link instead of attachments
   linkDays          Int      @default(30) // how long a claim's link works
   readReceipts      Boolean  @default(true) // fill in details from the photo (Tesseract, on this server)
