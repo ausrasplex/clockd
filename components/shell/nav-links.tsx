@@ -74,10 +74,11 @@ function MoreMenu({ name, on, items }: { name: string; on: boolean; items: NavIt
         <Menu className="size-5" />
         More
       </DialogTrigger>
-      <DialogContent className="top-auto bottom-3 max-w-[calc(100%-1.5rem)] translate-y-0 rounded-3xl p-4 sm:max-w-sm">
+      <DialogContent className="top-auto bottom-3 flex max-h-[calc(100dvh-1.5rem)] max-w-[calc(100%-1.5rem)] translate-y-0 flex-col rounded-3xl p-4 sm:max-w-sm">
         <DialogTitle className="px-2 pt-1 text-lg font-extrabold">More</DialogTitle>
         <DialogDescription className="-mt-2 px-2 text-xs">Signed in as {name}</DialogDescription>
-        <ul className="flex flex-col gap-1">
+        {/* fits the screen: the list scrolls (admins have a long one), the title and Sign Out stay put */}
+        <ul className="-mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-1">
           {items.map((m) => (
             <li key={m.href}>
               <Link
