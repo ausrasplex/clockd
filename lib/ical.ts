@@ -70,8 +70,8 @@ function vevent(e: Event, now: Date) {
   return lines
 }
 
-/** The whole calendar for one person (and, for admins, everyone's progress). */
-export async function feedFor(user: { id: string; name: string; role: "ADMIN" | "WORKER"; createdAt: Date }) {
+/** The whole calendar for one person (and, for anyone who can see all timesheets, everyone's progress). */
+export async function feedFor(user: { id: string; name: string; createdAt: Date; seesAll: boolean }) {
   const s = await getSettings()
   const now = new Date()
   const day = today()
@@ -128,7 +128,7 @@ export async function feedFor(user: { id: string; name: string; role: "ADMIN" | 
     }
   }
 
-  if (user.role === "ADMIN") events.push(...(await adminEvents(s, from, to, base)))
+  if (user.seesAll) events.push(...(await adminEvents(s, from, to, base)))
 
   const lines = [
     "BEGIN:VCALENDAR",
@@ -136,7 +136,7 @@ export async function feedFor(user: { id: string; name: string; role: "ADMIN" | 
     "PRODID:-//Clockd//Timesheets//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
-    `X-WR-CALNAME:${text(`Clock'd timesheets${user.role === "ADMIN" ? " (admin)" : ""}`)}`,
+    `X-WR-CALNAME:${text(`Clock'd timesheets${user.seesAll ? " (admin)" : ""}`)}`,
     `X-WR-CALDESC:${text(`When ${user.name}'s timesheets are due`)}`,
     "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
     "X-PUBLISHED-TTL:PT1H",

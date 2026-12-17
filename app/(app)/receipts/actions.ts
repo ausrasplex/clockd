@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
-import { requireUser } from "@/lib/dal"
+import { can, requireUser, type Me } from "@/lib/dal"
 import { getSettings } from "@/lib/settings"
 import { currentClaim, retotalClaim } from "@/lib/claims"
 import { findUpload, removeReceiptFile, settleUpload } from "@/lib/receipts/files"
@@ -17,11 +17,11 @@ export type ReceiptState = { error?: string; ok?: string } | undefined
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim()
 const PAID = ["CASH", "PERSONAL_CARD", "BUSINESS_CARD"] as const
 
-/** A receipt someone may change: their own while the claim is open, or any receipt for an admin. */
-async function editable(id: string, me: { id: string; role: string }) {
+/** A receipt someone may change: their own while the claim is open, or any receipt for someone who manages claims. */
+async function editable(id: string, me: Me) {
   const r = await db.receipt.findUnique({ where: { id }, include: { claim: { select: { id: true, userId: true, status: true } } } })
   if (!r) return null
-  if (me.role === "ADMIN") return r
+  if (can(me, "claims", "manage")) return r
   return r.claim.userId === me.id && (r.claim.status === "DRAFT" || r.claim.status === "SENT_BACK") ? r : null
 }
 
@@ -94,7 +94,7 @@ export async function saveReceipt(receiptId: string | null, _: ReceiptState, f: 
   }
   await retotalClaim(claimId)
   revalidatePath("/receipts")
-  redirect(me.role === "ADMIN" && f.get("back") === "admin" ? `/admin/claims/${claimId}` : "/receipts")
+  redirect(can(me, "claims", "manage") && f.get("back") === "admin" ? `/admin/claims/${claimId}` : "/receipts")
 }
 
 export async function deleteReceipt(id: string): Promise<ReceiptState> {

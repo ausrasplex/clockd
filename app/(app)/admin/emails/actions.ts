@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
-import { requireAdmin } from "@/lib/dal"
+import { requirePerm } from "@/lib/dal"
 import { getSettings } from "@/lib/settings"
 import { MailError, sendMail } from "@/lib/mail"
 import { sendLook } from "@/lib/email-brand"
@@ -30,7 +30,7 @@ function clean(key: TemplateKey, text: TemplateText) {
 }
 
 export async function saveEmailBrand(brand: EmailBrand): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("emails")
   await db.settings.update({ where: { id: 1 }, data: { emailBrand: brandOf(brand) } })
   done()
   return { ok: "Saved. Every email uses this look now." }
@@ -38,7 +38,7 @@ export async function saveEmailBrand(brand: EmailBrand): Promise<AdminState> {
 
 /** Saves one template. Fields that match the built-in aren't stored, so they pick up future improvements. */
 export async function saveEmailTemplate(key: string, text: TemplateText): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("emails")
   if (!isKey(key)) return { error: "That email doesn't exist." }
   const def = templateDef(key)
   const t = clean(key, text)
@@ -63,7 +63,7 @@ export async function saveEmailTemplate(key: string, text: TemplateText): Promis
 }
 
 export async function resetEmailTemplate(key: string): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("emails")
   if (!isKey(key)) return { error: "That email doesn't exist." }
   const s = await getSettings()
   const all = templatesOf(s.emailTemplates)
@@ -75,14 +75,14 @@ export async function resetEmailTemplate(key: string): Promise<AdminState> {
 
 /** The live preview: the template as typed, in the brand as set on the page (saved or not). */
 export async function previewTemplate(key: string, text: TemplateText, brand: EmailBrand) {
-  await requireAdmin()
+  await requirePerm("emails")
   if (!isKey(key)) return { subject: "", html: "" }
   return previewEmail(await getSettings(), key, clean(key, text), brand)
 }
 
 /** Sends the template as typed, with sample details, to the admin. Uses the saved brand (it's what will go out). */
 export async function sendTemplateTest(key: string, text: TemplateText): Promise<AdminState> {
-  const me = await requireAdmin()
+  const me = await requirePerm("emails")
   if (!isKey(key)) return { error: "That email doesn't exist." }
   const s = await getSettings()
   const m = renderSample(s, key, clean(key, text), await sendLook(s))

@@ -1,7 +1,7 @@
 // Clockd: workers fill in their week and press Send; it's emailed to payroll and kept here.
 //
 // Shape of the data:
-//   User (role ADMIN | WORKER) ── Timesheet (one per person per period: a week or a fortnight) ── Day ── Entry
+//   User (role ADMIN | WORKER, plus an optional CustomRole) ── Timesheet (one per person per period: a week or a fortnight) ── Day ── Entry
 //                                     └─ History (sent, emailed, edited, sent back …)
 //   Invite (by email, as a worker or an admin)   Job (job / site list)   Settings (one row)
 //
@@ -51,6 +51,10 @@ model User {
 
   role   Role    @default(WORKER)
   active Boolean @default(true) // switched off: can't sign in; their timesheets stay
+
+  /// A role an admin made (Finance, HR …): a worker who can also see or manage some admin areas. Admins don't have one.
+  customRoleId String?
+  customRole   CustomRole? @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
 
   /// The secret in this person's calendar link (/api/ical/<token>). Kept as is so the link can be shown again; Reset makes a new one.
   icalToken String? @unique
@@ -137,6 +141,8 @@ model Invite {
   email       String
   name        String?
   role        Role      @default(WORKER)
+  customRoleId String? // joins with this custom role (role is WORKER then)
+  customRole  CustomRole? @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
   createdById String?
   createdBy   User?     @relation("InviteCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   expiresAt   DateTime
@@ -145,6 +151,19 @@ model Invite {
   createdAt   DateTime  @default(now())
 
   @@index([email])
+}
+
+/// A role admins make on top of Admin and Worker: a worker who can also see or manage some admin areas. perms is
+/// { area: level } (lib/roles.ts), e.g. { "timesheets": "view", "claims": "manage" }. Deleting one makes its people workers.
+model CustomRole {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String   @default("")
+  perms       Json     @default("{}")
+  users       User[]
+  invites     Invite[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
 
 /// A password reset link an admin makes for someone (sent to their email).

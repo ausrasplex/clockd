@@ -2,7 +2,7 @@ import Link from "next/link"
 import { ChevronLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PageBody, PageHeader } from "@/components/shell/page-header"
-import { requireAdmin } from "@/lib/dal"
+import { requirePerm } from "@/lib/dal"
 import { getSettings, mailReady } from "@/lib/settings"
 import { brandOf, templatesOf } from "@/lib/email-templates"
 import { sampleTimesheet } from "@/lib/email-preview"
@@ -11,7 +11,7 @@ import { EmailStudio } from "./studio"
 export const metadata = { title: "Email Templates · Clock'd" }
 
 export default async function EmailsPage() {
-  await requireAdmin()
+  await requirePerm("emails")
   const s = await getSettings()
   const { values } = sampleTimesheet(s)
   return (

@@ -1,4 +1,4 @@
-import { apiAdmin } from "@/lib/admin-api"
+import { apiCan } from "@/lib/admin-api"
 import { db } from "@/lib/db"
 import { claimCsv } from "@/lib/claim-send"
 import type { FullClaim } from "@/lib/claim-data"
@@ -7,7 +7,7 @@ const STATUS = { open: ["SENT"], back: ["SENT_BACK"], paid: ["PAID"], all: ["SEN
 
 /** Every receipt in the claims All Claims is showing, as one CSV. */
 export async function GET(req: Request) {
-  if (!(await apiAdmin())) return new Response("Admins only", { status: 403 })
+  if (!(await apiCan("claims"))) return new Response("Not allowed", { status: 403 })
   const sp = new URL(req.url).searchParams
   const s = (sp.get("s") ?? "all") as keyof typeof STATUS
   const who = sp.get("who") || undefined

@@ -11,7 +11,7 @@ const VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "0.1.0"
  * Content is capped at 1100px; padding 32px on desktop, 16px on phones.
  */
 export function AppShell({ me, noun, receipts, children }: { me: Me; noun: string; receipts: boolean; children: React.ReactNode }) {
-  const admin = me.role === "ADMIN"
+  const access = { admin: me.role === "ADMIN", perms: me.perms }
   return (
     <div className="flex min-h-screen flex-col bg-bg text-ink desk:flex-row">
       <aside className="sticky top-0 z-30 hidden h-screen w-56 flex-none flex-col gap-7 self-start border-r border-line px-[18px] py-7 print:hidden! desk:flex">
@@ -19,7 +19,7 @@ export function AppShell({ me, noun, receipts, children }: { me: Me; noun: strin
           <Logo />
         </Link>
         <nav aria-label="Main">
-          <SideNav admin={admin} noun={noun} receipts={receipts} />
+          <SideNav access={access} noun={noun} receipts={receipts} />
         </nav>
       </aside>
 
@@ -40,7 +40,7 @@ export function AppShell({ me, noun, receipts, children }: { me: Me; noun: strin
       </div>
 
       <nav aria-label="Main" className="sticky bottom-0 z-25 border-t border-line bg-surface px-2 py-1.5 print:hidden desk:hidden">
-        <TabNav admin={admin} name={me.name} noun={noun} receipts={receipts} />
+        <TabNav access={access} name={me.name} noun={noun} receipts={receipts} />
       </nav>
     </div>
   )

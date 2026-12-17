@@ -4,7 +4,7 @@ import { ChevronLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PageBody, PageHeader } from "@/components/shell/page-header"
 import { WeekEditor } from "@/components/week/week-editor"
-import { requireAdmin } from "@/lib/dal"
+import { requirePerm } from "@/lib/dal"
 import { editorSetup } from "@/lib/editor-data"
 import { dateShort } from "@/lib/hours"
 import { endOf, loadSheet, periodNoun } from "@/lib/timesheets"
@@ -14,7 +14,7 @@ import { amendSheet } from "../../../actions"
 export const metadata = { title: "Edit timesheet · Clock'd" }
 
 export default async function EditSheetPage({ params }: PageProps<"/admin/timesheets/[id]/edit">) {
-  await requireAdmin()
+  await requirePerm("timesheets", "manage")
   const { id } = await params
   let sheet = await loadSheet(id)
   if (!sheet) notFound()

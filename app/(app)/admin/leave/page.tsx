@@ -4,7 +4,7 @@ import { Hero, Tile } from "@/components/shell/hero"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { Initials } from "@/components/shell/initials"
 import { db } from "@/lib/db"
-import { requireAdmin } from "@/lib/dal"
+import { can, requirePerm } from "@/lib/dal"
 import { showHours, today, toDb } from "@/lib/hours"
 import { leaveTotal } from "@/lib/leave-days"
 import { daysOfRequest, leaveSpan } from "@/lib/leave"
@@ -19,7 +19,8 @@ import { LeavePill, leaveLine } from "../../leave/leave-row"
 export const metadata = { title: "All Leave · Clock'd" }
 
 export default async function AdminLeavePage({ searchParams }: PageProps<"/admin/leave">) {
-  await requireAdmin()
+  const me = await requirePerm("leave")
+  const manage = can(me, "leave", "manage")
   const sp = await searchParams
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "")
   const who = one("who")
@@ -52,7 +53,7 @@ export default async function AdminLeavePage({ searchParams }: PageProps<"/admin
 
   return (
     <>
-      <PageHeader title="All Leave" subtitle="Approve or decline requests, and see who's away. Approved leave goes on their timesheets." />
+      <PageHeader title="All Leave" subtitle={manage ? "Approve or decline requests, and see who's away. Approved leave goes on their timesheets." : "Everyone's leave requests, and who's away."} />
       <PageBody>
         <Hero eyebrow="Leave" title={pendingCount ? `${pendingCount} request${pendingCount === 1 ? "" : "s"} to decide` : "Nothing waiting"}>
           <Tile tone="a2" label="To decide" value={String(pendingCount)} caption={pendingCount === 1 ? "request" : "requests"} />
@@ -108,7 +109,7 @@ export default async function AdminLeavePage({ searchParams }: PageProps<"/admin
                       </span>
                     </span>
                   </div>
-                  <Decide id={r.id} name={r.user.name} />
+                  {manage ? <Decide id={r.id} name={r.user.name} /> : null}
                 </li>
               ))}
             </ul>
@@ -129,29 +130,33 @@ export default async function AdminLeavePage({ searchParams }: PageProps<"/admin
                     </span>
                     <span className="text-xs text-muted-foreground">{leaveLine(leaveSpan(daysOfRequest(r)), daysOfRequest(r))}</span>
                   </span>
-                  <ActionButton
-                    variant="destructive"
-                    size="sm"
-                    className="hidden sm:inline-flex"
-                    run={adminCancelLeave.bind(null, r.id)}
-                    confirm={`Cancel ${r.user.name}'s ${r.type.name.toLowerCase()} for ${leaveSpan(daysOfRequest(r))}? It comes off their unsent timesheets.`}
-                  >
-                    Cancel
-                  </ActionButton>
-                  <span className="sm:hidden">
-                    <RowMenu
-                      label={`Options for ${r.user.name}'s ${r.type.name}`}
-                      items={[
-                        {
-                          label: "Cancel Leave",
-                          icon: <CalendarX2 />,
-                          danger: true,
-                          run: adminCancelLeave.bind(null, r.id),
-                          confirm: `Cancel ${r.user.name}'s ${r.type.name.toLowerCase()} for ${leaveSpan(daysOfRequest(r))}? It comes off their unsent timesheets.`,
-                        },
-                      ]}
-                    />
-                  </span>
+                  {manage ? (
+                    <>
+                      <ActionButton
+                        variant="destructive"
+                        size="sm"
+                        className="hidden sm:inline-flex"
+                        run={adminCancelLeave.bind(null, r.id)}
+                        confirm={`Cancel ${r.user.name}'s ${r.type.name.toLowerCase()} for ${leaveSpan(daysOfRequest(r))}? It comes off their unsent timesheets.`}
+                      >
+                        Cancel
+                      </ActionButton>
+                      <span className="sm:hidden">
+                        <RowMenu
+                          label={`Options for ${r.user.name}'s ${r.type.name}`}
+                          items={[
+                            {
+                              label: "Cancel Leave",
+                              icon: <CalendarX2 />,
+                              danger: true,
+                              run: adminCancelLeave.bind(null, r.id),
+                              confirm: `Cancel ${r.user.name}'s ${r.type.name.toLowerCase()} for ${leaveSpan(daysOfRequest(r))}? It comes off their unsent timesheets.`,
+                            },
+                          ]}
+                        />
+                      </span>
+                    </>
+                  ) : null}
                 </li>
               ))}
             </ul>

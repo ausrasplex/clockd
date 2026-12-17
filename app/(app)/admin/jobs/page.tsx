@@ -1,7 +1,7 @@
 import { Input } from "@/components/ui/input"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { db } from "@/lib/db"
-import { requireAdmin } from "@/lib/dal"
+import { requirePerm } from "@/lib/dal"
 import { addJob, archiveJob, deleteJob, editJob } from "../actions"
 import { JobMenu } from "./job-menu"
 import { ActionForm, SubmitButton } from "../forms"
@@ -9,7 +9,7 @@ import { ActionForm, SubmitButton } from "../forms"
 export const metadata = { title: "Jobs & Sites · Clock'd" }
 
 export default async function JobsPage() {
-  await requireAdmin()
+  await requirePerm("jobs")
   const jobs = await db.job.findMany({ orderBy: [{ archivedAt: { sort: "asc", nulls: "first" } }, { code: "asc" }, { name: "asc" }], include: { _count: { select: { entries: true, receipts: true } } } })
   return (
     <>

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
-import { requireAdmin, requireUser } from "@/lib/dal"
+import { requirePerm, requireUser } from "@/lib/dal"
 import { SIZE_FIELDS, defaultSize, sizeOptions, sizesOf, type Sizes, type WorkwearStatus } from "@/lib/workwear"
 import { tellAdminsWorkwear, tellPersonWorkwear } from "@/lib/workwear-mail"
 import type { AdminState } from "../admin/actions"
@@ -76,7 +76,7 @@ const SAID: Record<WorkwearStatus, string> = { ORDERED: "Marked as ordered.", GI
 
 /** Moves a request on: Ordered, Handed Over or Declined (with an optional note they see), or a declined one back. */
 export async function setRequestStatus(id: string, status: WorkwearStatus, note = ""): Promise<AdminState> {
-  const me = await requireAdmin()
+  const me = await requirePerm("workwear", "manage")
   const r = await db.workwearRequest.findUnique({ where: { id } })
   if (!r) return { error: "That request has gone." }
   if (!NEXT[r.status]?.includes(status)) return { error: "That request has already moved on. Refresh the page." }
@@ -91,7 +91,7 @@ export async function setRequestStatus(id: string, status: WorkwearStatus, note 
 }
 
 export async function setItemActive(id: string, active: boolean): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("workwear", "items")
   await db.workwearItem.update({ where: { id }, data: { active } })
   done()
   return { ok: active ? "Back on the list." : "Hidden from the list. Past requests keep it." }
@@ -99,7 +99,7 @@ export async function setItemActive(id: string, active: boolean): Promise<AdminS
 
 /** Swaps an item with the one above or below it. */
 export async function moveItem(id: string, dir: -1 | 1): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("workwear", "items")
   const all = await db.workwearItem.findMany({ orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true } })
   const i = all.findIndex((x) => x.id === id)
   const j = i + dir
@@ -111,7 +111,7 @@ export async function moveItem(id: string, dir: -1 | 1): Promise<AdminState> {
 
 /** Deletes an item nobody has asked for; others are hidden instead, so past requests keep their photo. */
 export async function deleteItem(id: string): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("workwear", "items")
   const used = await db.workwearRequest.count({ where: { itemId: id } })
   if (used) return { error: "People have asked for this one, so hide it instead." }
   await db.workwearItem.delete({ where: { id } })

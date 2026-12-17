@@ -1,5 +1,6 @@
 import "server-only"
 import { db } from "@/lib/db"
+import { peopleWho } from "@/lib/access"
 import { addresses, appUrl } from "@/lib/mail"
 import { firstName, sendNotice } from "@/lib/notify"
 import { getSettings } from "@/lib/settings"
@@ -160,9 +161,12 @@ function leaveValues(r: NonNullable<Awaited<ReturnType<typeof full>>>) {
   }
 }
 
-/** A request needs an admin: it goes to Settings › Leave's addresses, or every admin when that's blank. Best effort. */
+/**
+ * A request needs approving: it goes to Settings › Leave's addresses, or when that's blank, everyone who can approve
+ * leave (admins, and roles with Leave › Approve). Best effort.
+ */
 async function tellAdmins(requestId: string) {
-  const [r, s, admins] = await Promise.all([full(requestId), getSettings(), db.user.findMany({ where: { role: "ADMIN", active: true }, select: { email: true } })])
+  const [r, s, admins] = await Promise.all([full(requestId), getSettings(), peopleWho("leave", "manage")])
   if (!r) return
   const set = addresses(s.leaveTo)
   const to = set.length ? set : admins.map((a) => a.email)

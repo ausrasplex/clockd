@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { db } from "@/lib/db"
-import { requireAdmin } from "@/lib/dal"
+import { requirePerm } from "@/lib/dal"
 import { getSettings } from "@/lib/settings"
 import { listLayouts, specOf } from "@/lib/pdf/layouts"
 import { aiInstructions } from "@/lib/pdf/ai"
@@ -17,7 +17,7 @@ import { AiDialog, ImportDialog } from "./parts"
 export const metadata = { title: "PDF Layouts · Clock'd" }
 
 export default async function LayoutsPage() {
-  await requireAdmin()
+  await requirePerm("layouts")
   const [rows, s, ai] = await Promise.all([listLayouts(), getSettings(), aiInstructions()])
   const anySent = (await db.timesheet.count({ where: { status: "SENT" } })) > 0
 

@@ -7,7 +7,7 @@ import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { Initials } from "@/components/shell/initials"
 import { ClaimPill } from "@/components/claim-pill"
 import { db } from "@/lib/db"
-import { requireAdmin } from "@/lib/dal"
+import { requirePerm } from "@/lib/dal"
 import { showMoney } from "@/lib/money"
 import { claimRef } from "@/lib/claims"
 import { when } from "@/lib/email-html"
@@ -19,7 +19,7 @@ export const metadata = { title: "All Claims · Clock'd" }
 const STATUS = { open: ["SENT"], back: ["SENT_BACK"], paid: ["PAID"], all: ["SENT", "SENT_BACK", "PAID"] } as const
 
 export default async function ClaimsPage({ searchParams }: PageProps<"/admin/claims">) {
-  await requireAdmin()
+  await requirePerm("claims")
   await receiptsSettings()
   const sp = await searchParams
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "")

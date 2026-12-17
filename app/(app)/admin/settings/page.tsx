@@ -1,7 +1,8 @@
 import { Input } from "@/components/ui/input"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { Notice } from "@/components/auth-card"
-import { requireAdmin } from "@/lib/dal"
+import { requirePerm } from "@/lib/dal"
+import { db } from "@/lib/db"
 import { addDays, fromDb, mondayOf, showHours, showTime, today } from "@/lib/hours"
 import { getSettings } from "@/lib/settings"
 import { ReceiptPanels } from "./receipt-panels"
@@ -70,8 +71,9 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 export default async function SettingsPage({ searchParams }: PageProps<"/admin/settings">) {
-  await requireAdmin()
+  const me = await requirePerm("settings")
   const sp = await searchParams
+  const roles = me.role === "ADMIN" ? await db.customRole.findMany({ orderBy: { name: "asc" }, select: { name: true, _count: { select: { users: { where: { active: true } } } } } }) : null
   const s = await getSettings()
   const b = backupSettings()
   const layout = await layoutFor()
@@ -139,6 +141,27 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
             </ActionButton>
           </div>
         </Panel>
+
+        {roles ? (
+          <Panel title="Roles" action={<Link href="/admin/roles" className="text-[13px] font-bold text-muted-foreground hover:text-ink">Manage Roles</Link>}>
+            <p className="text-[13px] leading-normal text-muted-foreground">
+              {roles.length ? (
+                <>
+                  Besides Admin and Worker:{" "}
+                  {roles.map((r, i) => (
+                    <span key={r.name}>
+                      {i ? ", " : ""}
+                      <b className="text-ink">{r.name}</b> ({r._count.users})
+                    </span>
+                  ))}
+                  . Each one picks which admin areas its people can see or manage.
+                </>
+              ) : (
+                <>Just Admin and Worker so far. Make roles like Finance (payroll and claims), HR (leave) or Owners (workwear) that open part of the admin side to the people who need it.</>
+              )}
+            </p>
+          </Panel>
+        ) : null}
 
         <Panel title="Timesheet fields">
           <ActionForm action={saveFieldSettings}>

@@ -3,7 +3,7 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { db } from "@/lib/db"
-import { requireAdmin } from "@/lib/dal"
+import { requirePerm } from "@/lib/dal"
 import { SIZE_KINDS, photoUrl } from "@/lib/workwear"
 import { deleteItem, moveItem, setItemActive } from "../../../workwear/actions"
 import { Photo } from "../../../workwear/item-card"
@@ -12,7 +12,7 @@ import { AddItem, ItemMenu } from "./item-editor"
 export const metadata = { title: "Workwear Items · Clock'd" }
 
 export default async function WorkwearItemsPage() {
-  await requireAdmin()
+  await requirePerm("workwear", "items")
   const items = await db.workwearItem.findMany({ orderBy: [{ position: "asc" }, { createdAt: "asc" }], omit: { photo: true }, include: { _count: { select: { requests: true } } } })
   const categories = [...new Set(items.map((i) => i.category).filter(Boolean))].sort()
   return (

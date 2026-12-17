@@ -5,7 +5,7 @@ import { Hero, Tile } from "@/components/shell/hero"
 import { PageBody, PageHeader } from "@/components/shell/page-header"
 import { StatusPill } from "@/components/status"
 import { db } from "@/lib/db"
-import { requireUser } from "@/lib/dal"
+import { can, requireUser } from "@/lib/dal"
 import { dayLong, fromDb, hoursLabel, toDb, today } from "@/lib/hours"
 import { loadSheet, periodNoun, rangeOf, sheetFor, totalsOf } from "@/lib/timesheets"
 import { syncSheetHolidays } from "@/lib/holidays"
@@ -71,7 +71,7 @@ export default async function HomePage() {
           <Tile tone="a3" label="Jobs" value={String(jobs)} />
         </Hero>
 
-        <LeaveCard userId={me.id} admin={me.role === "ADMIN"} />
+        <LeaveCard userId={me.id} admin={can(me, "leave", "manage")} />
 
         <HomeCard
           icon={<ClipboardList className="size-5" />}
@@ -111,7 +111,7 @@ export default async function HomePage() {
   )
 }
 
-/** Leave on Home: what's next (or a way to ask), and for admins, requests waiting for them. */
+/** Leave on Home: what's next (or a way to ask), and for those who approve leave, requests waiting for them. */
 async function LeaveCard({ userId, admin }: { userId: string; admin: boolean }) {
   const now = toDb(today())
   const [next, pending, toDecide] = await Promise.all([

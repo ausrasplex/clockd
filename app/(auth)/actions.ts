@@ -57,7 +57,7 @@ export async function signUpFirst(_: FormState, f: FormData): Promise<FormState>
   redirect("/admin/settings?welcome=1")
 }
 
-/** Accepts an emailed invite: creates the account with the invite's email and role. */
+/** Accepts an emailed invite: creates the account with the invite's email and role (and custom role, if it still exists). */
 export async function acceptInvite(token: string, _: FormState, f: FormData): Promise<FormState> {
   const invite = await findUsableInvite(token)
   if (!invite) return { error: "This invite has expired, been cancelled or already been used. Ask an admin for a new one." }
@@ -73,7 +73,7 @@ export async function acceptInvite(token: string, _: FormState, f: FormData): Pr
     h.set(INVITE_HEADER, token)
     const res = await auth.api.signUpEmail({ body: { name, email: invite.email, password: p.password }, headers: h })
     await db.$transaction([
-      db.user.update({ where: { id: res.user.id }, data: { role: invite.role, emailVerified: true } }),
+      db.user.update({ where: { id: res.user.id }, data: { role: invite.role, customRoleId: invite.role === "ADMIN" ? null : invite.customRoleId, emailVerified: true } }),
       db.invite.update({ where: { id: invite.id }, data: { usedAt: new Date() } }),
     ])
   } catch (e) {
