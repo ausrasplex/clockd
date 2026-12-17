@@ -18,7 +18,7 @@ export async function renderNotice(s: SettingsRow, key: TemplateKey, values: Rec
 export async function sendNotice(
   s: SettingsRow,
   key: TemplateKey,
-  msg: { to: string | string[]; replyTo?: string },
+  msg: { to: string | string[]; cc?: string | string[]; replyTo?: string },
   values: Record<string, string>,
   o: { href?: string; footer?: string } = {}
 ) {

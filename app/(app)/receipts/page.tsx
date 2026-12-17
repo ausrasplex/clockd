@@ -46,7 +46,7 @@ export default async function ReceiptsPage() {
                   Add Receipt
                 </Link>
               </Button>
-              {open && n ? <SendClaim claimId={open.id} sendTo={addresses(s.claimsTo || s.sendTo)[0] ?? ""} disabled={!n} again={back} /> : null}
+              {open && n ? <SendClaim claimId={open.id} sendTo={addresses(s.claimsTo || s.sendTo).join(", ")} disabled={!n} again={back} /> : null}
             </div>
           }
         >

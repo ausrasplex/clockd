@@ -1,4 +1,5 @@
 import { Input } from "@/components/ui/input"
+import { Recipients } from "@/components/ui/recipients"
 import { Panel } from "@/components/shell/page-header"
 import { db } from "@/lib/db"
 import { showHours } from "@/lib/hours"
@@ -22,6 +23,18 @@ export async function LeavePanel({ s }: { s: SettingsRow }) {
           <Input name="leaveDay" defaultValue={hrs(s.leaveDayMin)} inputMode="decimal" />
           <span className="font-medium text-muted-foreground">People can change a day&apos;s hours when they apply (half days).</span>
         </label>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-1.5 text-xs font-bold">
+            Send leave requests to
+            <Recipients name="leaveTo" label="Send leave requests to" defaultValue={s.leaveTo} placeholder="Every admin" />
+            <span className="font-medium text-muted-foreground">Add as many as you like. Blank: every admin. Anyone here can open the link, but only admins can approve.</span>
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5 text-xs font-bold">
+            CC (optional)
+            <Recipients name="leaveCc" label="CC leave requests to" defaultValue={s.leaveCc} />
+          </div>
+        </div>
 
         <div className="flex flex-col gap-1.5">
           <span className="text-xs font-bold">Kinds of leave</span>
@@ -47,7 +60,7 @@ export async function LeavePanel({ s }: { s: SettingsRow }) {
               </label>
             </li>
           </ul>
-          <span className="text-xs text-muted-foreground">Unticked: an admin approves or declines it first (admins are emailed). Not offered: kept for past leave, hidden from new requests.</span>
+          <span className="text-xs text-muted-foreground">Unticked: an admin approves or declines it first (it&apos;s emailed to the addresses above). Not offered: kept for past leave, hidden from new requests.</span>
         </div>
 
         <details className="group rounded-xl bg-surface2 px-3.5 py-2.5">

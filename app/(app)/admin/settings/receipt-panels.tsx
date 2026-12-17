@@ -7,6 +7,7 @@ import { showMoney } from "@/lib/money"
 import { ActionForm, RowMenu, SubmitButton } from "../forms"
 import { addCard, deleteCard, saveReceiptSettings, setCardHidden } from "../claims/actions"
 import { Pick } from "@/components/ui/pick"
+import { Recipients } from "@/components/ui/recipients"
 
 const label = "flex min-w-0 flex-col gap-1.5 text-xs font-bold"
 const check = "flex items-start gap-2.5 text-[13px] font-semibold"
@@ -39,15 +40,15 @@ export async function ReceiptPanels({ s }: { s: SettingsRow }) {
             </span>
           </label>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className={label}>
+            <div className={label}>
               Send claims to
-              <Input name="claimsTo" defaultValue={s.claimsTo} placeholder={s.sendTo || "accounts@yourcompany.com.au"} />
-              <span className="font-medium text-muted-foreground">Blank: the timesheet address.</span>
-            </label>
-            <label className={label}>
+              <Recipients name="claimsTo" label="Send claims to" defaultValue={s.claimsTo} placeholder={s.sendTo ? "Same as timesheets" : "accounts@yourcompany.com.au"} />
+              <span className="font-medium text-muted-foreground">Add as many as you like. Blank: the timesheet addresses.</span>
+            </div>
+            <div className={label}>
               CC (optional)
-              <Input name="claimsCc" defaultValue={s.claimsCc} />
-            </label>
+              <Recipients name="claimsCc" label="CC claims to" defaultValue={s.claimsCc} />
+            </div>
             <label className={label}>
               Attach receipts up to (MB)
               <Input name="attachLimitMb" inputMode="numeric" defaultValue={s.attachLimitMb} />
