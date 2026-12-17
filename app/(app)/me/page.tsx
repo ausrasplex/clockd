@@ -3,7 +3,7 @@ import { LogOut, Shirt } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { Initials } from "@/components/shell/initials"
-import { requireUser } from "@/lib/dal"
+import { can, requireUser } from "@/lib/dal"
 import { signOut } from "@/app/(auth)/actions"
 import { NameForm, PasswordForm } from "./forms"
 import { CalendarLink } from "./calendar"
@@ -32,7 +32,7 @@ export default async function MePage() {
             <span className="flex flex-col">
               <span className="text-lg font-extrabold">{me.name}</span>
               <span className="text-sm text-muted-foreground">
-                {me.email} · {me.role === "ADMIN" ? "Admin" : "Worker"}
+                {me.email} · {me.roleName}
               </span>
             </span>
           </div>
@@ -54,7 +54,7 @@ export default async function MePage() {
         </Panel>
         <Panel title="Calendar reminders">
           <p className="text-[13px] leading-normal text-muted-foreground">
-            Add your timesheet due dates to your phone&apos;s calendar, with an alert before each one{me.role === "ADMIN" ? ", plus who hasn't sent yet" : ""}.
+            Add your timesheet due dates to your phone&apos;s calendar, with an alert before each one{can(me, "timesheets") ? ", plus who hasn't sent yet" : ""}.
           </p>
           <CalendarLink url={token ? `${base}/api/ical/${token}.ics` : null} privateAddress={privateAddress} />
         </Panel>

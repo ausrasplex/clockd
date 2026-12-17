@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
-import { requireAdmin } from "@/lib/dal"
+import { requirePerm } from "@/lib/dal"
 import { addresses, isEmail } from "@/lib/mail"
 import { parseMoney } from "@/lib/money"
 import { titleCase } from "@/lib/names"
@@ -22,7 +22,7 @@ const done = (id?: string) => {
 // ---------- a claim ----------
 
 export async function sendBackClaim(id: string, _: AdminState, f: FormData): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("claims", "manage")
   const why = str(f, "why").slice(0, 300)
   if (!why) return { error: "Say what needs changing; they'll see it." }
   const c = await db.claim.findUnique({ where: { id } })
@@ -34,7 +34,7 @@ export async function sendBackClaim(id: string, _: AdminState, f: FormData): Pro
 }
 
 export async function markPaid(id: string, _: AdminState, f: FormData): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("claims", "manage")
   const date = str(f, "paidAt")
   const amount = parseMoney(str(f, "paidAmount"))
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Add the date it was paid." }
@@ -48,28 +48,28 @@ export async function markPaid(id: string, _: AdminState, f: FormData): Promise<
 }
 
 export async function unmarkPaid(id: string): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("claims", "manage")
   await db.claim.update({ where: { id }, data: { status: "SENT", paidAt: null, paidCents: null, paidRef: null } })
   done(id)
   return { ok: "Back to not paid." }
 }
 
 export async function resendClaim(id: string): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("claims", "manage")
   const res = await emailClaim(id, "resend")
   done(id)
   return res.ok ? { ok: "Emailed again." } : { error: `The email didn't go: ${res.error}` }
 }
 
 export async function renewLink(id: string): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("claims", "manage")
   await newClaimLink(id, (await getSettings()).linkDays)
   done(id)
   return { ok: "New link made. The old one stopped working." }
 }
 
 export async function cancelLink(id: string): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("claims", "manage")
   await db.claim.update({ where: { id }, data: { linkToken: null, linkExpires: null } })
   done(id)
   return { ok: "Link cancelled." }
@@ -78,7 +78,7 @@ export async function cancelLink(id: string): Promise<AdminState> {
 // ---------- settings ----------
 
 export async function saveReceiptSettings(_: AdminState, f: FormData): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("settings")
   const to = addresses(str(f, "claimsTo"))
   const cc = addresses(str(f, "claimsCc"))
   if ([...to, ...cc].some((a) => !isEmail(a))) return { error: "One of the addresses doesn't look right." }
@@ -96,7 +96,7 @@ export async function saveReceiptSettings(_: AdminState, f: FormData): Promise<A
 }
 
 export async function addCard(_: AdminState, f: FormData): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("settings")
   const name = titleCase(str(f, "name")).slice(0, 60)
   const last4 = str(f, "last4").replace(/\D/g, "")
   if (!name) return { error: "Give the card a name, like Fuel Card." }
@@ -108,14 +108,14 @@ export async function addCard(_: AdminState, f: FormData): Promise<AdminState> {
 }
 
 export async function setCardHidden(id: string, hidden: boolean): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("settings")
   await db.businessCard.update({ where: { id }, data: { hidden } })
   revalidatePath("/admin/settings")
   return { ok: hidden ? "Hidden. Past receipts keep it." : "Showing again." }
 }
 
 export async function deleteCard(id: string): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("settings")
   if (await db.receipt.count({ where: { cardId: id } })) return { error: "Receipts use this card, so it's kept. Hide it instead." }
   await db.businessCard.delete({ where: { id } })
   revalidatePath("/admin/settings")

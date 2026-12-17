@@ -1,4 +1,5 @@
 import "server-only"
+import { peopleWho } from "@/lib/access"
 import { db } from "@/lib/db"
 import { appUrl } from "@/lib/mail"
 import { firstName, sendNotice } from "@/lib/notify"
@@ -26,11 +27,11 @@ function sizesLine(raw: unknown) {
   return parts.join(" · ")
 }
 
-/** A new request: every admin hears about it (except the person who asked, if they're an admin). */
+/** A new request: everyone who approves workwear hears about it (admins and roles with Workwear › Approve), except the person who asked. */
 export async function tellAdminsWorkwear(requestId: string) {
   const r = await full(requestId)
   if (!r) return
-  const [s, admins] = await Promise.all([getSettings(), db.user.findMany({ where: { role: "ADMIN", active: true, id: { not: r.user.id } }, select: { email: true } })])
+  const [s, admins] = await Promise.all([getSettings(), peopleWho("workwear", "manage", r.user.id)])
   if (!admins.length) return
   await sendNotice(
     s,

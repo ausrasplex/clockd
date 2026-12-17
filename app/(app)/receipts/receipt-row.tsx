@@ -28,6 +28,13 @@ export function ReceiptRow({ r, href }: { r: Row; href?: string }) {
       <span className="text-[15px] font-extrabold tabular-nums">{showMoney(r.totalCents)}</span>
     </>
   )
+  // the file itself (for people who can see claims but not change them): opens in a new tab
+  if (href?.startsWith("/api/"))
+    return (
+      <a href={href} target="_blank" rel="noopener" className="lift flex items-center gap-3 py-3">
+        {body}
+      </a>
+    )
   return href ? (
     <Link href={href} className="lift flex items-center gap-3 py-3">
       {body}

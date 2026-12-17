@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
-import { requireAdmin, requireUser } from "@/lib/dal"
+import { requirePerm, requireUser } from "@/lib/dal"
 import { cleanLeaveDays } from "@/lib/leave-days"
 import { cancelLeave, decideLeave, requestLeave } from "@/lib/leave"
 import { parseHours, showHours } from "@/lib/hours"
@@ -55,7 +55,7 @@ export async function cancelMyLeave(id: string): Promise<AdminState> {
 // ---------- admins ----------
 
 export async function approveLeave(id: string, note = ""): Promise<AdminState> {
-  const me = await requireAdmin()
+  const me = await requirePerm("leave", "manage")
   const res = await decideLeave(id, me.id, true, note.trim())
   if ("error" in res) return { error: res.error }
   done()
@@ -63,7 +63,7 @@ export async function approveLeave(id: string, note = ""): Promise<AdminState> {
 }
 
 export async function declineLeave(id: string, note = ""): Promise<AdminState> {
-  const me = await requireAdmin()
+  const me = await requirePerm("leave", "manage")
   const res = await decideLeave(id, me.id, false, note.trim())
   if ("error" in res) return { error: res.error }
   done()
@@ -71,7 +71,7 @@ export async function declineLeave(id: string, note = ""): Promise<AdminState> {
 }
 
 export async function adminCancelLeave(id: string): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("leave", "manage")
   const res = await cancelLeave(id)
   if ("error" in res) return { error: res.error }
   done()
@@ -80,7 +80,7 @@ export async function adminCancelLeave(id: string): Promise<AdminState> {
 
 /** Settings › Leave: default hours, the types (name, needs an admin, shown) and people's own hours. */
 export async function saveLeaveSettings(_: AdminState, f: FormData): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("settings")
   const def = parseHours(str(f, "leaveDay"))
   if (def == null || def <= 0 || def > 24 * 60) return { error: "Hours a leave day fills in: use hours like 7.6." }
   const leaveTo = addresses(str(f, "leaveTo"))

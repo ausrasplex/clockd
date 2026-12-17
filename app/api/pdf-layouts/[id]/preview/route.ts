@@ -1,5 +1,5 @@
 import { db } from "@/lib/db"
-import { apiAdmin } from "@/lib/admin-api"
+import { apiCan } from "@/lib/admin-api"
 import { pdfOf } from "@/lib/pdf"
 import { sampleSheet } from "@/lib/pdf/sample"
 import { getSettings, rulesOf } from "@/lib/settings"
@@ -11,7 +11,7 @@ import { dayIns, loadSheet, totalsOf } from "@/lib/timesheets"
  * or (with ?sample=1, or when none has been sent) a made-up one.
  */
 export async function GET(req: Request, ctx: RouteContext<"/api/pdf-layouts/[id]/preview">) {
-  if (!(await apiAdmin())) return new Response("Admins only", { status: 403 })
+  if (!(await apiCan("layouts"))) return new Response("Not allowed", { status: 403 })
   const { id } = await ctx.params
   if (!(await db.pdfLayout.findUnique({ where: { id }, select: { id: true } }))) return new Response("Not found", { status: 404 })
   const url = new URL(req.url)

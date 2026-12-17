@@ -7,7 +7,7 @@ import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { Initials } from "@/components/shell/initials"
 import { StatusPill } from "@/components/status"
 import { db } from "@/lib/db"
-import { requireAdmin } from "@/lib/dal"
+import { requirePerm } from "@/lib/dal"
 import { addDays, dateShort, hoursLabel, isDateStr, periodEnd, periodRange, showHours, today } from "@/lib/hours"
 import { getSettings, periodOf } from "@/lib/settings"
 import { endOf, nearPeriod, overlaps, periodNoun } from "@/lib/timesheets"
@@ -26,7 +26,7 @@ const STATUSES = [
 ]
 
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
-  await requireAdmin()
+  await requirePerm("timesheets")
   const sp = await searchParams
   const pick = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "")
   const settings = await getSettings()

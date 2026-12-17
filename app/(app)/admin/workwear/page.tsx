@@ -6,7 +6,7 @@ import { Initials } from "@/components/shell/initials"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { Pick } from "@/components/ui/pick"
 import { db } from "@/lib/db"
-import { requireAdmin } from "@/lib/dal"
+import { can, requirePerm } from "@/lib/dal"
 import { when } from "@/lib/email-html"
 import { SIZE_FIELDS, photoUrl, requestLine, sizeLabel, sizesOf } from "@/lib/workwear"
 import { RowMenu } from "../forms"
@@ -18,7 +18,8 @@ import { Decide } from "./decide"
 export const metadata = { title: "All Workwear · Clock'd" }
 
 export default async function AdminWorkwearPage({ searchParams }: PageProps<"/admin/workwear">) {
-  await requireAdmin()
+  const me = await requirePerm("workwear")
+  const manage = can(me, "workwear", "manage")
   const sp = await searchParams
   const who = typeof sp.who === "string" ? sp.who : ""
   const match = who ? { userId: who } : {}
@@ -41,12 +42,14 @@ export default async function AdminWorkwearPage({ searchParams }: PageProps<"/ad
         title="All Workwear"
         subtitle="Everyone's clothing sizes, and the items they've asked for."
         actions={
-          <Button asChild variant="outline" size="sm">
-            <Link href="/admin/workwear/items">
-              <Shirt />
-              Items ({itemCount})
-            </Link>
-          </Button>
+          can(me, "workwear", "items") ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href="/admin/workwear/items">
+                <Shirt />
+                Items ({itemCount})
+              </Link>
+            </Button>
+          ) : null
         }
       />
       <PageBody>
@@ -85,7 +88,7 @@ export default async function AdminWorkwearPage({ searchParams }: PageProps<"/ad
                       </span>
                     </span>
                   </div>
-                  <Decide id={r.id} name={r.user.name} status="REQUESTED" />
+                  {manage ? <Decide id={r.id} name={r.user.name} status="REQUESTED" /> : null}
                 </li>
               ))}
             </ul>
@@ -109,7 +112,7 @@ export default async function AdminWorkwearPage({ searchParams }: PageProps<"/ad
                       </span>
                     </span>
                   </div>
-                  <Decide id={r.id} name={r.user.name} status="ORDERED" />
+                  {manage ? <Decide id={r.id} name={r.user.name} status="ORDERED" /> : null}
                 </li>
               ))}
             </ul>
@@ -194,7 +197,7 @@ export default async function AdminWorkwearPage({ searchParams }: PageProps<"/ad
                     </span>
                   </span>
                   <RequestPill status={r.status} />
-                  {r.status === "DECLINED" ? (
+                  {manage && r.status === "DECLINED" ? (
                     <RowMenu label={`Options for ${r.user.name}'s ${r.item}`} items={[{ label: "Move Back to Requested", icon: <Undo2 />, run: setRequestStatus.bind(null, r.id, "REQUESTED", "") }]} />
                   ) : (
                     <span className="size-10 flex-none" />

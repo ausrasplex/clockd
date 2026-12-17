@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
-import { requireAdmin } from "@/lib/dal"
+import { requirePerm } from "@/lib/dal"
 import { isDateStr, toDb } from "@/lib/hours"
 import { titleCase } from "@/lib/names"
 import { getSettings } from "@/lib/settings"
@@ -26,7 +26,7 @@ async function after() {
 const updated = (n: number) => (n ? ` ${n} open timesheet${n === 1 ? "" : "s"} updated.` : "")
 
 export async function saveHolidaySettings(_: AdminState, f: FormData): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("settings")
   const state = str(f, "holidayState")
   if (!isState(state)) return { error: "Choose the default state." }
   const before = await getSettings()
@@ -46,7 +46,7 @@ export async function saveHolidaySettings(_: AdminState, f: FormData): Promise<A
 }
 
 export async function refreshHolidaysNow(): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("settings")
   try {
     const added = await refreshHolidays()
     const n = await after()
@@ -57,7 +57,7 @@ export async function refreshHolidaysNow(): Promise<AdminState> {
 }
 
 export async function addHoliday(_: AdminState, f: FormData): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("settings")
   const date = str(f, "date")
   const name = titleCase(str(f, "name")).slice(0, 120)
   if (!isDateStr(date)) return { error: "Choose the date." }
@@ -76,7 +76,7 @@ export async function addHoliday(_: AdminState, f: FormData): Promise<AdminState
 
 /** Deletes a day from the list. Ones from the calendar or a source stay hidden, so a refresh doesn't bring them back. */
 export async function removeHoliday(id: string): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("settings")
   const h = await db.publicHoliday.findUnique({ where: { id } })
   if (!h) return { ok: "Already gone." }
   if (h.origin === "manual") await db.publicHoliday.delete({ where: { id } })
@@ -86,7 +86,7 @@ export async function removeHoliday(id: string): Promise<AdminState> {
 }
 
 export async function restoreHoliday(id: string): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("settings")
   const h = await db.publicHoliday.update({ where: { id }, data: { hidden: false } }).catch(() => null)
   if (!h) return { error: "That day isn't there any more." }
   const n = await after()
@@ -97,7 +97,7 @@ export type SourcePreview = { rows?: PreviewRow[]; error?: string }
 
 /** Reads an iCal link and returns what it would add, for the admin to tick. Nothing is saved yet. */
 export async function previewSource(url: string, states: string[]): Promise<SourcePreview> {
-  await requireAdmin()
+  await requirePerm("settings")
   try {
     const rows = await previewIcs(await fetchIcs(url), cleanStates(states))
     if (!rows.length) return { error: "That calendar has no days from the past year on." }
@@ -108,7 +108,7 @@ export async function previewSource(url: string, states: string[]): Promise<Sour
 }
 
 export async function addSource(name: string, url: string, states: string[], keys: string[]): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("settings")
   try {
     const res = await addIcsSource(titleCase(name.trim()).slice(0, 80), url, cleanStates(states), new Set(keys))
     const n = await after()
@@ -120,7 +120,7 @@ export async function addSource(name: string, url: string, states: string[], key
 
 /** Removes a source and the days it added (days added by hand stay). */
 export async function removeSource(id: string): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("settings")
   const src = await db.holidaySource.findUnique({ where: { id } })
   if (!src) return { ok: "Already gone." }
   await db.publicHoliday.deleteMany({ where: { sourceId: id, origin: "ical" } })

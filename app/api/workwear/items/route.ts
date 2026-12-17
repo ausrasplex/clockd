@@ -1,5 +1,5 @@
 import { revalidatePath } from "next/cache"
-import { apiAdmin } from "@/lib/admin-api"
+import { apiCan } from "@/lib/admin-api"
 import { db } from "@/lib/db"
 import { titleCase } from "@/lib/names"
 import { SIZE_KINDS, parseSizeList } from "@/lib/workwear"
@@ -10,7 +10,7 @@ import { itemPhoto } from "@/lib/workwear-photo"
  * Form: id (to change one), name, category, description, sizeKind, sizes, maxQty, photo (a file), removePhoto.
  */
 export async function POST(req: Request) {
-  if (!(await apiAdmin())) return Response.json({ error: "Admins only." }, { status: 403 })
+  if (!(await apiCan("workwear", "items"))) return Response.json({ error: "You can't change workwear items." }, { status: 403 })
   const f = await req.formData().catch(() => null)
   if (!f) return Response.json({ error: "That didn't come through. Try again." }, { status: 400 })
   const str = (k: string) => String(f.get(k) ?? "").trim()

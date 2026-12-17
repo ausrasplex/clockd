@@ -2,7 +2,7 @@ import { notFound } from "next/navigation"
 import { PageBody, PageHeader } from "@/components/shell/page-header"
 import { Notice } from "@/components/auth-card"
 import { db } from "@/lib/db"
-import { requireUser } from "@/lib/dal"
+import { can, requireUser } from "@/lib/dal"
 import { fromDb } from "@/lib/hours"
 import { plainMoney } from "@/lib/money"
 import { formOptions } from "@/lib/receipts/form-data"
@@ -14,7 +14,8 @@ export const metadata = { title: "Receipt · Clock'd" }
 export default async function ReceiptPage({ params }: PageProps<"/receipts/[id]">) {
   const me = await requireUser()
   const r = await db.receipt.findUnique({ where: { id: (await params).id }, include: { claim: { select: { id: true, userId: true, status: true } } } })
-  const admin = me.role === "ADMIN"
+  // someone else's receipt, or one on a sent claim: for people who manage claims (others see it from the claim)
+  const admin = can(me, "claims", "manage")
   if (!r || (r.claim.userId !== me.id && !admin)) notFound()
   const open = r.claim.status === "DRAFT" || r.claim.status === "SENT_BACK"
   if (!open && !admin) notFound()

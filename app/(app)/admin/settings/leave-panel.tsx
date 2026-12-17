@@ -27,8 +27,8 @@ export async function LeavePanel({ s }: { s: SettingsRow }) {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-1.5 text-xs font-bold">
             Send leave requests to
-            <Recipients name="leaveTo" label="Send leave requests to" defaultValue={s.leaveTo} placeholder="Every admin" />
-            <span className="font-medium text-muted-foreground">Add as many as you like. Blank: every admin. Anyone here can open the link, but only admins can approve.</span>
+            <Recipients name="leaveTo" label="Send leave requests to" defaultValue={s.leaveTo} placeholder="Everyone who approves leave" />
+            <span className="font-medium text-muted-foreground">Add as many as you like. Blank: every admin, and anyone whose role can approve leave. Anyone here can open the link, but only they can approve.</span>
           </div>
           <div className="flex min-w-0 flex-col gap-1.5 text-xs font-bold">
             CC (optional)

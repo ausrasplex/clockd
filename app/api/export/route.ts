@@ -1,5 +1,4 @@
-import { headers } from "next/headers"
-import { auth } from "@/lib/auth"
+import { apiCan } from "@/lib/admin-api"
 import { db } from "@/lib/db"
 import { fromDb, isDateStr, periodEnd, showHours } from "@/lib/hours"
 import { getSettings, periodOf } from "@/lib/settings"
@@ -11,11 +10,9 @@ const cell = (v: string | number) => {
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
 }
 
-/** Admins: sent timesheets as CSV, one line per person per period (those in the period around ?w=, or all). */
+/** Admins and anyone who can see timesheets: sent timesheets as CSV, one line per person per period (those in the period around ?w=, or all). */
 export async function GET(req: Request) {
-  const session = await auth.api.getSession({ headers: await headers() })
-  const me = session ? await db.user.findUnique({ where: { id: session.user.id }, select: { role: true, active: true } }) : null
-  if (!me?.active || me.role !== "ADMIN") return new Response("Admins only", { status: 403 })
+  if (!(await apiCan("timesheets"))) return new Response("Not allowed", { status: 403 })
   const url = new URL(req.url)
   const w = url.searchParams.get("w") ?? ""
   const p = url.searchParams.get("p") ?? ""

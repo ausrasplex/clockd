@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Hero, Tile } from "@/components/shell/hero"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { db } from "@/lib/db"
-import { requireUser } from "@/lib/dal"
+import { can, requireUser } from "@/lib/dal"
 import { when } from "@/lib/email-html"
 import { SIZE_FIELDS, defaultSize, photoUrl, requestLine, sizeOptions, sizesOf } from "@/lib/workwear"
 import { ActionButton, RowMenu } from "../admin/forms"
@@ -72,7 +72,7 @@ export default async function WorkwearPage() {
         ) : (
           <Panel title="Items">
             <p className="text-sm text-muted-foreground">
-              Nothing to request yet.{me.role === "ADMIN" ? <> Add items in <Link href="/admin/workwear/items" className="font-semibold underline underline-offset-4">Workwear Items</Link>.</> : " An admin needs to add items first."}
+              Nothing to request yet.{can(me, "workwear", "items") ? <> Add items in <Link href="/admin/workwear/items" className="font-semibold underline underline-offset-4">Workwear Items</Link>.</> : " Someone needs to add items first."}
             </p>
           </Panel>
         )}

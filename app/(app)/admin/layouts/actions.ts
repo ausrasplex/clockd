@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
-import { requireAdmin } from "@/lib/dal"
+import { requirePerm } from "@/lib/dal"
 import { freeName, restoreBuiltIns, specOf } from "@/lib/pdf/layouts"
 import { checkLayout } from "@/lib/pdf/spec"
 import type { Prisma } from "@/generated/prisma/client"
@@ -11,7 +11,7 @@ import type { AdminState } from "../actions"
 const done = () => revalidatePath("/admin/layouts")
 
 export async function pickLayout(id: string): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("layouts")
   const row = await db.pdfLayout.findUnique({ where: { id } })
   if (!row) return { error: "That layout doesn't exist." }
   await db.settings.update({ where: { id: 1 }, data: { pdfLayoutId: id } })
@@ -21,7 +21,7 @@ export async function pickLayout(id: string): Promise<AdminState> {
 
 /** A copy of a layout, to change (export it, edit the JSON, import it). */
 export async function copyLayout(id: string): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("layouts")
   const row = await db.pdfLayout.findUnique({ where: { id } })
   if (!row) return { error: "That layout doesn't exist." }
   const spec = specOf(row)
@@ -32,7 +32,7 @@ export async function copyLayout(id: string): Promise<AdminState> {
 }
 
 export async function deleteLayout(id: string): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("layouts")
   const row = await db.pdfLayout.findUnique({ where: { id } })
   if (!row) return { error: "That layout is already gone." }
   if ((await db.pdfLayout.count()) <= 1) return { error: "Keep at least one layout: it's what timesheets are drawn with." }
@@ -50,7 +50,7 @@ export async function deleteLayout(id: string): Promise<AdminState> {
 }
 
 export async function restoreLayouts(): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("layouts")
   const before = await db.pdfLayout.count()
   await restoreBuiltIns()
   const added = (await db.pdfLayout.count()) - before
@@ -60,7 +60,7 @@ export async function restoreLayouts(): Promise<AdminState> {
 
 /** Imports one layout, or a list (as Export All makes), from a .json file or pasted JSON. */
 export async function importLayouts(_: AdminState, f: FormData): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("layouts")
   const file = f.get("file")
   let text = String(f.get("json") ?? "").trim()
   if (file instanceof File && file.size) {
@@ -101,7 +101,7 @@ const JPG = [0xff, 0xd8, 0xff]
 
 /** The company details layouts can show, and the options every layout follows. */
 export async function saveCompany(_: AdminState, f: FormData): Promise<AdminState> {
-  await requireAdmin()
+  await requirePerm("layouts")
   const companyName = String(f.get("companyName") ?? "").trim().slice(0, 80)
   const brandColor = String(f.get("brandColor") ?? "").trim()
   if (!/^#[0-9a-fA-F]{6}$/.test(brandColor)) return { error: "Pick a colour." }

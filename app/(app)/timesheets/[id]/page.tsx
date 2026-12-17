@@ -7,7 +7,7 @@ import { HistoryList, SheetView } from "@/components/sheet-view"
 import { StatusPill } from "@/components/status"
 import { BackLink } from "../../receipts/back-link"
 import { db } from "@/lib/db"
-import { requireUser } from "@/lib/dal"
+import { can, requireUser } from "@/lib/dal"
 import { fromDb, hoursLabel } from "@/lib/hours"
 import { getSettings } from "@/lib/settings"
 import { loadSheet, periodNoun, rangeOf, totalsOf } from "@/lib/timesheets"
@@ -19,7 +19,7 @@ export default async function TimesheetPage({ params, searchParams }: PageProps<
   const { id } = await params
   const sp = await searchParams
   const sheet = await loadSheet(id)
-  if (!sheet || (sheet.userId !== me.id && me.role !== "ADMIN")) notFound()
+  if (!sheet || (sheet.userId !== me.id && !can(me, "timesheets"))) notFound()
   const t = await totalsOf(sheet)
   const s = await getSettings()
   const history = await db.history.findMany({ where: { timesheetId: id }, orderBy: { createdAt: "desc" } })

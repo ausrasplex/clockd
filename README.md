@@ -25,7 +25,8 @@ Mockups: https://claude.ai/artifact/XYCXfruWpRFREvwZuMZzCc
 - **Edit** a timesheet: old values stay visible, a reason is required, payroll can be re-sent an AMENDED copy and the worker is told.
 - **Send back** a timesheet: it unlocks for the worker with a note on what to fix; payroll is told to ignore the first one.
 - History on every timesheet: sent, emailed, edited, sent back — who and when.
-- **People:** invite by email address as a Worker or an Admin (the link sets their password, works once, expires after 7 days); resend or cancel waiting invites; make someone an admin or a worker; switch someone off (their timesheets stay). There's always at least one admin.
+- **People:** invite by email address as a Worker, an Admin or one of your own roles (the link sets their password, works once, expires after 7 days); resend or cancel waiting invites; change someone's role; switch someone off (their timesheets stay). There's always at least one admin.
+- **Roles** (admins only): besides Admin and Worker, make your own roles, such as Finance (payroll and claims), HR (leave) or Owners (workwear), with starting points for each. A role is a worker who can also see or manage chosen admin areas: Timesheets, Leave and Receipts & Claims (View or Manage/Approve), Workwear (View, Approve, + Items), People (View or Manage), and Jobs & Sites, Settings, PDF Layouts and Email Templates. The nav shows each person only what their role opens; buttons they can't use are hidden and refused on the server too. Leave and workwear request emails go to everyone who can approve them. Someone with People › Manage can't make admins or hand out more than their own role, and can't change themselves or admins. Deleting a role makes its people workers.
 - **The email:** branded (see Email Templates); summary (total hours, days, jobs), a row per job per day with times, break and hours, add-ons, and the PDF + CSV attached. Reply-to is the worker. Amended copies say what changed and why; a sent-back timesheet sends a "please ignore" email.
 - Settings: Send-to address, CC, worker copy, attachments, SMTP with a test send, invite people, jobs / sites list.
 - **Timesheet period** (Settings › Timesheet fields): weekly, or fortnightly from a chosen Monday that lines up with payroll. Days before that Monday stay weekly, and timesheets already started keep their period. A fortnight shows as Week 1 and Week 2 with subtotals, on screen and in the email and PDF.
@@ -54,7 +55,7 @@ Same as Docket:
 
 - Next.js 16 (App Router), TypeScript, Tailwind 4 + shadcn/ui with the Soft tokens (`app/globals.css`)
 - Prisma 7 + PostgreSQL
-- Better Auth: invite-only, roles Admin and Worker; the first account is the admin
+- Better Auth: invite-only, roles Admin and Worker plus custom roles (`lib/roles.ts`, checked in `lib/access.ts` and `lib/dal.ts`); the first account is the admin
 - Nodemailer over the SMTP server set in Settings; the PDF is made with react-pdf, the CSV by hand
 - Nightly database backups (`lib/backup.ts`) and `scripts/restore.mjs`
 - One Docker image, `ghcr.io/ausrasplex/clockd`, with an Unraid template; runs as `nobody:users` (99:100), applies database updates on start, health check at `/api/health`
@@ -88,7 +89,7 @@ Unraid template: [`unraid/clockd.xml`](unraid/clockd.xml). Setup steps: [`unraid
 
 | Path | What it holds |
 | --- | --- |
-| `app/(app)` | Signed-in pages: Home, This week, My timesheets, Me, and `admin/` (All timesheets, People, Jobs & sites, Settings) |
+| `app/(app)` | Signed-in pages: Home, This week, My timesheets, Me, and `admin/` (All timesheets, People, Roles, Jobs & sites, Settings) |
 | `app/(auth)` | Sign in, first account, invite and password reset links |
 | `app/api` | Auth, health, a timesheet's PDF, the admin CSV export, the calendar link (`ical/`) |
 | `components/week/week-editor.tsx` | The week: days, jobs, times or totals, breaks, add-ons, Send (and an admin's edit) |
