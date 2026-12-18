@@ -75,7 +75,14 @@ export function ReceiptForm({
       const body = new FormData()
       body.set("file", file)
       const res = await fetch("/api/receipts/read", { method: "POST", body })
-      const json = await res.json()
+      // something in front of Clock'd (a proxy or tunnel) can answer with its own page instead
+      const json = await res.json().catch(() => {
+        throw new Error(
+          res.status === 413
+            ? "That file is too big for the server to accept. Try a smaller photo, or ask your admin to raise the upload limit."
+            : `The server didn't answer properly (error ${res.status}). Try again in a moment, or fill the details in by hand.`
+        )
+      })
       if (!res.ok) throw new Error(json.error ?? "Couldn't take that file.")
       setUpload(json.upload)
       const vals = json.values as Partial<Values>

@@ -18,11 +18,15 @@ export async function POST(req: Request) {
   const file = form?.get("file")
   if (!(file instanceof File) || !file.size) return Response.json({ error: "Choose a photo or PDF." }, { status: 400 })
   try {
-    const up = await keepUpload(Buffer.from(await file.arrayBuffer()))
+    const original = Buffer.from(await file.arrayBuffer())
+    const up = await keepUpload(original)
     const values: Record<string, string> = {}
     let cardId: string | null = null
     if (s.readReceipts) {
-      const { fields } = await readReceipt(await readReceiptFile(up.file), up.mime)
+      // read the photo as taken (the kept copy is shrunk and squeezed, which reads worse); an iPhone HEIC photo
+      // can't be opened as it is, so that one (or anything else the original won't read from) uses the kept copy
+      let { fields } = await readReceipt(original, up.mime)
+      if (!Object.keys(fields).length && up.mime !== "application/pdf") ({ fields } = await readReceipt(await readReceiptFile(up.file), up.mime))
       if (fields.store) values.store = fields.store
       if (fields.date) values.date = fields.date
       if (fields.totalCents) values.total = plainMoney(fields.totalCents)

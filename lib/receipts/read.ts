@@ -44,13 +44,13 @@ export function findDate(text: string): string | undefined {
   return undefined
 }
 
-/** The total: the TOTAL line (not subtotal), then AMOUNT DUE / BALANCE / EFTPOS, then the biggest amount. */
+/** The total: the TOTAL line (not subtotal or net total, which is before GST), then AMOUNT DUE / BALANCE / EFTPOS, then the biggest amount. */
 export function findTotal(lines: string[]): number | undefined {
   const tests = [/\b(grand\s+)?total\b(?!\s*(gst|tax|savings?|items?|discount))/i, /\b(amount\s+(due|paid)|balance\s+due|to\s+pay|eftpos|purchase|card\s+amount)\b/i]
   for (const re of tests) {
     for (let i = lines.length - 1; i >= 0; i--) {
       const l = lines[i]
-      if (!re.test(l) || /sub\s*-?\s*total/i.test(l)) continue
+      if (!re.test(l) || /(sub\s*-?\s*|net\s+)total/i.test(l)) continue
       const a = amountsIn(l)
       if (a.length) return a[a.length - 1]
       const next = lines[i + 1] && amountsIn(lines[i + 1])
@@ -70,11 +70,15 @@ export function findGst(lines: string[], total?: number): number | undefined {
   return undefined
 }
 
-/** The store: the first line near the top that reads like a name (letters, not an address, phone, ABN or heading). */
+/**
+ * The store: the first line near the top that reads like a name (letters, not an address, phone, ABN or heading).
+ * Specks read off the background ("& \\", "R . 1 he") are skipped: a name has a real word and is mostly letters.
+ */
 export function findStore(lines: string[]): string | undefined {
   for (const l of lines.slice(0, 6)) {
     const t = l.replace(/[^\p{L}\p{N}&'.\- ]/gu, " ").replace(/\s+/g, " ").trim()
-    if (t.replace(/[^\p{L}]/gu, "").length < 3) continue
+    const letters = t.replace(/[^\p{L}]/gu, "").length
+    if (letters < 3 || !/\p{L}{3,}/u.test(t) || letters < t.replace(/\s/g, "").length * 0.6) continue
     if (/^(tax\s+invoice|receipt|invoice|abn|ph|phone|tel|welcome|customer\s+copy|merchant\s+copy|eftpos)\b/i.test(t)) continue
     if (/^\d+\s+\w+\s+(st|street|rd|road|ave|avenue|hwy|highway|pde|parade|dr|drive|ln|lane|bvd|blvd)\b/i.test(t)) continue
     return t.length > 60 ? t.slice(0, 60) : t
@@ -83,6 +87,8 @@ export function findStore(lines: string[]): string | undefined {
 }
 
 export function readReceiptText(text: string): ReadResult {
+  // "G.S.T" and "G S T" read as GST
+  text = text.replace(/\bG\s?\.?\s?S\s?\.?\s?T\b\.?/gi, "GST")
   const lines = text
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -98,7 +104,8 @@ export function readReceiptText(text: string): ReadResult {
   if (gst !== undefined) out.gstCents = gst
   const abn = text.match(/\bABN[:\s]*((?:\d\s?){11})\b/i)
   if (abn) out.abn = abn[1].replace(/\s/g, "")
-  const card = text.match(/(?:visa|mastercard|master|amex|debit|credit|card|eftpos)[^\n]*?(\d{4})\s*$/im)
+  // "VISA ****1046" at the end of a line, or "Visa Credit x1046" anywhere in it
+  const card = text.match(/(?:visa|mastercard|master|amex|debit|credit|card|eftpos)[^\n]*?(\d{4})\s*$/im) ?? text.match(/(?:visa|mastercard|master|amex|debit|credit|card|eftpos)[^\n]*?[x*•]\s?(\d{4})\b/i)
   if (card) out.last4 = card[1]
   return out
 }
