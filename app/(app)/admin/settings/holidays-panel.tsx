@@ -1,5 +1,6 @@
 import { Trash2, Unlink } from "lucide-react"
 import { Input } from "@/components/ui/input"
+import { DatePicker } from "@/components/ui/date-picker"
 import { Panel } from "@/components/shell/page-header"
 import { Pick } from "@/components/ui/pick"
 import { db } from "@/lib/db"
@@ -132,10 +133,10 @@ export async function HolidaysPanel({ s }: { s: SettingsRow }) {
       <details className="mt-4 rounded-xl bg-surface2 px-3.5 py-2.5">
         <summary className="cursor-pointer text-[13px] font-bold">Add a day by hand</summary>
         <ActionForm action={addHoliday} className="mt-3 flex flex-col gap-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[160px_1fr]">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[200px_1fr]">
             <label className="flex flex-col gap-1.5 text-xs font-bold">
               Date
-              <Input type="date" name="date" />
+              <DatePicker name="date" aria-label="Date" required />
             </label>
             <label className="flex flex-col gap-1.5 text-xs font-bold">
               Name

@@ -1,6 +1,7 @@
 "use client"
 
 import { useActionState, useMemo, useState } from "react"
+import { DatePicker } from "@/components/ui/date-picker"
 import { X } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Pick } from "@/components/ui/pick"
@@ -51,21 +52,20 @@ export function ApplyForm({ types, dayMin, from: start, backToWeek }: { types: T
         <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
           <label className="flex min-w-0 flex-col gap-1.5 text-xs font-bold">
             First day
-            <Input
-              type="date"
+            <DatePicker
               name="from"
               value={from}
-              onChange={(e) => {
-                setFrom(e.target.value)
-                if (e.target.value > to) setTo(e.target.value)
+              onChange={(d) => {
+                setFrom(d)
+                if (d > to) setTo(d)
               }}
+              aria-label="First day"
               required
-              className="appearance-none px-3"
             />
           </label>
           <label className="flex min-w-0 flex-col gap-1.5 text-xs font-bold">
             Last day
-            <Input type="date" name="to" value={end} min={from} onChange={(e) => setTo(e.target.value)} required className="appearance-none px-3" />
+            <DatePicker name="to" value={end} min={from} onChange={setTo} aria-label="Last day" required />
           </label>
         </div>
         <label className="flex items-center gap-2.5 text-[13px] font-semibold">

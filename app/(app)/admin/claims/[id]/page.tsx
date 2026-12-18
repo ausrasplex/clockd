@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation"
+import { DatePicker } from "@/components/ui/date-picker"
 import { ExternalLink } from "lucide-react"
 import { Hero, Tile } from "@/components/shell/hero"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
@@ -71,7 +72,7 @@ export default async function AdminClaimPage({ params }: PageProps<"/admin/claim
                   <div className="grid grid-cols-2 gap-3">
                     <label className="flex min-w-0 flex-col gap-1.5 text-xs font-bold">
                       Paid on
-                      <Input type="date" name="paidAt" defaultValue={c.paidAt ? c.paidAt.toISOString().slice(0, 10) : today()} className="appearance-none px-3" />
+                      <DatePicker name="paidAt" defaultValue={c.paidAt ? c.paidAt.toISOString().slice(0, 10) : today()} aria-label="Paid on" required />
                     </label>
                     <label className="flex min-w-0 flex-col gap-1.5 text-xs font-bold">
                       Amount

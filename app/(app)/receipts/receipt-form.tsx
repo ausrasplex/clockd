@@ -5,6 +5,7 @@ import { Camera, FileUp, Loader2, ScanText, Trash2 } from "lucide-react"
 import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DatePicker } from "@/components/ui/date-picker"
 import { Pick } from "@/components/ui/pick"
 import { FormError } from "@/components/auth-card"
 import { SubmitButton } from "@/components/submit-button"
@@ -175,14 +176,7 @@ export function ReceiptForm({
         <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
           <label className="flex min-w-0 flex-col gap-1.5 text-xs font-bold">
             <span>Date {tag("date")}</span>
-            <Input
-              type="date"
-              name="date"
-              value={v.date}
-              onChange={(e) => set("date", e.target.value)}
-              required
-              className={cn("appearance-none px-3 [&::-webkit-date-and-time-value]:text-left", fieldCls("date"))}
-            />
+            <DatePicker name="date" value={v.date} onChange={(d) => set("date", d)} aria-label="Date" required className={fieldCls("date")} />
           </label>
           <label className="flex min-w-0 flex-col gap-1.5 text-xs font-bold">
             <span>Total {tag("total")}</span>
