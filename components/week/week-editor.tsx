@@ -1,6 +1,7 @@
 "use client"
 
 import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react"
+import { TimePicker } from "@/components/ui/time-picker"
 import { cn } from "cn"
 import { toast } from "sonner"
 import { AlertCircle, ArrowDown, CalendarClock, ArrowUp, Check, ChevronDown, Copy, FileText, Loader2, Plus, Send, X } from "lucide-react"
@@ -666,10 +667,10 @@ function DayEditor({
             {hours ? (
               <>
                 <Field label="Start">
-                  <input type="time" value={e.start} onChange={(x) => setEntry(e.key, { start: x.target.value })} className={INPUT} />
+                  <TimePicker value={e.start} onChange={(v) => setEntry(e.key, { start: v })} look="row" placeholder="Start" aria-label="Start" />
                 </Field>
                 <Field label="Finish">
-                  <input type="time" value={e.finish} onChange={(x) => setEntry(e.key, { finish: x.target.value })} className={INPUT} />
+                  <TimePicker value={e.finish} onChange={(v) => setEntry(e.key, { finish: v })} look="row" placeholder="Finish" aria-label="Finish" />
                 </Field>
               </>
             ) : (

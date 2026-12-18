@@ -1,4 +1,5 @@
 import { Input } from "@/components/ui/input"
+import { TimePicker } from "@/components/ui/time-picker"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { Notice } from "@/components/auth-card"
 import { requirePerm } from "@/lib/dal"
@@ -205,7 +206,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
                 <Pick name="dueOffsetDays" defaultValue={String(s.dueOffsetDays)} aria-label="Due by" options={DUE_DAYS.map((d) => ({ value: String(d.v), label: d.label }))} />
               </Field>
               <Field label="At">
-                <Input type="time" name="dueTime" defaultValue={pad(showTime(s.dueMinute))} required />
+                <TimePicker name="dueTime" defaultValue={pad(showTime(s.dueMinute))} aria-label="Due at" required />
               </Field>
               <Field label="Alert">
                 <Pick name="remindMin" defaultValue={String(s.remindMin)} aria-label="Alert" options={REMIND.map((r) => ({ value: String(r.v), label: r.label }))} />

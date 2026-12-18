@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { cn } from "cn"
 import { Input } from "@/components/ui/input"
+import { DatePicker } from "@/components/ui/date-picker"
 
 /**
  * The timesheet period (weekly or fortnightly) and how hours are entered (Hours or Totals), with the parts that only
@@ -62,7 +63,7 @@ export function FieldsForm({
         {period === 14 ? (
           <label className="flex flex-col gap-1.5 text-xs font-bold">
             First fortnight starts
-            <Input type="date" name="periodAnchor" defaultValue={anchor} required />
+            <DatePicker name="periodAnchor" defaultValue={anchor} aria-label="First fortnight starts" required />
             <span className="font-medium text-muted-foreground">
               Pick a Monday that starts one of payroll&apos;s fortnights (another day moves to its Monday). Days before it stay weekly, and timesheets already started keep their
               period.
