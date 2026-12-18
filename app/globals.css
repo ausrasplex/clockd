@@ -11,6 +11,19 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * hover: as soon as a mouse or trackpad is plugged in (any-hover), not only when it's the main pointer (Tailwind's
+ * default). Touchscreen laptops, tablets with a mouse and DeX-style desktops call touch their main pointer, which
+ * switched every hover effect off. Phones with no mouse still get none, so nothing sticks after a tap.
+ */
+@custom-variant hover {
+  @media (any-hover: hover) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   /* Folio tokens as Tailwind colours: bg-surface, text-ink, bg-a1, bg-hero, ring-sel … */
   --color-bg: var(--bg);
@@ -184,8 +197,8 @@ html body[data-scroll-locked] {
   .tabular, time, [data-money] { font-variant-numeric: tabular-nums; }
 }
 
-/* Hover only on devices that can hover, 0.15s like Folio */
-@media (hover: hover) {
+/* Hover only when there's a mouse or trackpad (see the hover variant at the top), 0.15s like Folio */
+@media (any-hover: hover) {
   a, button, summary { transition: background-color .15s ease, box-shadow .15s ease, border-color .15s ease, transform .15s ease, color .15s ease; }
   .lift:hover { transform: translateY(-2px); }
   .lift:hover .cardarrow { transform: translateX(4px); color: var(--ink); }
