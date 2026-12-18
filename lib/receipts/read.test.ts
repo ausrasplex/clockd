@@ -44,3 +44,29 @@ test("money", () => {
   assert.equal(showMoney(5), "$0.05")
   assert.equal(gstOf(8640), 785)
 })
+
+test("a car park receipt held in a hand: specks above the name, net total and G.S.T", () => {
+  const text = `& \\
+Royal Melbourne Hospital EC Sial
+3000 ABN: 88139457051 E.R
+; EXIT RHS 4 17/12/26 14:09 [lS
+; Receipt 019146 :
+17/12/26 06:44 :
+(G.S.T) $26.00 SAL
+8 Gross total $26.00 y
+MID * TERM **%*%3756 ;
+Visa Credit x1046  u E
+CONTACTLESS PURCHASE es
+TOTAL $26.00
+(00) APPROVED
+Net total $23.64
+$G.S.T 10% $2.36`
+  const r = readReceiptText(text)
+  assert.equal(r.store, "Royal Melbourne Hospital EC Sial")
+  assert.equal(r.date, "2026-12-17")
+  assert.equal(r.totalCents, 2600)
+  assert.equal(r.gstCents, 236)
+  assert.equal(r.abn, "88139457051")
+  assert.equal(r.last4, "1046")
+  assert.equal(readReceiptText("R . 1 he\nHardware House\nTOTAL $5.00").store, "Hardware House")
+})

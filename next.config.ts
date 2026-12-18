@@ -22,8 +22,11 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/**": ["./node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-*-normal.woff", "./docs/pdf-layouts.md"],
     // reading receipts: Tesseract's worker, its WebAssembly core and the English data (loaded by path, so tracing can't see them)
+    // its worker thread requires these by name too, so they're listed (missing ones crash the worker and the upload hangs)
     "/api/receipts/**": [
       "./node_modules/tesseract.js/src/**",
+      "./node_modules/tesseract.js/package.json",
+      "./node_modules/{bmp-js,idb-keyval,is-url,node-fetch,regenerator-runtime,wasm-feature-detect,zlibjs,whatwg-url,tr46,webidl-conversions}/**",
       "./node_modules/tesseract.js-core/*.js",
       "./node_modules/tesseract.js-core/*.wasm",
       "./node_modules/@tesseract.js-data/eng/4.0.0_best_int/**",
