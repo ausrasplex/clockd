@@ -14,11 +14,12 @@ export function AppShell({ me, noun, receipts, children }: { me: Me; noun: strin
   const access = { admin: me.role === "ADMIN", perms: me.perms }
   return (
     <div className="flex min-h-screen flex-col bg-bg text-ink desk:flex-row">
-      <aside className="sticky top-0 z-30 hidden h-screen w-56 flex-none flex-col gap-7 self-start border-r border-line px-[18px] py-7 print:hidden! desk:flex">
-        <Link href="/" className="px-2" aria-label="Clock'd home">
+      {/* the screen's height: the logo stays put and the menu scrolls under it when it's taller than the window */}
+      <aside className="sticky top-0 z-30 hidden h-dvh w-56 flex-none flex-col gap-7 self-start border-r border-line pt-7 print:hidden! desk:flex">
+        <Link href="/" className="mx-[18px] flex-none px-2" aria-label="Clock'd home">
           <Logo />
         </Link>
-        <nav aria-label="Main">
+        <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[18px] pb-7">
           <SideNav access={access} noun={noun} receipts={receipts} />
         </nav>
       </aside>
