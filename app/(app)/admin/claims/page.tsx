@@ -14,6 +14,7 @@ import { when } from "@/lib/email-html"
 import { receiptsSettings } from "@/lib/receipts/form-data"
 import { Pick } from "@/components/ui/pick"
 import { SmartSearch } from "@/components/smart-search"
+import { FilterDialog, FilterField } from "@/components/filter-dialog"
 import { MatchLines } from "@/components/match-lines"
 import { readQuery } from "@/lib/search-query"
 import { claimMatches, claimMatchLines, claimSearchWhere, SEARCH_RECEIPTS } from "@/lib/claim-search"
@@ -36,7 +37,8 @@ export default async function ClaimsPage({ searchParams }: PageProps<"/admin/cla
   const auto = q ? "all" : "open"
   const kept = one("s") in STATUS && !(one("sd") && one("s") === one("sd") && q !== one("sq"))
   const status = (kept ? one("s") : auto) as keyof typeof STATUS
-  const defaulted = !kept
+  // left on (or picked back to) what the page would choose anyway: treat it as the default
+  const defaulted = status === auto
   const who = one("who")
   const paid = one("paid")
   const now = new Date()
@@ -103,59 +105,55 @@ export default async function ClaimsPage({ searchParams }: PageProps<"/admin/cla
 
 
         <Panel>
-          {/* like All Timesheets: phones get Paid with on its own row, then person, status and Filter in thirds */}
-          <form className="grid grid-cols-3 items-center gap-2 sm:flex sm:flex-wrap">
+          <form className="flex items-center gap-2">
             <SmartSearch
               endpoint="/api/claims/suggest"
               defaultValue={q}
               placeholder="Search stores, sites, people, dates or CL-1A2B"
               hint="Search by store, site, category, person or date"
               examples={["17/12", "last month", "Bunnings", "Fuel"]}
-              className="col-span-3 sm:flex-[1_1_100%]"
-            />
-            <Pick
-              name="paid"
-              defaultValue={paid}
-              aria-label="Paid with"
-              look="pill"
-              className="col-span-3 w-full sm:w-auto"
-              options={[
-                { value: "", label: "Any payment" },
-                { value: "CASH", label: "Cash" },
-                { value: "PERSONAL_CARD", label: "Personal Card" },
-                { value: "BUSINESS_CARD", label: "Business Card (any)" },
-                // each card under who holds it: Shared first, then people A–Z
-                ...[...cards]
-                  .sort((a, b) => (a.holder ? 1 : 0) - (b.holder ? 1 : 0) || (a.holder?.name ?? "").localeCompare(b.holder?.name ?? ""))
-                  .map((c) => ({ value: `card:${c.id}`, label: `${c.name} ${c.last4}${c.hidden ? " (hidden)" : ""}`, group: c.holder?.name ?? "Shared" })),
-              ]}
-            />
-            <Pick
-              look="pill"
-              name="who"
-              defaultValue={who}
-              aria-label="Person"
-              className="w-full justify-center px-2 text-[13px] sm:w-auto sm:justify-between sm:pr-3 sm:pl-4 max-sm:[&>svg]:hidden"
-              options={[{ value: "", label: "Everyone" }, ...people.map((p) => ({ value: p.id, label: p.name }))]}
+              className="min-w-0 flex-1"
             />
             {defaulted ? <input type="hidden" name="sd" value={status} /> : null}
             <input type="hidden" name="sq" value={q} />
-            <Pick
-              look="pill"
-              name="s"
-              defaultValue={status}
-              aria-label="Status"
-              className="w-full justify-center px-2 text-[13px] sm:w-auto sm:justify-between sm:pr-3 sm:pl-4 max-sm:[&>svg]:hidden"
-              options={[
-                { value: "open", label: "Not paid" },
-                { value: "back", label: "Sent back" },
-                { value: "paid", label: "Paid" },
-                { value: "all", label: "Any status" },
-              ]}
-            />
-            <Button type="submit" className="h-11 min-h-11 w-full px-4 sm:w-auto">
-              Filter
-            </Button>
+            <FilterDialog
+              active={[paid, who, defaulted ? "" : status].filter(Boolean).length}
+              clearHref={q ? `/admin/claims?${new URLSearchParams({ q })}` : "/admin/claims"}
+            >
+              <FilterField label="Status">
+                <Pick
+                  name="s"
+                  defaultValue={status}
+                  aria-label="Status"
+                  options={[
+                    { value: "open", label: "Not paid" },
+                    { value: "back", label: "Sent back" },
+                    { value: "paid", label: "Paid" },
+                    { value: "all", label: "Any status" },
+                  ]}
+                />
+              </FilterField>
+              <FilterField label="Person">
+                <Pick name="who" defaultValue={who} aria-label="Person" options={[{ value: "", label: "Everyone" }, ...people.map((p) => ({ value: p.id, label: p.name }))]} />
+              </FilterField>
+              <FilterField label="Paid with">
+                <Pick
+                  name="paid"
+                  defaultValue={paid}
+                  aria-label="Paid with"
+                options={[
+                  { value: "", label: "Any payment" },
+                  { value: "CASH", label: "Cash" },
+                  { value: "PERSONAL_CARD", label: "Personal Card" },
+                  { value: "BUSINESS_CARD", label: "Business Card (any)" },
+                  // each card under who holds it: Shared first, then people A–Z
+                  ...[...cards]
+                    .sort((a, b) => (a.holder ? 1 : 0) - (b.holder ? 1 : 0) || (a.holder?.name ?? "").localeCompare(b.holder?.name ?? ""))
+                    .map((c) => ({ value: `card:${c.id}`, label: `${c.name} ${c.last4}${c.hidden ? " (hidden)" : ""}`, group: c.holder?.name ?? "Shared" })),
+                ]}
+                />
+              </FilterField>
+            </FilterDialog>
           </form>
           {q ? (
             <p className="text-[13px] text-muted-foreground">
