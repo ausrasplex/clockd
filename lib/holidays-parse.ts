@@ -1,6 +1,6 @@
 // Public holidays: the states, reading an iCal (.ics) file, and working out which state a holiday is for.
 // Pure (no database), so it's tested: lib/holidays-parse.test.ts.
-import { addDays, isDateStr } from "./hours.ts"
+import { addDays, dateShort, dayShort, isDateStr, isWeekend } from "./hours.ts"
 
 export const STATES = [
   { code: "ACT", name: "Australian Capital Territory" },
@@ -124,4 +124,35 @@ export function mergeHolidays(rows: HolidayRow[]): HolidayRow[] {
   return [...by.values()]
     .map(({ all, ...r }) => ({ ...r, states: all || r.states.length >= STATE_CODES.length ? [] : r.states }))
     .sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name))
+}
+
+export type DayHoliday = { name: string; fullDay: boolean }
+
+/** "Christmas Day (substitute day)" → "christmas day": what a substitute is standing in for. */
+const baseName = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/\((?:substitute|additional|observed)[^)]*\)|\b(?:substitute|additional|observed)(?: day| holiday)?\b/g, "")
+    .replace(/[^a-z]+/g, " ")
+    .trim()
+
+/**
+ * Public holidays that fall on a Saturday or Sunday, moved to the next business day (a weekday with no full-day
+ * holiday, or one moved there already): Christmas on Saturday → Monday, Boxing Day on Sunday → Tuesday. Skipped when
+ * the list already has a substitute day for it, so it's never paid twice. Takes date → holiday (as holidaysIn gives
+ * it, covering a few days before the period so a weekend just before it is seen); gives target date → holiday.
+ */
+export function shiftWeekendHolidays(map: Map<string, DayHoliday>): Map<string, DayHoliday> {
+  const out = new Map<string, DayHoliday>()
+  const subs = new Set([...map].flatMap(([, h]) => h.name.split(" / ").filter((n) => /substitute|additional|observed/i.test(n)).map(baseName)))
+  for (const [date, h] of [...map].sort(([a], [b]) => a.localeCompare(b))) {
+    if (!h.fullDay || !isWeekend(date)) continue
+    // a holiday on a weekend with its own substitute day on the list is already looked after
+    const names = h.name.split(" / ").filter((n) => !subs.has(baseName(n)))
+    if (!names.length) continue
+    let t = addDays(date, 1)
+    while (isWeekend(t) || map.get(t)?.fullDay || out.has(t)) t = addDays(t, 1)
+    out.set(t, { name: `${names.join(" / ")} (from ${dayShort(date).split(" ")[0]} ${dateShort(date)})`, fullDay: true })
+  }
+  return out
 }

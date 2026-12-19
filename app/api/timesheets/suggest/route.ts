@@ -3,16 +3,14 @@ import { apiUser } from "@/lib/admin-api"
 import { can } from "@/lib/access"
 import { addDays, fromDb, today, toDb } from "@/lib/hours"
 import { readQuery, spanTouches } from "@/lib/search-query"
+import { plural, type SuggestGroup, type Suggestion } from "@/lib/search-suggest"
 
 // Suggestions for the timesheet search bar as it's typed: the date it read, and the sites/jobs, people, leave,
 // public holidays and notes that match the words. ?scope=all searches everyone's (for people who can see all
 // timesheets); otherwise only the person's own.
 
-export type Suggestion = { kind: "date" | "job" | "person" | "leave" | "holiday" | "notes"; label: string; detail: string; q: string }
-export type SuggestGroup = { title: string; items: Suggestion[] }
 
 const ci = (v: string) => ({ contains: v, mode: "insensitive" as const })
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`
 
 export async function GET(req: Request) {
   const me = await apiUser()

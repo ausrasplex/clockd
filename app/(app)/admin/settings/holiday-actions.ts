@@ -31,7 +31,7 @@ export async function saveHolidaySettings(_: AdminState, f: FormData): Promise<A
   if (!isState(state)) return { error: "Choose the default state." }
   const before = await getSettings()
   const builtin = f.get("holidaysBuiltin") === "on"
-  await db.settings.update({ where: { id: 1 }, data: { holidaysOn: f.get("holidaysOn") === "on", holidayState: state, holidaysBuiltin: builtin } })
+  await db.settings.update({ where: { id: 1 }, data: { holidaysOn: f.get("holidaysOn") === "on", holidayState: state, holidaysBuiltin: builtin, holidayWeekendShift: f.get("holidayWeekendShift") === "on" } })
   const people = await db.user.findMany({ select: { id: true, state: true } })
   for (const p of people) {
     if (!f.has(`st_${p.id}`)) continue

@@ -4,6 +4,7 @@ import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { Notice } from "@/components/auth-card"
 import { requirePerm } from "@/lib/dal"
 import { db } from "@/lib/db"
+import { AREAS, cleanPerms, rank } from "@/lib/roles"
 import { addDays, fromDb, mondayOf, showHours, showTime, today } from "@/lib/hours"
 import { getSettings } from "@/lib/settings"
 import { ReceiptPanels } from "./receipt-panels"
@@ -74,7 +75,14 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 export default async function SettingsPage({ searchParams }: PageProps<"/admin/settings">) {
   const me = await requirePerm("settings")
   const sp = await searchParams
-  const roles = me.role === "ADMIN" ? await db.customRole.findMany({ orderBy: { name: "asc" }, select: { name: true, _count: { select: { users: { where: { active: true } } } } } }) : null
+  const [roles, admins, workers] =
+    me.role === "ADMIN"
+      ? await Promise.all([
+          db.customRole.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, description: true, perms: true, _count: { select: { users: { where: { active: true } } } } } }),
+          db.user.count({ where: { role: "ADMIN", active: true } }),
+          db.user.count({ where: { role: "WORKER", customRoleId: null, active: true } }),
+        ])
+      : [null, 0, 0]
   const s = await getSettings()
   const b = backupSettings()
   const layout = await layoutFor()
@@ -146,21 +154,50 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
         {roles ? (
           <Panel title="Roles" action={<Link href="/admin/roles" className="text-[13px] font-bold text-muted-foreground hover:text-ink">Manage Roles</Link>}>
             <p className="text-[13px] leading-normal text-muted-foreground">
-              {roles.length ? (
-                <>
-                  Besides Admin and Worker:{" "}
-                  {roles.map((r, i) => (
-                    <span key={r.name}>
-                      {i ? ", " : ""}
-                      <b className="text-ink">{r.name}</b> ({r._count.users})
-                    </span>
-                  ))}
-                  . Each one picks which admin areas its people can see or manage.
-                </>
-              ) : (
-                <>Just Admin and Worker so far. Make roles like Finance (payroll and claims), HR (leave) or Owners (workwear) that open part of the admin side to the people who need it.</>
-              )}
+              Admin and Worker are built in.{" "}
+              {roles.length
+                ? "Your own roles pick which admin areas their people can see or manage."
+                : "Make roles like Finance (payroll and claims), HR (leave) or Owners (workwear) that open part of the admin side to the people who need it."}
             </p>
+            <div className="-mx-1 overflow-x-auto px-1">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-line text-[11px] font-extrabold tracking-[0.06em] text-muted-foreground uppercase">
+                    <th className="py-2 pr-3 font-extrabold">Role</th>
+                    <th className="px-3 py-2 text-right font-extrabold">People</th>
+                    <th className="hidden py-2 pl-3 font-extrabold sm:table-cell">Can see or manage</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <RoleRow name="Admin" note="Built in" people={admins} tone="bg-a1">
+                    <span className="text-muted-foreground">Everything, including roles and making other admins</span>
+                  </RoleRow>
+                  {roles.map((r) => {
+                    const perms = cleanPerms(r.perms)
+                    const areas = AREAS.filter((a) => rank(perms, a.key))
+                    return (
+                      <RoleRow key={r.id} name={r.name} note={r.description} people={r._count.users} tone="bg-a2">
+                        {areas.length ? (
+                          <span className="flex flex-wrap gap-1">
+                            {areas.map((a) => (
+                              <span key={a.key} className="rounded-full bg-surface2 px-2 py-0.5 text-[11px] font-bold whitespace-nowrap">
+                                {a.label}
+                                {a.levels.length > 1 ? <span className="font-semibold text-muted-foreground"> · {a.levels[rank(perms, a.key) - 1].label.replace(/^\+ /, "+")}</span> : null}
+                              </span>
+                            ))}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">Nothing beyond a worker</span>
+                        )}
+                      </RoleRow>
+                    )
+                  })}
+                  <RoleRow name="Worker" note="Built in" people={workers} tone="bg-a3">
+                    <span className="text-muted-foreground">Only their own timesheets, leave, receipts and workwear</span>
+                  </RoleRow>
+                </tbody>
+              </table>
+            </div>
           </Panel>
         ) : null}
 
@@ -231,5 +268,26 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
         </Panel>
       </PageBody>
     </>
+  )
+}
+
+/** A row of the Roles table: a dot in the role's colour, its name and line, how many switched-on people have it. */
+function RoleRow({ name, note, people, tone, children }: { name: string; note?: string; people: number; tone: string; children: React.ReactNode }) {
+  return (
+    <tr className="border-b border-line last:border-b-0 align-top">
+      <td className="py-2.5 pr-3">
+        <span className="flex items-start gap-2">
+          <span className={`mt-1.5 size-2.5 flex-none rounded-full ${tone}`} aria-hidden />
+          <span className="flex flex-col">
+            <span className="font-bold">{name}</span>
+            {note ? <span className="text-xs text-muted-foreground">{note}</span> : null}
+            {/* phones: what they can do goes under the name rather than in its own column */}
+            <span className="mt-1.5 text-[13px] sm:hidden">{children}</span>
+          </span>
+        </span>
+      </td>
+      <td className="px-3 py-2.5 text-right font-bold tabular-nums">{people}</td>
+      <td className="hidden py-2.5 pl-3 text-[13px] sm:table-cell">{children}</td>
+    </tr>
   )
 }

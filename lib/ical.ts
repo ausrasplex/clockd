@@ -4,7 +4,7 @@ import { addDays, fromDb, hoursLabel, periodEnd, periodRange, today, toDb, zoned
 import { appUrl } from "@/lib/mail"
 import { getSettings, periodOf, type SettingsRow } from "@/lib/settings"
 import { periodNoun, periodOfSheet } from "@/lib/timesheets"
-import { holidaysIn, stateOf } from "@/lib/holidays"
+import { personHolidays, stateOf } from "@/lib/holidays"
 
 // The calendar link (RFC 5545). Each person subscribes to /api/ical/<token>.ics in their calendar app and gets a
 // "Timesheet due" event, with an alert, for each of their periods; once sent it reads "Timesheet sent ✓". Admins
@@ -122,7 +122,7 @@ export async function feedFor(user: { id: string; name: string; createdAt: Date;
 
   // their state's public holidays, as all-day events
   if (s.holidaysOn) {
-    const holidays = await holidaysIn(await stateOf(user.id, s), from, addDays(day, 366))
+    const holidays = await personHolidays(await stateOf(user.id, s), s, from, addDays(day, 366))
     for (const [date, h] of holidays) {
       events.push({ uid: `holiday-${date}-${user.id}@clockd`, start: new Date(0), minutes: 0, summary: `Public holiday: ${h.name}`, description: h.fullDay ? "Public holiday." : "Public holiday (part of the day).", url: `${base}/week?w=${date}`, alarmMin: null, allDay: date })
     }

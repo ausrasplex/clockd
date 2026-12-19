@@ -9,7 +9,7 @@ import { rangeOf } from "@/lib/timesheets"
 import { when } from "@/lib/email-html"
 import { readQuery } from "@/lib/search-query"
 import { matches, matchLines, searchWhere, SEARCH_DAYS } from "@/lib/timesheet-search"
-import { TimesheetSearch } from "@/components/timesheet-search"
+import { TimesheetSearch } from "@/components/smart-search"
 import { MatchLines } from "@/components/match-lines"
 
 export const metadata = { title: "Timesheets · Clock'd" }

@@ -5,7 +5,7 @@ import { Document, Font, Image, Page, StyleSheet, Text, View, renderToBuffer } f
 import type { Style } from "@react-pdf/stylesheet"
 import { dayShort, showBreak } from "@/lib/hours"
 import type { Block, Column, LayoutSpec, Line, Stat } from "./spec"
-import { fill, fmtHours, fmtTime, notWorked, weekdayName, type DayVM, type Model } from "./model"
+import { fill, fmtHours, fmtTime, notWorked, rundownFor, weekdayName, type DayVM, type Model } from "./model"
 
 // Draws a layout (lib/pdf/spec.ts) for a timesheet (lib/pdf/model.ts). Each block type has one function below;
 // a new block type means a new entry in spec.ts and a function here.
@@ -86,6 +86,8 @@ function BlockView({ b, ctx, last }: { b: Block; ctx: Ctx; last: boolean }) {
       return <Table b={b} ctx={ctx} gap={gap} />
     case "jobSummary":
       return <JobSummary b={b} ctx={ctx} gap={gap} />
+    case "totals":
+      return <Totals b={b} ctx={ctx} gap={gap} />
     case "signatures":
       return ctx.m.signatures ? <Signatures b={b} ctx={ctx} gap={gap} /> : null
     case "addons": {
@@ -162,17 +164,28 @@ function StatBox({ s, ctx, big }: { s: Stat; ctx: Ctx; big: boolean }) {
   )
 }
 
+const LEAVE_SOFT = "#fff0dc"
+const LEAVE_INK = "#7a4a12"
+/** Leave tiles only show on a timesheet with leave. */
+const leaveOn = (mode: "off" | "total" | "types", ctx: Ctx) => mode !== "off" && ctx.m.leaveTypes.length > 0
+/** "Annual Leave" → "Annual" in a small chip. */
+const shortLeave = (name: string) => name.replace(/\s+leave$/i, "") || name
+const leaveCaption = (ctx: Ctx) => ctx.m.leaveTypes.map((t) => `${shortLeave(t.name)} ${fmtHours(t.min)}`).join(" · ")
+
 function Card({ b, ctx, gap }: { b: Extract<Block, { type: "card" }>; ctx: Ctx; gap: number }) {
   return (
     <View style={{ backgroundColor: ctx.color(b.background), color: ctx.color(b.color), borderRadius: b.radius, padding: 16, marginBottom: gap }}>
       {b.eyebrow ? <Text style={{ fontSize: 8, color: ctx.color(b.eyebrowColor), letterSpacing: 0.8, ...ctx.weight("bold") }}>{fill(b.eyebrow, ctx.m.values).toUpperCase()}</Text> : null}
       {b.title ? <Text style={{ fontSize: 20, marginTop: 4, ...ctx.weight("heavy") }}>{fill(b.title, ctx.m.values)}</Text> : null}
       {b.subtitle ? <Text style={{ fontSize: 8.5, marginTop: 3, opacity: 0.8 }}>{fill(b.subtitle, ctx.m.values)}</Text> : null}
-      {b.tiles.length ? (
+      {b.tiles.length || leaveOn(b.leave, ctx) ? (
         <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
           {b.tiles.map((s, i) => (
             <StatBox key={i} s={s} ctx={ctx} big />
           ))}
+          {leaveOn(b.leave, ctx) ? (
+            <StatBox s={{ label: "Leave", value: `${ctx.m.values.leave}h`, caption: b.leave === "types" ? leaveCaption(ctx) : undefined, background: "peach" }} ctx={ctx} big />
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -187,10 +200,28 @@ function Headline({ b, ctx, gap }: { b: Extract<Block, { type: "headline" }>; ct
           <LineText key={i} l={l} ctx={ctx} />
         ))}
       </View>
-      <View style={{ flexDirection: "row", gap: 5 }}>
+      <View style={{ flexDirection: "row", gap: 5, alignItems: "flex-end" }}>
         {b.stats.map((s, i) => (
           <StatBox key={i} s={s} ctx={ctx} big={false} />
         ))}
+        {leaveOn(b.leave, ctx) && b.leave === "total" ? <StatBox s={{ label: "Leave", value: `${ctx.m.values.leave}h`, background: LEAVE_SOFT }} ctx={ctx} big={false} /> : null}
+        {leaveOn(b.leave, ctx) && b.leave === "types" ? (
+          // a Leave group: its total, then a chip per kind of leave
+          <View style={{ backgroundColor: "#fff7ec", borderRadius: 7, padding: 3, gap: 3 }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 10, paddingHorizontal: 3, fontSize: 6.5, color: LEAVE_INK, ...ctx.weight("heavy") }}>
+              <Text>LEAVE</Text>
+              <Text>{ctx.m.values.leave}h</Text>
+            </View>
+            <View style={{ flexDirection: "row", gap: 3 }}>
+              {ctx.m.leaveTypes.map((t) => (
+                <View key={t.name} style={{ backgroundColor: "#fde3c0", borderRadius: 5, paddingVertical: 3, paddingHorizontal: 5 }}>
+                  <Text style={{ fontSize: 6.5, color: LEAVE_INK, ...ctx.weight("bold") }}>{shortLeave(t.name)}</Text>
+                  <Text style={{ fontSize: 10, ...ctx.weight("heavy") }}>{fmtHours(t.min)}h</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
       </View>
     </View>
   )
@@ -459,6 +490,109 @@ function Table({ b, ctx, gap }: { b: Extract<Block, { type: "table" }>; ctx: Ctx
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const monthOf = (d: string) => MONTHS[Number(d.slice(5, 7)) - 1]
+
+// ---------- totals ----------
+
+const GROUPS = {
+  worked: { band: "#efebfe", ink: "#4b3a9e" },
+  leave: { band: "#fff0dc", ink: "#7a4a12" },
+  holidays: { band: "#f4f4f7", ink: "#55536e" },
+}
+
+/** The hours to be paid, grouped (see the "totals" block in spec.ts). Like the mockup: tinted group bands with their totals. */
+function Totals({ b, ctx, gap }: { b: Extract<Block, { type: "totals" }>; ctx: Ctx; gap: number }) {
+  const { m } = ctx
+  const all = rundownFor(m.days, m.dayMin)
+  const weeks = b.weeks && m.weeks.length > 1 ? m.weeks.map((w) => ({ label: `Week ${w.n}`, r: rundownFor(m.days.filter((d) => w.dates.includes(d.date)), m.dayMin) })) : []
+  const W = 50
+  const days = (n: number) => (n ? String(n).replace(/\.0$/, "") : "")
+  const h = (n: number) => fmtHours(n)
+  const pick = <T,>(r: typeof all, f: (r: typeof all) => T) => f(r)
+
+  // rows: [label, days, per-week, total]
+  type Row = { label: string; days: string; weeks: string[]; total: string }
+  const row = (label: string, f: (r: typeof all) => number, d: string): Row => ({ label, days: d, weeks: weeks.map((w) => h(pick(w.r, f))), total: h(f(all)) })
+  const groups: { key: keyof typeof GROUPS; label: string; head: Row; rows: Row[] }[] = []
+  groups.push({
+    key: "worked",
+    label: "Worked",
+    head: row("Worked", (r) => r.workedNormal + r.ot, days(all.workedDays)),
+    rows: [
+      row("Normal", (r) => r.workedNormal, days(all.workedDays)),
+      ...(m.split
+        ? [row("Overtime 1.5×", (r) => r.ot15, ""), row("Overtime 2×", (r) => r.ot2, "")]
+        : [row("Overtime", (r) => r.ot, days(all.otDays))]),
+    ],
+  })
+  if (all.leave.length) {
+    const lm = (r: typeof all) => r.leave.reduce((t, x) => t + x.min, 0)
+    groups.push({
+      key: "leave",
+      label: "Leave",
+      head: row("Leave", lm, days(all.leave.reduce((t, x) => t + x.days, 0))),
+      rows: all.leave.map((l) => row(l.name, (r) => r.leave.find((x) => x.name === l.name)?.min ?? 0, days(l.days))),
+    })
+  }
+  if (all.holidays.length) {
+    const hm = (r: typeof all) => r.holidays.reduce((t, x) => t + x.min, 0)
+    groups.push({
+      key: "holidays",
+      label: "Public holidays",
+      head: row("Public holidays", hm, days(all.holidays.reduce((t, x) => t + x.days, 0))),
+      rows: all.holidays.map((x) => row(x.name, (r) => r.holidays.find((y) => y.name === x.name)?.min ?? 0, days(x.days))),
+    })
+  }
+
+  const cells = (r: Row, style: Style = {}) => (
+    <>
+      {weeks.map((_, i) => (
+        <Text key={i} style={{ width: W, textAlign: "right", ...style }}>
+          {r.weeks[i]}
+        </Text>
+      ))}
+      {b.days ? <Text style={{ width: 40, textAlign: "right", color: ctx.color("muted"), ...style }}>{r.days}</Text> : null}
+      <Text style={{ width: W, textAlign: "right", ...style }}>{r.total}</Text>
+    </>
+  )
+
+  return (
+    <View style={{ marginBottom: gap }} wrap={false}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 4 }}>
+        <Text style={{ fontSize: 12, ...ctx.weight("heavy") }}>{fill(b.title, m.values)}</Text>
+        <Text style={{ fontSize: 7.5, color: ctx.color("muted") }}>hours to be paid</Text>
+      </View>
+      <View style={{ flexDirection: "row", borderTopWidth: 1.5, borderTopColor: ctx.color("ink"), paddingTop: 4, paddingBottom: 3, fontSize: 7, color: ctx.color("muted"), ...ctx.weight("bold") }}>
+        <Text style={{ flex: 1 }}> </Text>
+        {cells({ label: "", days: "DAYS", weeks: weeks.map((w) => w.label.toUpperCase()), total: weeks.length ? "TOTAL" : "HOURS" })}
+      </View>
+      {groups.map((g) => (
+        <View key={g.key} style={{ marginBottom: 5 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: GROUPS[g.key].band, borderRadius: 5, paddingVertical: 5, paddingHorizontal: 6 }}>
+            <Text style={{ flex: 1, fontSize: 8.5, letterSpacing: 0.3, color: GROUPS[g.key].ink, ...ctx.weight("heavy") }}>{g.label.toUpperCase()}</Text>
+            {cells(g.head, { fontSize: 10.5, ...ctx.weight("heavy") })}
+          </View>
+          {g.rows.map((r) => (
+            <View key={r.label} style={{ flexDirection: "row", paddingVertical: 3.5, paddingLeft: 14, paddingRight: 6, borderBottomWidth: 0.5, borderBottomColor: ctx.color("line") }}>
+              <Text style={{ flex: 1 }}>{r.label}</Text>
+              {cells(r, ctx.weight("bold"))}
+            </View>
+          ))}
+        </View>
+      ))}
+      <View style={{ flexDirection: "row", alignItems: "flex-end", borderTopWidth: 1.5, borderTopColor: ctx.color("ink"), paddingTop: 6, paddingHorizontal: 6 }}>
+        <Text style={{ flex: 1, fontSize: 10, ...ctx.weight("heavy") }}>Total to be paid</Text>
+        {cells({ label: "", days: days(all.paidDays), weeks: weeks.map((w) => h(w.r.total)), total: h(all.total) }, { fontSize: 12, ...ctx.weight("heavy") })}
+      </View>
+      {b.summary ? (
+        <Text style={{ fontSize: 7.5, color: ctx.color("muted"), marginTop: 3, paddingHorizontal: 6 }}>
+          Normal {h(all.normal)} (worked {h(all.workedNormal)}
+          {all.leave.length ? ` + leave ${h(all.leave.reduce((t, x) => t + x.min, 0))}` : ""}
+          {all.holidays.length ? ` + public holidays ${h(all.holidays.reduce((t, x) => t + x.min, 0))}` : ""}) · Overtime {h(all.ot)}
+        </Text>
+      ) : null}
+    </View>
+  )
+}
 
 // ---------- hours by job ----------
 

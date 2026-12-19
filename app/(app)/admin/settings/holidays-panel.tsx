@@ -65,6 +65,13 @@ export async function HolidaysPanel({ s }: { s: SettingsRow }) {
           <input type="checkbox" name="holidaysBuiltin" defaultChecked={s.holidaysBuiltin} className="size-[18px] accent-primary" />
           Fill the list from the built-in holiday calendar (every state, refreshed weekly)
         </label>
+        <label className="flex items-center gap-2.5 text-[13px] font-semibold">
+          <input type="checkbox" name="holidayWeekendShift" defaultChecked={s.holidayWeekendShift} className="size-[18px] accent-primary" />
+          Move weekend holidays to the next business day
+        </label>
+        <span className="-mt-1.5 text-xs text-muted-foreground">
+          A public holiday on a Saturday or Sunday puts its hours on the next weekday that isn&apos;t a holiday (Christmas on Saturday → Monday, Boxing Day on Sunday → Tuesday). Skipped when the list already has a substitute day for it, so it&apos;s never paid twice.
+        </span>
         <details className="group rounded-xl bg-surface2 px-3.5 py-2.5">
           <summary className="cursor-pointer text-[13px] font-bold">Each person&apos;s state</summary>
           <ul className="mt-2 flex flex-col">

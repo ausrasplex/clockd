@@ -13,6 +13,11 @@ import { claimRef } from "@/lib/claims"
 import { when } from "@/lib/email-html"
 import { receiptsSettings } from "@/lib/receipts/form-data"
 import { Pick } from "@/components/ui/pick"
+import { SmartSearch } from "@/components/smart-search"
+import { MatchLines } from "@/components/match-lines"
+import { readQuery } from "@/lib/search-query"
+import { claimMatches, claimMatchLines, claimSearchWhere, SEARCH_RECEIPTS } from "@/lib/claim-search"
+import { today } from "@/lib/hours"
 
 export const metadata = { title: "All Claims · Clock'd" }
 
@@ -23,7 +28,15 @@ export default async function ClaimsPage({ searchParams }: PageProps<"/admin/cla
   await receiptsSettings()
   const sp = await searchParams
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "")
-  const status = (one("s") in STATUS ? one("s") : "open") as keyof typeof STATUS
+  const q = one("q").trim().slice(0, 120)
+  const query = readQuery(q, today())
+  // a search looks at every status unless one's picked. The form always sends the status, so it also
+  // sends what the status was left on by default (sd) and the search it was showing (sq): a new search
+  // with the status still on that default looks at every status again.
+  const auto = q ? "all" : "open"
+  const kept = one("s") in STATUS && !(one("sd") && one("s") === one("sd") && q !== one("sq"))
+  const status = (kept ? one("s") : auto) as keyof typeof STATUS
+  const defaulted = !kept
   const who = one("who")
   const paid = one("paid")
   const now = new Date()
@@ -34,16 +47,20 @@ export default async function ClaimsPage({ searchParams }: PageProps<"/admin/cla
     : ["CASH", "PERSONAL_CARD", "BUSINESS_CARD"].includes(paid)
       ? { paidWith: paid as "CASH" }
       : undefined
-  const where: Prisma.ClaimWhereInput = { status: { in: [...STATUS[status]] }, ...(who ? { userId: who } : {}), ...(receiptWhere ? { receipts: { some: receiptWhere } } : {}) }
+  const where: Prisma.ClaimWhereInput = {
+    AND: [{ status: { in: [...STATUS[status]] }, ...(who ? { userId: who } : {}), ...(receiptWhere ? { receipts: { some: receiptWhere } } : {}) }, claimSearchWhere(query)],
+  }
 
-  const [claims, people, cards, waiting, monthCards, monthGst, byCard] = await Promise.all([
-    db.claim.findMany({ where, orderBy: { sentAt: "desc" }, take: 200, include: { user: { select: { name: true } }, _count: { select: { receipts: true } } } }),
+  const [claims, people, cards, waiting, monthCards, monthGst, byCard, backCount, paidMonth] = await Promise.all([
+    db.claim.findMany({ where, orderBy: { sentAt: "desc" }, take: 200, include: { user: { select: { name: true } }, _count: { select: { receipts: true } }, receipts: SEARCH_RECEIPTS } }).then((cs) => (q ? cs.filter((c) => claimMatches(c, query)) : cs)),
     db.user.findMany({ where: { claims: { some: {} } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     db.businessCard.findMany({ orderBy: { createdAt: "asc" }, include: { holder: { select: { name: true } } } }),
     db.claim.aggregate({ where: { status: "SENT" }, _sum: { owedCents: true }, _count: true }),
     db.receipt.aggregate({ where: { paidWith: "BUSINESS_CARD", date: { gte: monthStart }, claim: { status: { in: ["SENT", "PAID"] } } }, _sum: { totalCents: true }, _count: true }),
     db.receipt.aggregate({ where: { date: { gte: monthStart }, claim: { status: { in: ["SENT", "PAID"] } } }, _sum: { gstCents: true } }),
     db.receipt.groupBy({ by: ["cardId", "claimId"], where: { paidWith: "BUSINESS_CARD", date: { gte: monthStart }, claim: { status: { in: ["SENT", "PAID"] } } }, _sum: { totalCents: true }, _count: true }),
+    db.claim.count({ where: { status: "SENT_BACK" } }),
+    db.claim.aggregate({ where: { status: "PAID", paidAt: { gte: monthStart } }, _sum: { owedCents: true }, _count: true }),
   ])
   // business card spending this month, by person and card
   const claimOwners = new Map((await db.claim.findMany({ where: { id: { in: [...new Set(byCard.map((b) => b.claimId))] } }, select: { id: true, user: { select: { name: true } } } })).map((c) => [c.id, c.user.name]))
@@ -66,7 +83,7 @@ export default async function ClaimsPage({ searchParams }: PageProps<"/admin/cla
         subtitle="Receipts everyone has sent. Open one to send it back or mark it paid."
         actions={
           <Button asChild variant="outline" size="sm">
-            <a href={`/api/claims/export?${new URLSearchParams({ s: status, who, paid }).toString()}`}>
+            <a href={`/api/claims/export?${new URLSearchParams({ s: status, who, paid, ...(q ? { q } : {}) }).toString()}`}>
               <Download />
               Export CSV
             </a>
@@ -74,7 +91,11 @@ export default async function ClaimsPage({ searchParams }: PageProps<"/admin/cla
         }
       />
       <PageBody>
-        <Hero eyebrow="Expense claims" title={waiting._count ? `${waiting._count} claim${waiting._count === 1 ? "" : "s"} waiting to be paid` : "Nothing waiting to be paid"}>
+        <Hero
+          eyebrow="Expense claims"
+          title={waiting._count ? `${waiting._count} claim${waiting._count === 1 ? "" : "s"} waiting to be paid` : "Nothing waiting to be paid"}
+          line={`${backCount ? `${backCount} sent back to fix` : "None sent back"} · ${paidMonth._count ? `${paidMonth._count} paid in ${month} (${showMoney(paidMonth._sum.owedCents ?? 0)})` : `none paid yet in ${month}`}`}
+        >
           <Tile tone="a1" label="Waiting to be paid" value={showMoney(waiting._sum.owedCents ?? 0)} caption={`${waiting._count} claim${waiting._count === 1 ? "" : "s"}`} href="/admin/claims?s=open" />
           <Tile tone="a2" label={`Business cards · ${month}`} value={showMoney(monthCards._sum.totalCents ?? 0)} caption={`${monthCards._count} receipt${monthCards._count === 1 ? "" : "s"}`} />
           <Tile tone="a3" label={`GST · ${month}`} value={showMoney(monthGst._sum.gstCents ?? 0)} caption="Sent receipts" />
@@ -84,6 +105,14 @@ export default async function ClaimsPage({ searchParams }: PageProps<"/admin/cla
         <Panel>
           {/* like All Timesheets: phones get Paid with on its own row, then person, status and Filter in thirds */}
           <form className="grid grid-cols-3 items-center gap-2 sm:flex sm:flex-wrap">
+            <SmartSearch
+              endpoint="/api/claims/suggest"
+              defaultValue={q}
+              placeholder="Search stores, sites, people, dates or CL-1A2B"
+              hint="Search by store, site, category, person or date"
+              examples={["17/12", "last month", "Bunnings", "Fuel"]}
+              className="col-span-3 sm:flex-[1_1_100%]"
+            />
             <Pick
               name="paid"
               defaultValue={paid}
@@ -109,6 +138,8 @@ export default async function ClaimsPage({ searchParams }: PageProps<"/admin/cla
               className="w-full justify-center px-2 text-[13px] sm:w-auto sm:justify-between sm:pr-3 sm:pl-4 max-sm:[&>svg]:hidden"
               options={[{ value: "", label: "Everyone" }, ...people.map((p) => ({ value: p.id, label: p.name }))]}
             />
+            {defaulted ? <input type="hidden" name="sd" value={status} /> : null}
+            <input type="hidden" name="sq" value={q} />
             <Pick
               look="pill"
               name="s"
@@ -126,6 +157,16 @@ export default async function ClaimsPage({ searchParams }: PageProps<"/admin/cla
               Filter
             </Button>
           </form>
+          {q ? (
+            <p className="text-[13px] text-muted-foreground">
+              <b className="text-ink">{claims.length === 1 ? "1 claim" : `${claims.length} claims`}</b>
+              {query.span ? ` with receipts in ${query.span.label}` : ""}
+              {query.words.length ? ` matching “${query.text}”` : ""} ·{" "}
+              <Link href={`/admin/claims?${new URLSearchParams({ ...(one("s") ? { s: status } : {}), who, paid }).toString()}`} className="font-bold text-ink underline underline-offset-4">
+                Clear search
+              </Link>
+            </p>
+          ) : null}
           {claims.length ? (
             <ul className="flex flex-col">
               {claims.map((c) => (
@@ -146,6 +187,7 @@ export default async function ClaimsPage({ searchParams }: PageProps<"/admin/cla
                         {c.cardCents ? ` · ${showMoney(c.cardCents)} on cards` : ""}
                         {c.emailStatus === "FAILED" ? " · email failed" : ""}
                       </span>
+                      {q ? <MatchLines lines={claimMatchLines(c, query)} words={query.words} max={3} /> : null}
                     </span>
                     <ClaimPill status={c.status} className="hidden sm:block" />
                     <span className="flex flex-col items-end">
@@ -157,7 +199,7 @@ export default async function ClaimsPage({ searchParams }: PageProps<"/admin/cla
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted-foreground">No claims match.</p>
+            <p className="text-sm text-muted-foreground">{q ? "No claims match. Try a store, a site, a person, or a date like 17/12." : "No claims match."}</p>
           )}
         </Panel>
 

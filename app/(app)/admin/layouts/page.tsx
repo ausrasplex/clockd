@@ -204,6 +204,14 @@ function Thumb({ spec }: { spec: LayoutSpec }) {
                   <span className="h-4 flex-1 rounded-[1px] bg-a3" />
                 </span>
               )
+            case "totals":
+              return (
+                <span key={i} className="flex flex-none flex-col gap-[2px]">
+                  <span className="h-1.5 rounded-[1px] bg-[#efebfe]" />
+                  <span className="h-1.5 rounded-[1px] bg-[#fff0dc]" />
+                  <span className="h-[2px] bg-ink" />
+                </span>
+              )
             case "signatures":
               return <span key={i} className="mt-auto h-1.5 flex-none border-b border-dashed border-[#777]" />
             default:
