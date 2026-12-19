@@ -9,7 +9,7 @@ const L = (x: Input): LayoutInput => ({ format: "clockd-pdf-layout", version: 1,
 export const BUILT_INS: Record<string, LayoutInput> = {
   soft: L({
     name: "Soft",
-    description: "Clock'd's look: a summary card with three tiles, then a row per job.",
+    description: "Clock'd's look: a summary card with three tiles (and Leave when there's any), a row per job, then the totals.",
     page: { size: "A4", orientation: "portrait", margin: 36, font: "jakarta", fontSize: 9.5, gap: 14 },
     blocks: [
       { type: "text", text: "Clock'd", size: 11, weight: "heavy" },
@@ -26,6 +26,7 @@ export const BUILT_INS: Record<string, LayoutInput> = {
           { label: "Days worked", value: "{days}", background: "peach" },
           { label: "Overtime", value: "{overtime}", caption: "{overtimeDetail}", background: "lime" },
         ],
+        leave: "types",
         radius: 14,
       },
       {
@@ -43,6 +44,7 @@ export const BUILT_INS: Record<string, LayoutInput> = {
         totalLabel: "{Period} total",
       },
       { type: "addons", label: "Add-ons: " },
+      { type: "totals", title: "Totals", days: true, weeks: true, summary: true },
       { type: "footer", left: "Made by Clock'd", right: "{page} of {pages}" },
     ],
   }),
@@ -64,6 +66,7 @@ export const BUILT_INS: Record<string, LayoutInput> = {
           { label: "Normal", value: "{normal}", background: "#f4f4f7" },
           { label: "Overtime", value: "{overtime}", background: "#f8fdd6" },
         ],
+        leave: "total",
         rule: true,
       },
       {
@@ -82,6 +85,7 @@ export const BUILT_INS: Record<string, LayoutInput> = {
         totalLabel: "{Period} total",
       },
       { type: "addons", label: "Add-ons: " },
+      { type: "totals", title: "Totals", days: true, weeks: true, summary: true },
       { type: "footer", left: "Clock'd · {name} · {range}", right: "{page} of {pages}" },
     ],
   }),

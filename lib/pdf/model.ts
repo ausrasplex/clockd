@@ -44,6 +44,64 @@ export type Model = {
   company: string
   brand: string
   logo: { data: Buffer; format: "png" | "jpg" } | null
+  leaveTypes: { name: string; min: number }[] // each kind of leave taken this period, most first
+  dayMin: number // a full day's hours, for counting leave and holidays in days
+}
+
+export type Rundown = {
+  workedNormal: number
+  ot: number
+  ot15: number
+  ot2: number
+  workedDays: number
+  otDays: number
+  leave: { name: string; min: number; days: number }[]
+  holidays: { name: string; min: number; days: number }[]
+  total: number
+  normal: number
+  paidDays: number
+}
+
+/** The Totals block's numbers for some days (a whole period, or one week of a fortnight). Days are in day-lengths. */
+export function rundownFor(days: DayVM[], dayMin: number): Rundown {
+  const frac = (min: number) => Math.round((min / (dayMin || 456)) * 2) / 2
+  const leave = new Map<string, { name: string; min: number; days: number }>()
+  const holidays = new Map<string, { name: string; min: number; days: number }>()
+  for (const d of days) {
+    for (const e of d.entries) {
+      if (e.leave && e.spanMin) {
+        const x = leave.get(e.job) ?? { name: e.job, min: 0, days: 0 }
+        x.min += e.spanMin
+        x.days += frac(e.spanMin)
+        leave.set(e.job, x)
+      }
+      if (e.holiday && e.spanMin) {
+        const name = e.job.replace(/^Public Holiday · /, "")
+        const x = holidays.get(name) ?? { name, min: 0, days: 0 }
+        x.min += e.spanMin
+        x.days += frac(e.spanMin)
+        holidays.set(name, x)
+      }
+    }
+  }
+  const sum = (f: (d: DayVM) => number) => days.reduce((t, d) => t + f(d), 0)
+  const ot = sum((d) => d.otMin)
+  const normal = sum((d) => d.normalMin)
+  const leaveMin = sum((d) => d.leaveMin)
+  const holidayMin = sum((d) => d.holidayMin)
+  return {
+    workedNormal: normal - leaveMin - holidayMin,
+    ot,
+    ot15: sum((d) => d.ot15Min),
+    ot2: sum((d) => d.ot2Min),
+    workedDays: days.filter((d) => d.workedMin > 0).length,
+    otDays: days.filter((d) => d.otMin > 0).length,
+    leave: [...leave.values()].sort((a, b) => b.min - a.min),
+    holidays: [...holidays.values()],
+    total: normal + ot,
+    normal,
+    paidDays: days.filter((d) => d.workedMin + d.leaveMin + d.holidayMin > 0).length,
+  }
 }
 
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -190,6 +248,8 @@ export function buildModel(sheet: Sheet, t: WeekResult, s: SettingsRow): Model {
     company,
     brand: s.brandColor || "#2f86e6",
     logo: s.companyLogo && s.logoType ? { data: Buffer.from(s.companyLogo), format: s.logoType === "image/png" ? "png" : "jpg" } : null,
+    leaveTypes: rundownFor(days, s.leaveDayMin).leave.map(({ name, min }) => ({ name, min })),
+    dayMin: s.leaveDayMin,
   }
 }
 

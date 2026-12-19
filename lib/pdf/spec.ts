@@ -64,6 +64,9 @@ const column = z
   })
   .strict()
 
+/** Leave in a card's tiles or a headline's chips: none, one Leave box, or the kinds of leave. Only when there's leave. */
+const leaveTiles = z.enum(["off", "total", "types"]).default("off")
+
 const block = z.discriminatedUnion("type", [
   /** Lines of text on the left and right (a company name, a big title). The company logo can sit on either side. */
   z
@@ -87,6 +90,7 @@ const block = z.discriminatedUnion("type", [
       title: text.optional(),
       subtitle: text.optional(),
       tiles: z.array(stat).max(4).default([]),
+      leave: leaveTiles, // "total": a Leave tile; "types": the same, with the kinds of leave under it (Annual 7.6 · Sick 3.8)
       radius: z.number().min(0).max(30).default(14),
     })
     .strict(),
@@ -96,6 +100,7 @@ const block = z.discriminatedUnion("type", [
       type: z.literal("headline"),
       left: z.array(line).max(4).default([]),
       stats: z.array(stat).max(5).default([]),
+      leave: leaveTiles, // "total": a Leave chip; "types": a Leave group with a chip per kind of leave
       rule: z.boolean().default(true),
     })
     .strict(),
@@ -124,6 +129,19 @@ const block = z.discriminatedUnion("type", [
       minRowHeight: z.number().min(0).max(200).default(0),
       fontSize: z.number().min(5).max(16).optional(),
       zebra: color.optional(),
+    })
+    .strict(),
+  /**
+   * The hours to be paid, grouped: Worked (normal, overtime), Leave (each kind), Public holidays (each one), then the
+   * total. Groups with nothing in them are left out. Optional Days column, and a column per week on fortnights.
+   */
+  z
+    .object({
+      type: z.literal("totals"),
+      title: text.default("Totals"),
+      days: z.boolean().default(true),
+      weeks: z.boolean().default(true),
+      summary: z.boolean().default(true), // the line under it: Normal 38.9 (worked 27.5 + leave 11.4) · Overtime 0.5
     })
     .strict(),
   /** Hours per job: cards with each job's total, and/or a job × day grid. */

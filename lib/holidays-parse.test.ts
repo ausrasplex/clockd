@@ -74,3 +74,19 @@ test("merges the same holiday across states", () => {
   assert.equal(statesLabel([]), "All states")
   assert.equal(statesLabel(["VIC", "NSW"]), "NSW, VIC")
 })
+
+test("weekend holidays move to the next business day, unless there's a substitute", async () => {
+  const { shiftWeekendHolidays } = await import("./holidays-parse.ts")
+  const m = (rows: [string, string, boolean?][]) => new Map(rows.map(([d, name, fullDay = true]) => [d, { name, fullDay }]))
+  // Anzac Day on a Saturday in Victoria (no substitute): to Monday
+  assert.deepEqual([...shiftWeekendHolidays(m([["2026-04-25", "Anzac Day"]]))], [["2026-04-27", { name: "Anzac Day (from Sat 25 Apr)", fullDay: true }]])
+  // Christmas Sat, Boxing Day Sun, no substitutes: Monday and Tuesday
+  const xmas = shiftWeekendHolidays(m([["2027-12-25", "Christmas Day"], ["2027-12-26", "Boxing Day"]]))
+  assert.deepEqual([...xmas.keys()], ["2027-12-27", "2027-12-28"])
+  // the calendar's own substitute days: nothing moves
+  const subbed = m([["2027-12-25", "Christmas Day"], ["2027-12-26", "Boxing Day"], ["2027-12-27", "Christmas Day (substitute day)"], ["2027-12-28", "Boxing Day (substitute day)"]])
+  assert.equal(shiftWeekendHolidays(subbed).size, 0)
+  // Monday already a holiday: moves on to Tuesday; part days and weekday holidays stay put
+  assert.deepEqual([...shiftWeekendHolidays(m([["2026-06-06", "Local Show"], ["2026-06-08", "King's Birthday"]])).keys()], ["2026-06-09"])
+  assert.equal(shiftWeekendHolidays(m([["2026-12-26", "Christmas Eve", false], ["2026-12-23", "Wednesday thing"]])).size, 0)
+})

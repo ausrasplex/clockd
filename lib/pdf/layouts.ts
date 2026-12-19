@@ -7,10 +7,27 @@ import { checkLayout, type LayoutSpec } from "./spec"
 
 // The layouts kept in the database: the built-ins (added on first use) plus any imported or copied.
 
-/** Adds the built-in layouts the first time (and picks Soft), so there's always something to draw with. */
+/**
+ * Adds the built-in layouts the first time (and picks Soft), so there's always something to draw with. Built-in
+ * ones already stored are brought up to this version's (once per start): they can't be edited, so a stored one is
+ * only ever an older copy, and this is how they get new parts like Leave and Totals. Copies and imports are left alone.
+ */
 export async function ensureLayouts() {
-  if ((await db.pdfLayout.count()) > 0) return
-  await restoreBuiltIns()
+  if ((await db.pdfLayout.count()) === 0) return restoreBuiltIns()
+  synced ??= syncBuiltIns().catch((e) => {
+    synced = null
+    console.warn("Built-in layouts not updated:", e instanceof Error ? e.message : e)
+  })
+  await synced
+}
+let synced: Promise<void> | null = null
+
+async function syncBuiltIns() {
+  for (const row of await db.pdfLayout.findMany({ where: { builtIn: { not: null } } })) {
+    const r = row.builtIn ? checkLayout(BUILT_INS[row.builtIn]) : null
+    if (!r?.ok || JSON.stringify(r.spec) === JSON.stringify(row.spec)) continue
+    await db.pdfLayout.update({ where: { id: row.id }, data: { spec: r.spec as Prisma.InputJsonValue, description: r.spec.description } })
+  }
 }
 
 /** Adds back any built-in layout that isn't there (deleted, or new in this version). */

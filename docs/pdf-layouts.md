@@ -38,10 +38,10 @@ Each block is an object with a `type`. Anything not listed is refused. Defaults 
 For a company name and a big title. `left` and `right` are lists of **lines**: `{ "text", "size", "weight": "normal"|"bold"|"heavy", "color", "letterSpacing", "uppercase": true, "when": "logo"|"noLogo" }`. `when` shows a line only when a company logo is (or isn't) uploaded, e.g. a company name that the logo replaces. `logo`: `"left"`, `"right"` or `"none"` [none] puts the company logo from Settings on that side, `logoHeight` [40], `rule` [false] draws a line under it.
 
 ### `card`: the Soft summary card
-A rounded coloured card: `eyebrow`, `title`, `subtitle`, then up to four `tiles` (`{ "label", "value", "caption", "background", "color" }`). `background` [hero], `color` [white], `eyebrowColor` [lilac], `radius` [14].
+A rounded coloured card: `eyebrow`, `title`, `subtitle`, then up to four `tiles` (`{ "label", "value", "caption", "background", "color" }`). `background` [hero], `color` [white], `eyebrowColor` [lilac], `radius` [14]. `leave` [off]: `"total"` adds a peach Leave tile, `"types"` the same with the kinds of leave under it (Annual 7.6 · Sick 3.8). Only on a timesheet with leave.
 
 ### `headline`: a compact header
-Lines on the `left`, small stat chips (`stats`, same shape as tiles) on the right, a line under it (`rule` [true]).
+Lines on the `left`, small stat chips (`stats`, same shape as tiles) on the right, a line under it (`rule` [true]). `leave` [off]: `"total"` adds a Leave chip, `"types"` a Leave group with a chip per kind of leave. Only on a timesheet with leave.
 
 ### `fields`: labelled boxes
 Like NAME and WEEK ENDING on a paper form: `fields` is a list of `{ "label", "value", "flex" }` (flex sets each one's share of the width). `boxBackground` [#e6e6e6], `labelSize` [9], `valueSize` [13].
@@ -78,6 +78,9 @@ Like NAME and WEEK ENDING on a paper form: `fields` is a list of `{ "label", "va
   - `totalRow` [true] adds a total row, with `totalLabel` ["{Period} total"].
   - `minRowHeight` [0] gives rows room to write in.
   - `fontSize` and `zebra` (a colour for every other day) are also optional.
+
+### `totals`: the hours to be paid, grouped
+Tinted groups with their totals: **Worked** (normal, overtime or 1.5× / 2×), **Leave** (each kind), **Public holidays** (each one), then **Total to be paid**. Groups with nothing in them are left out. `title` [Totals], `days` [true] (a Days column, leave and holidays in day-lengths), `weeks` [true] (a column per week on fortnights), `summary` [true] (a line under it: Normal 38.9 (worked 27.5 + leave 11.4) · Overtime 0.5).
 
 ### `jobSummary`: hours per job
 `cards` [true] (a card per job with its total) and `matrix` [true] (a job × day grid with day totals), optional `title`. A day's break comes off its first job.

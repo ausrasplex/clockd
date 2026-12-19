@@ -19,9 +19,15 @@ const ymd = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`
 const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate()
 const fullYear = (y: string) => (y.length === 2 ? 2000 + Number(y) : Number(y))
 
-/** A day and month with no year: the most recent one (timesheets are in the past), this year or last. */
+/** How to read a date with no year: "past", the most recent (timesheets, claims); "near", the closest either way (leave, often booked ahead). */
+export type Lean = "past" | "near"
+let lean: Lean = "past"
+
+const daysApart = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000
+/** A day and month with no year: the most recent one, or with "near" whichever of last, this or next year is closest. */
 function recent(m: number, d: number, today: string) {
   const y = Number(today.slice(0, 4))
+  if (lean === "near") return [y - 1, y, y + 1].map((yy) => ymd(yy, m, d)).sort((a, b) => daysApart(a, today) - daysApart(b, today))[0]
   const s = ymd(y, m, d)
   return s <= today ? s : ymd(y - 1, m, d)
 }
@@ -67,12 +73,19 @@ const READERS: { re: RegExp; read: (m: RegExpMatchArray, today: string) => DateS
   { re: new RegExp(`\\b${MONTH_RE}\\b`, "i"), read: (m, t) => {
       const mo = monthOf(m[1])
       const y = Number(t.slice(0, 4))
-      return month(mo <= Number(t.slice(5, 7)) - 1 ? y : y - 1, mo)
+      const cur = Number(t.slice(5, 7)) - 1
+      if (lean === "near") {
+        // the closest: this year's, or next/last year's when that's nearer (January, asked in December, is next month)
+        const diff = mo - cur
+        return month(diff < -6 ? y + 1 : diff > 6 ? y - 1 : y, mo)
+      }
+      return month(mo <= cur ? y : y - 1, mo)
     } },
 ]
 
 /** The search split into a date span (if any) and the words to look for. `today` is YYYY-MM-DD. */
-export function readQuery(q: string, today: string): Query {
+export function readQuery(q: string, today: string, how: Lean = "past"): Query {
+  lean = how
   // "quoted words" are looked for together, as one phrase (picking a site from the suggestions does this)
   const phrases: string[] = []
   let rest = q.slice(0, 160).replace(/["“”]([^"“”]+)["“”]/g, (_, p: string) => {

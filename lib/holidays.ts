@@ -14,6 +14,7 @@ import {
   looksLikeObservance,
   mergeHolidays,
   parseIcs,
+  shiftWeekendHolidays,
   tidyName,
   type HolidayRow,
   type StateCode,
@@ -177,11 +178,24 @@ export async function holidaysIn(state: string, from: string, to: string) {
   return out
 }
 
+/**
+ * The holidays a person gets in a run of dates: holidaysIn, plus (with the weekend setting on) a weekend holiday's
+ * hours on the next business day, when there's no substitute day for it. Looks a few days back so a holiday on the
+ * weekend just before the run still moves into it.
+ */
+export async function personHolidays(state: string, s: SettingsRow, from: string, to: string) {
+  if (!s.holidayWeekendShift) return holidaysIn(state, from, to)
+  const wide = await holidaysIn(state, addDays(from, -7), to)
+  const map = new Map([...wide].filter(([d]) => d >= from))
+  for (const [d, h] of shiftWeekendHolidays(wide)) if (d >= from && d <= to && !map.has(d)) map.set(d, h)
+  return map
+}
+
 /** A full-day holiday on a weekday, for this person: the days leave shouldn't be taken on. */
 export async function holidayDates(userId: string, from: string, to: string) {
   const s = await getSettings()
   if (!s.holidaysOn) return new Set<string>()
-  const map = await holidaysIn(await stateOf(userId, s), from, to)
+  const map = await personHolidays(await stateOf(userId, s), s, from, to)
   return new Set([...map].filter(([d, h]) => h.fullDay && !isWeekend(d)).map(([d]) => d))
 }
 
@@ -197,7 +211,7 @@ export async function applyHolidays(sheetId: string) {
   if (!sheet || sheet.status === "SENT") return false
   const s = await getSettings()
   const dates = periodDates(periodOfSheet(sheet))
-  const map = s.holidaysOn ? await holidaysIn(await stateOf(sheet.userId, s), dates[0], dates[dates.length - 1]) : new Map()
+  const map = s.holidaysOn ? await personHolidays(await stateOf(sheet.userId, s), s, dates[0], dates[dates.length - 1]) : new Map()
   const u = await db.user.findUnique({ where: { id: sheet.userId }, select: { leaveDayMin: true } })
   const dayMin = u?.leaveDayMin ?? s.leaveDayMin
   const byDate = new Map(sheet.days.map((d) => [fromDb(d.date), d]))

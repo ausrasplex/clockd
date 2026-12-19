@@ -267,6 +267,7 @@ model Settings {
   holidaysOn      Boolean   @default(true)
   holidayState    String    @default("VIC") // people without their own state get this one's holidays
   holidaysBuiltin Boolean   @default(true) // fill the list from the built-in calendar (date-holidays)
+  holidayWeekendShift Boolean @default(false) // a holiday on a Sat/Sun with no substitute day: its hours go on the next business day
   holidaySyncAt   DateTime? // the list was last refreshed from its sources
   holidaySyncNote String    @default("")
 

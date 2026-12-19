@@ -17,13 +17,14 @@ const WEEK: (E[] | null)[] = [
   [{ job: J2, s: 390, f: 900 }],
   [
     { job: J1, s: 420, f: 600 },
-    { job: J2, s: 600, f: 780 },
-    { job: J3, s: 780, f: 900 },
+    { job: J3, s: 600, f: 690 },
   ],
-  [{ job: J2, s: 390, f: 900 }],
+  [], // annual leave (LEAVE below)
   null,
   null,
 ]
+/** Leave in the sample, as in the mockups: half a sick day Thursday, annual leave Friday (fractions of a leave day). */
+const LEAVE: Record<number, { name: string; part: number }> = { 3: { name: "Sick Leave", part: 0.5 }, 4: { name: "Annual Leave", part: 1 } }
 const WEEK2: (E[] | null)[] = [[{ job: J2, s: 390, f: 1050 }], [{ job: J2, s: 390, f: 900 }], [{ job: J1, s: 420, f: 930 }], [{ job: J1, s: 420, f: 930 }], [{ job: J3, s: 420, f: 870 }], [{ job: J3, s: 420, f: 660 }], null]
 
 export function sampleSheet(s: SettingsRow): Sheet {
@@ -33,7 +34,8 @@ export function sampleSheet(s: SettingsRow): Sheet {
   const days = plan.flatMap((entries, i) => {
     if (!entries) return []
     const date = addDays(p.start, i)
-    const breakMin = !totals && s.breaksEnabled ? 30 : 0
+    const breakMin = !totals && s.breaksEnabled && entries.length ? 30 : 0
+    const leave = i < 7 ? LEAVE[i] : undefined
     return [
       {
         id: `sample-day-${i}`,
@@ -41,7 +43,13 @@ export function sampleSheet(s: SettingsRow): Sheet {
         date: toDb(date),
         breakMin,
         notes: i === 3 ? "Level 3 cable tray, pulled sub-mains" : "",
-        addons: i === 4 ? ["travel"] : [],
+        addons: i === 2 ? ["travel"] : [],
+        leaveMin: leave ? Math.round(s.leaveDayMin * leave.part) : 0,
+        leaveTypeId: leave ? `sample-${leave.name}` : null,
+        leaveType: leave ? { name: leave.name } : null,
+        leaveRequestId: null,
+        holidayName: "",
+        holidayMin: 0,
         entries: entries.map((e, k) => {
           const span = e.f - e.s - (k === 0 ? breakMin : 0)
           return {

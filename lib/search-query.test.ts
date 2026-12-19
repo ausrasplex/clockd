@@ -75,3 +75,13 @@ test("quoted phrases are looked for whole, and marked whole", () => {
   assert.deepEqual(marked("Christmas Shutdown", r.words), [{ s: "Christmas Shutdown", hit: false }])
   assert.deepEqual(marked("J-2214 · 18 Collins St fit-out", ["Collins", "J-2214 · 18 Collins St"]).filter((p) => p.hit).map((p) => p.s), ["J-2214 · 18 Collins St"])
 })
+
+test("leave leans to the nearest date, booked ahead or not", () => {
+  const near = (q: string) => readQuery(q, T, "near").span?.from
+  assert.equal(near("january"), "2027-01-01")
+  assert.equal(near("5/1"), "2027-01-05")
+  assert.equal(near("june"), "2026-06-01")
+  assert.equal(near("november"), "2026-11-01")
+  // timesheets still look back
+  assert.equal(readQuery("january", T).span?.from, "2026-01-01")
+})

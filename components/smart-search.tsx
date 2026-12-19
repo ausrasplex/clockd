@@ -1,38 +1,45 @@
 "use client"
 
 import * as React from "react"
-import { CalendarDays, Loader2, MapPin, PartyPopper, Plane, Search, StickyNote, UserRound, X } from "lucide-react"
+import { CalendarDays, Hash, Loader2, MapPin, PartyPopper, Plane, Search, Store, StickyNote, Tag, UserRound, X } from "lucide-react"
 import { cn } from "cn"
 import { marked } from "@/lib/search-query"
-import type { SuggestGroup, Suggestion } from "@/app/api/timesheets/suggest/route"
+import type { SuggestGroup, SuggestKind } from "@/lib/search-suggest"
 
-const ICONS: Record<Suggestion["kind"], typeof Search> = { date: CalendarDays, job: MapPin, person: UserRound, leave: Plane, holiday: PartyPopper, notes: StickyNote }
-const TONES: Record<Suggestion["kind"], string> = {
+const ICONS: Record<SuggestKind, typeof Search> = { date: CalendarDays, job: MapPin, person: UserRound, leave: Plane, holiday: PartyPopper, notes: StickyNote, store: Store, category: Tag, claim: Hash }
+const TONES: Record<SuggestKind, string> = {
   date: "bg-a1 text-on-a",
   job: "bg-a3 text-on-a",
   person: "bg-a2 text-on-a",
   leave: "bg-a2 text-on-a",
   holiday: "bg-a1 text-on-a",
   notes: "bg-surface2 text-ink",
+  store: "bg-a3 text-on-a",
+  category: "bg-a2 text-on-a",
+  claim: "bg-surface2 text-ink",
 }
-const EXAMPLES = ["17/12", "last week", "December", "Annual Leave"]
 
 /**
- * The timesheet search box: type a date ("17/12", "last week", "December"), a site or job, a leave type, a public
- * holiday, words from day notes, or (scope "all") a person, and pick from what it suggests or press Enter. Sits in a
- * GET form and submits it as `name` (q), so the page does the searching and the result can be bookmarked.
+ * The search box on Timesheets, All Timesheets, All Claims and All Leave: type a date ("17/12", "last week",
+ * "December") and/or words, pick from what `endpoint` suggests or press Enter. Sits in a GET form and submits it as
+ * `name` (q), so the page does the searching and the result can be bookmarked. `hint` and `examples` show while empty.
  */
-export function TimesheetSearch({
+export function SmartSearch({
   name = "q",
   defaultValue = "",
-  scope,
+  endpoint,
   placeholder,
+  hint,
+  examples,
   className,
 }: {
   name?: string
   defaultValue?: string
-  scope: "mine" | "all"
+  /** where suggestions come from, e.g. "/api/timesheets/suggest?scope=all"; ?q= is added */
+  endpoint: string
   placeholder: string
+  hint: string
+  examples: string[]
   className?: string
 }) {
   const [value, setValue] = React.useState(defaultValue)
@@ -53,7 +60,7 @@ export function TimesheetSearch({
     const ctl = new AbortController()
     const t = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/timesheets/suggest?${new URLSearchParams({ q, scope })}`, { signal: ctl.signal })
+        const res = await fetch(`${endpoint}${endpoint.includes("?") ? "&" : "?"}${new URLSearchParams({ q })}`, { signal: ctl.signal })
         const json = (await res.json()) as { groups: SuggestGroup[] }
         setGroups(json.groups ?? [])
         setActive(-1)
@@ -67,7 +74,7 @@ export function TimesheetSearch({
       clearTimeout(t)
       ctl.abort()
     }
-  }, [value, scope])
+  }, [value, endpoint])
 
   // closes when clicking anywhere else
   React.useEffect(() => {
@@ -151,9 +158,9 @@ export function TimesheetSearch({
 
       {showExamples ? (
         <div className="absolute inset-x-0 top-[calc(100%+6px)] z-40 flex flex-col gap-2 rounded-[20px] border border-line bg-surface p-3.5 shadow-menu">
-          <span className="text-[11px] font-extrabold tracking-[0.06em] text-muted-foreground uppercase">Search by date, site, {scope === "all" ? "person, " : ""}leave or notes</span>
+          <span className="text-[11px] font-extrabold tracking-[0.06em] text-muted-foreground uppercase">{hint}</span>
           <div className="flex flex-wrap gap-1.5">
-            {EXAMPLES.map((x) => (
+            {examples.map((x) => (
               <button
                 key={x}
                 type="button"
@@ -206,4 +213,11 @@ export function TimesheetSearch({
       ) : null}
     </div>
   )
+}
+
+const TS_EXAMPLES = ["17/12", "last week", "December", "Annual Leave"]
+
+/** Timesheet search: dates, sites and jobs, leave, public holidays, day notes, and with scope "all" people. */
+export function TimesheetSearch({ scope, ...rest }: { scope: "mine" | "all"; name?: string; defaultValue?: string; placeholder: string; className?: string }) {
+  return <SmartSearch {...rest} endpoint={`/api/timesheets/suggest?scope=${scope}`} hint={`Search by date, site, ${scope === "all" ? "person, " : ""}leave or notes`} examples={TS_EXAMPLES} />
 }
