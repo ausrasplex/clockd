@@ -7,16 +7,26 @@ import { requireUser } from "@/lib/dal"
 import { fromDb, hoursLabel, toDb, today } from "@/lib/hours"
 import { rangeOf } from "@/lib/timesheets"
 import { when } from "@/lib/email-html"
+import { readQuery } from "@/lib/search-query"
+import { matches, matchLines, searchWhere, SEARCH_DAYS } from "@/lib/timesheet-search"
+import { TimesheetSearch } from "@/components/timesheet-search"
+import { MatchLines } from "@/components/match-lines"
 
 export const metadata = { title: "Timesheets · Clock'd" }
 
-export default async function MyTimesheetsPage() {
+export default async function MyTimesheetsPage({ searchParams }: PageProps<"/timesheets">) {
   const me = await requireUser()
-  const sheets = await db.timesheet.findMany({
-    where: { userId: me.id, OR: [{ status: { not: "DRAFT" } }, { totalMin: { gt: 0 } }] },
+  const sp = await searchParams
+  const raw = typeof sp.q === "string" ? sp.q.trim().slice(0, 120) : ""
+  const query = readQuery(raw, today())
+  const searching = Boolean(raw)
+  const found = await db.timesheet.findMany({
+    where: { AND: [{ userId: me.id, OR: [{ status: { not: "DRAFT" } }, { totalMin: { gt: 0 } }] }, searchWhere(query, { people: false })] },
     orderBy: { periodStart: "desc" },
     take: 200,
+    include: { days: SEARCH_DAYS },
   })
+  const sheets = searching ? found.filter((s) => matches(s, query)) : found
   // the financial year so far (1 July to today), from timesheets that have gone to payroll
   const now = today()
   const fyStartYear = Number(now.slice(5, 7)) >= 7 ? Number(now.slice(0, 4)) : Number(now.slice(0, 4)) - 1
@@ -44,6 +54,20 @@ export default async function MyTimesheetsPage() {
           <Tile tone="a3" label="Leave" value={hoursLabel(leave)} />
         </Hero>
         <Panel>
+          <form action="/timesheets" role="search">
+            <TimesheetSearch scope="mine" defaultValue={raw} placeholder="Search dates, sites, leave or notes" />
+          </form>
+          {searching ? (
+            <p className="text-[13px] text-muted-foreground">
+              <b className="text-ink">{sheets.length === 1 ? "1 timesheet" : `${sheets.length} timesheets`}</b>
+              {query.span ? ` touching ${query.span.label}` : ""}
+              {query.words.length ? ` with “${query.text}”` : ""}
+              {" · "}
+              <Link href="/timesheets" className="font-bold text-ink underline underline-offset-4">
+                Clear
+              </Link>
+            </p>
+          ) : null}
           {sheets.length ? (
             <ul className="flex flex-col">
               {sheets.map((s) => (
@@ -52,6 +76,7 @@ export default async function MyTimesheetsPage() {
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="text-[15px] font-bold">{rangeOf(s)}</span>
                       <span className="text-xs text-muted-foreground">{s.sentAt && s.status === "SENT" ? `Sent ${when(s.sentAt)}` : s.status === "SENT_BACK" ? "Sent back: needs a fix" : fromDb(s.periodStart) > today() ? "Planned ahead" : "Not sent yet"}</span>
+                      {searching ? <MatchLines lines={matchLines(s, query)} words={query.words} /> : null}
                     </span>
                     <StatusPill sheet={s} />
                     <span className="w-14 text-right text-[15px] font-extrabold tabular-nums">{hoursLabel(s.totalMin)}</span>
@@ -60,7 +85,7 @@ export default async function MyTimesheetsPage() {
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted-foreground">Nothing yet. Start with this one.</p>
+            <p className="text-sm text-muted-foreground">{searching ? "No timesheets match. Try a site name, a date like 17/12, or a month." : "Nothing yet. Start with this one."}</p>
           )}
         </Panel>
       </PageBody>
