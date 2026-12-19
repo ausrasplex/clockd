@@ -5,7 +5,8 @@ import { Hero, Tile } from "@/components/shell/hero"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { db } from "@/lib/db"
 import { requireUser } from "@/lib/dal"
-import { showMoney } from "@/lib/money"
+import { showMoney, showMoneyShort } from "@/lib/money"
+import { today, toDb } from "@/lib/hours"
 import { claimRef } from "@/lib/claims"
 import { when } from "@/lib/email-html"
 import { addresses } from "@/lib/mail"
@@ -30,16 +31,41 @@ export default async function ReceiptsPage() {
   const n = open?.receipts.length ?? 0
   const back = open?.status === "SENT_BACK"
 
+  // the financial year so far (1 July to today), from receipts in claims that have been sent, as on Timesheets
+  const now = today()
+  const fyStartYear = Number(now.slice(5, 7)) >= 7 ? Number(now.slice(0, 4)) : Number(now.slice(0, 4)) - 1
+  const fy = await db.receipt.groupBy({
+    by: ["paidWith"],
+    where: { date: { gte: toDb(`${fyStartYear}-07-01`) }, claim: { userId: me.id, status: { in: ["SENT", "PAID"] } } },
+    _sum: { totalCents: true, gstCents: true },
+    _count: { _all: true },
+  })
+  const sum = (f: (g: (typeof fy)[number]) => boolean, k: "totalCents" | "gstCents" = "totalCents") => fy.filter(f).reduce((t, g) => t + (g._sum[k] ?? 0), 0)
+  const fyTotal = sum(() => true)
+  const fyOwed = sum((g) => g.paidWith !== "BUSINESS_CARD")
+  const fyCards = sum((g) => g.paidWith === "BUSINESS_CARD")
+  const fyGst = sum(() => true, "gstCents")
+  const fyCount = fy.reduce((t, g) => t + g._count._all, 0)
+
   return (
     <>
       <PageHeader title="Receipts" subtitle="Snap them as you go, send when you're ready." />
       <PageBody>
         <Hero
-          eyebrow={back ? "Sent back · needs a change" : "This claim · not sent yet"}
-          title={n ? `${n} receipt${n === 1 ? "" : "s"} · ${showMoney(open!.totalCents)}` : "No receipts yet"}
-          line={back && open?.sentBackWhy ? `“${open.sentBackWhy}”` : n ? undefined : "Add one with a photo; it'll read the details for you."}
+          eyebrow={`Financial year ${fyStartYear}–${String(fyStartYear + 1).slice(2)} · so far`}
+          title={`${showMoney(fyTotal)} this financial year`}
+          line={`From ${fyCount} sent receipt${fyCount === 1 ? "" : "s"} since 1 July ${fyStartYear}`}
           action={
             <div className="flex flex-col gap-2">
+              {/* the claim being filled: what Send Claim sends */}
+              <div className="flex flex-col gap-0.5 rounded-xl bg-white/10 px-3.5 py-2.5">
+                <span className="text-[11px] font-bold tracking-[0.06em] text-a1 uppercase">{back ? "Sent back · needs a change" : "This claim · not sent yet"}</span>
+                <span className="text-[15px] font-bold">
+                  {n ? `${n} receipt${n === 1 ? "" : "s"} · ${showMoney(open!.totalCents)}` : "No receipts yet"}
+                  {n && open!.owedCents !== open!.totalCents ? <span className="font-semibold text-hero-muted"> · {showMoney(open!.owedCents)} to you</span> : null}
+                </span>
+                {back && open?.sentBackWhy ? <span className="text-[13px] text-hero-muted">“{open.sentBackWhy}”</span> : !n ? <span className="text-[13px] text-hero-muted">Add one with a photo; it&apos;ll read the details for you.</span> : null}
+              </div>
               <Button asChild variant="outline" className="h-12 border-0 bg-white text-[15px] text-ink hover:bg-white/90">
                 <Link href="/receipts/new">
                   <Camera />
@@ -50,13 +76,9 @@ export default async function ReceiptsPage() {
             </div>
           }
         >
-          {n ? (
-            <>
-              <Tile tone="a1" label="To reimburse" value={showMoney(open!.owedCents)} />
-              <Tile tone="a2" label="Business cards" value={showMoney(open!.cardCents)} />
-              <Tile tone="a3" label="GST" value={showMoney(open!.gstCents)} />
-            </>
-          ) : null}
+          <Tile tone="a1" label="To you" value={showMoneyShort(fyOwed)} />
+          <Tile tone="a2" label="Business cards" value={showMoneyShort(fyCards)} />
+          <Tile tone="a3" label="GST" value={showMoneyShort(fyGst)} />
         </Hero>
 
         {n ? (
