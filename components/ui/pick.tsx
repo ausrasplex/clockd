@@ -87,7 +87,7 @@ export function Pick({
             <P.Value placeholder={placeholder} />
           </span>
           <P.Icon asChild>
-            <ChevronDown className="size-4 flex-none text-muted-foreground transition-transform [[data-state=open]_&]:rotate-180" />
+            <ChevronDown className="size-4 flex-none text-muted-foreground transition-transform [[data-state=open]>transition-transform [[data-state=open]>&]:rotate-180]:rotate-180" />
           </P.Icon>
         </P.Trigger>
         <P.Portal>

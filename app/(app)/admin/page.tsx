@@ -16,6 +16,7 @@ import type { Prisma } from "@/generated/prisma/client"
 import { readQuery } from "@/lib/search-query"
 import { matches, matchLines, searchWhere, SEARCH_DAYS } from "@/lib/timesheet-search"
 import { TimesheetSearch } from "@/components/smart-search"
+import { FilterDialog, FilterField } from "@/components/filter-dialog"
 import { MatchLines } from "@/components/match-lines"
 import { Pick } from "@/components/ui/pick"
 
@@ -102,14 +103,17 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
 
         <Panel>
           {/* phones: search on its own row, then people, status and Filter in thirds; wider: one row */}
-          <form className="grid grid-cols-3 items-center gap-2 sm:flex sm:flex-wrap" action="/admin">
+          <form className="flex items-center gap-2" action="/admin">
             {pick("w") === "all" ? <input type="hidden" name="w" value="all" /> : !all && !isThis ? <input type="hidden" name="w" value={period.start} /> : null}
-            <TimesheetSearch scope="all" defaultValue={q} placeholder="Search dates, sites, people, leave or notes" className="col-span-3 sm:flex-[1_1_260px]" />
-            <Pick look="pill" name="p" defaultValue={person} aria-label="Person" className="w-full justify-center px-2 text-[13px] sm:w-auto sm:justify-between sm:pr-3 sm:pl-4 max-sm:[&>svg]:hidden" options={[{ value: "", label: "All people" }, ...people.map((p) => ({ value: p.id, label: p.name }))]} />
-            <Pick look="pill" name="s" defaultValue={status} aria-label="Status" className="w-full justify-center px-2 text-[13px] sm:w-auto sm:justify-between sm:pr-3 sm:pl-4 max-sm:[&>svg]:hidden" options={STATUSES.map((s) => ({ value: s.id, label: s.label }))} />
-            <Button type="submit" className="h-11 min-h-11 w-full px-4 sm:w-auto">
-              Filter
-            </Button>
+            <TimesheetSearch scope="all" defaultValue={q} placeholder="Search dates, sites, people, leave or notes" className="min-w-0 flex-1" />
+            <FilterDialog active={[person, status].filter(Boolean).length} clearHref={link({ p: "", s: "" })}>
+              <FilterField label="Person">
+                <Pick name="p" defaultValue={person} aria-label="Person" options={[{ value: "", label: "All people" }, ...people.map((p) => ({ value: p.id, label: p.name }))]} />
+              </FilterField>
+              <FilterField label="Status">
+                <Pick name="s" defaultValue={status} aria-label="Status" options={STATUSES.map((s) => ({ value: s.id, label: s.label }))} />
+              </FilterField>
+            </FilterDialog>
           </form>
           {/* the period: arrows at each end, the name in the middle, across the full width */}
           <div className="flex flex-col gap-1.5">

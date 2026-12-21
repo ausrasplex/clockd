@@ -141,7 +141,7 @@ export function SmartSearch({
         aria-activedescendant={active >= 0 ? `${id}-o${active}` : undefined}
         autoComplete="off"
         enterKeyHint="search"
-        className="h-11 w-full min-w-0 rounded-md bg-surface2 pr-10 pl-10 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-sel-soft"
+        className="h-11 w-full min-w-0 rounded-md bg-surface2 pr-10 pl-10 text-[15px] text-ellipsis outline-none focus-visible:ring-2 focus-visible:ring-sel-soft"
       />
       {loading ? (
         <Loader2 className="absolute top-1/2 right-3.5 size-4 -translate-y-1/2 animate-spin text-muted-foreground" aria-hidden />

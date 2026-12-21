@@ -1,5 +1,4 @@
 import { CalendarX2 } from "lucide-react"
-import Link from "next/link"
 import { Hero, Tile } from "@/components/shell/hero"
 import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { Initials } from "@/components/shell/initials"
@@ -9,9 +8,9 @@ import { dateShort, dayShort, showHours, today, toDb } from "@/lib/hours"
 import { leaveTotal } from "@/lib/leave-days"
 import { daysOfRequest, leaveSpan } from "@/lib/leave"
 import { when } from "@/lib/email-html"
-import { Button } from "@/components/ui/button"
 import { Pick } from "@/components/ui/pick"
 import { SmartSearch } from "@/components/smart-search"
+import { FilterDialog, FilterField } from "@/components/filter-dialog"
 import { readQuery } from "@/lib/search-query"
 import type { Prisma } from "@/generated/prisma/client"
 import { ActionButton, RowMenu } from "../forms"
@@ -90,41 +89,29 @@ export default async function AdminLeavePage({ searchParams }: PageProps<"/admin
           <Tile tone="a3" label="Approved, coming up" value={`${showHours(comingHours)}h`} caption={`${heroComing.length} booked`} />
         </Hero>
 
-        {/* like All Timesheets and All Claims: phones get Person, Leave type and Filter in thirds */}
         <Panel>
-          <form className="grid grid-cols-3 items-center gap-2 sm:flex sm:flex-wrap">
+          <form className="flex items-center gap-2">
             <SmartSearch
               endpoint="/api/leave/suggest"
               defaultValue={q}
               placeholder="Search people, leave types, notes or dates"
               hint="Search by person, leave type, notes or date"
               examples={["this month", "January", "Annual Leave", "Sick"]}
-              className="col-span-3 sm:flex-[1_1_100%]"
+              className="min-w-0 flex-1"
             />
-            <Pick
-              look="pill"
-              name="who"
-              defaultValue={who}
-              aria-label="Person"
-              className="w-full justify-center px-2 text-[13px] sm:w-auto sm:justify-between sm:pr-3 sm:pl-4 max-sm:[&>svg]:hidden"
-              options={[{ value: "", label: "Everyone" }, ...people.map((p) => ({ value: p.id, label: p.name }))]}
-            />
-            <Pick
-              look="pill"
-              name="type"
-              defaultValue={kind}
-              aria-label="Leave type"
-              className="w-full justify-center px-2 text-[13px] sm:w-auto sm:justify-between sm:pr-3 sm:pl-4 max-sm:[&>svg]:hidden"
-              options={[{ value: "", label: "All leave" }, ...types.map((t) => ({ value: t.id, label: t.name, group: t.active ? undefined : "No longer offered" }))]}
-            />
-            <Button type="submit" className="h-11 min-h-11 w-full px-4 sm:w-auto">
-              Filter
-            </Button>
-            {filtering ? (
-              <Link href="/admin/leave" className="col-span-3 text-center text-sm font-semibold text-muted-foreground underline-offset-4 hover:underline sm:col-span-1 sm:ml-1">
-                Clear filters
-              </Link>
-            ) : null}
+            <FilterDialog active={[who, kind].filter(Boolean).length} clearHref={q ? `/admin/leave?${new URLSearchParams({ q })}` : "/admin/leave"}>
+              <FilterField label="Person">
+                <Pick name="who" defaultValue={who} aria-label="Person" options={[{ value: "", label: "Everyone" }, ...people.map((p) => ({ value: p.id, label: p.name }))]} />
+              </FilterField>
+              <FilterField label="Leave type">
+                <Pick
+                  name="type"
+                  defaultValue={kind}
+                  aria-label="Leave type"
+                  options={[{ value: "", label: "All leave" }, ...types.map((t) => ({ value: t.id, label: t.name, group: t.active ? undefined : "No longer offered" }))]}
+                />
+              </FilterField>
+            </FilterDialog>
           </form>
           {q ? (
             <p className="text-[13px] text-muted-foreground">
