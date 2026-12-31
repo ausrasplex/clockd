@@ -125,6 +125,7 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
 
   const leaveDates = dates.filter((d) => days[d]?.leave)
   const leaveMin = leaveDates.reduce((t, d) => t + (days[d]?.leave?.min ?? 0), 0)
+  const unpaidMin = leaveDates.reduce((t, d) => t + (days[d]?.leave?.unpaid ? days[d]!.leave!.min : 0), 0)
   const leaveToConfirm = leaveDates.filter((d) => !days[d]?.leave?.confirmed)
   const holidayDates = dates.filter((d) => days[d]?.holiday)
   const holidayMin = holidayDates.reduce((t, d) => t + (days[d]?.holiday?.min ?? 0), 0)
@@ -167,9 +168,9 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
 
   const filled = dates.filter((d) => days[d]?.entries.length)
 
-  /** Paid hours, leave included, in the week starting on this Monday (a fortnight's Week 1 or Week 2). */
+  /** Paid hours, paid leave included, in the week starting on this Monday (a fortnight's Week 1 or Week 2). */
   const weekTotal = (monday: string) => totals.days.filter((d) => d.date >= monday && d.date <= addDays(monday, 6)).reduce((x, d) => x + d.workedMin + d.holidayMin, 0) +
-    leaveDates.filter((d) => d >= monday && d <= addDays(monday, 6)).reduce((x, d) => x + (days[d]?.leave?.min ?? 0), 0)
+    leaveDates.filter((d) => d >= monday && d <= addDays(monday, 6) && !days[d]?.leave?.unpaid).reduce((x, d) => x + (days[d]?.leave?.min ?? 0), 0)
 
   function renderDay(date: string) {
     const d = days[date]
@@ -239,9 +240,9 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
           <DateBadge date={date} />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-[15px] font-bold">{d.leave.type}</span>
-            <span className="truncate text-xs text-muted-foreground">{d.leave.confirmed ? "Leave · confirmed" : "Leave · confirm it's still on"}</span>
+            <span className="truncate text-xs text-muted-foreground">{d.leave.unpaid ? "Unpaid leave" : "Leave"} · {d.leave.confirmed ? "confirmed" : "confirm it's still on"}</span>
           </span>
-          <span className="text-[15px] font-extrabold tabular-nums">{hoursLabel(d.leave.min)}</span>
+          <span className={cn("text-[15px] font-extrabold tabular-nums", d.leave.unpaid && "text-muted-foreground")}>{hoursLabel(d.leave.min)}</span>
         </>
       )
       return changingLeave && dropLeaveDay ? (
@@ -366,13 +367,13 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
         <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-2">
           <span className="flex flex-none flex-col">
             <span className="text-xs font-bold whitespace-nowrap text-muted-foreground">{split ? "Fortnight" : "Week"} total</span>
-            <span className="text-[26px] leading-tight font-extrabold tabular-nums">{hoursLabel(paidMin({ totalMin: totals.totalMin, leaveMin }))}</span>
+            <span className="text-[26px] leading-tight font-extrabold tabular-nums">{hoursLabel(paidMin({ totalMin: totals.totalMin, leaveMin, unpaidMin }))}</span>
           </span>
           {sendBar.buttons}
         </div>
         <div className="-mt-2 flex items-center justify-between gap-3">
           <span className="text-xs text-muted-foreground">
-            {filled.length} {filled.length === 1 ? "day" : "days"} · {showHours(totals.otMin)}h overtime{holidayMin ? ` · ${showHours(holidayMin)}h public holiday` : ""}{leaveMin ? ` · ${showHours(leaveMin)}h leave` : ""}
+            {filled.length} {filled.length === 1 ? "day" : "days"} · {showHours(totals.otMin)}h overtime{holidayMin ? ` · ${showHours(holidayMin)}h public holiday` : ""}{leaveMin > unpaidMin ? ` · ${showHours(leaveMin - unpaidMin)}h leave` : ""}{unpaidMin ? ` · ${showHours(unpaidMin)}h unpaid leave (not in total)` : ""}
           </span>
           {saveDay ? (
             <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground" aria-live="polite">

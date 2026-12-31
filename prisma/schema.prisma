@@ -288,6 +288,7 @@ model Timesheet {
   // worked out on every save, so lists and totals don't recalculate
   totalMin   Int @default(0)
   leaveMin   Int @default(0) // leave hours on this timesheet (not in totalMin)
+  unpaidMin  Int @default(0) // the part of leaveMin that is unpaid (left out of the total shown)
   holidayMin Int @default(0) // public holiday hours on this timesheet (in totalMin and normalMin)
   normalMin  Int @default(0)
   otMin      Int @default(0)
@@ -326,6 +327,7 @@ model Day {
   leaveTypeId    String?
   leaveType      LeaveType?    @relation(fields: [leaveTypeId], references: [id], onDelete: SetNull)
   leaveMin       Int           @default(0)
+  leaveUnpaid    Boolean       @default(false) // copied from the type, so a sent timesheet keeps what it had
   leaveRequestId String?
   leaveRequest   LeaveRequest? @relation(fields: [leaveRequestId], references: [id], onDelete: SetNull)
   leaveConfirmed Boolean       @default(false) // the person said, in that week, they're still taking it
@@ -465,6 +467,7 @@ model LeaveType {
   name        String
   autoApprove Boolean        @default(false)
   active      Boolean        @default(true) // hidden from new requests, kept for old ones
+  paid        Boolean        @default(true) // unpaid leave shows on the timesheet but stays out of the total hours
   position    Int            @default(0)
   requests    LeaveRequest[]
   days        Day[]

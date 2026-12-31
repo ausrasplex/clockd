@@ -583,6 +583,11 @@ function Totals({ b, ctx, gap }: { b: Extract<Block, { type: "totals" }>; ctx: C
         <Text style={{ flex: 1, fontSize: 10, ...ctx.weight("heavy") }}>Total to be paid</Text>
         {cells({ label: "", days: days(all.paidDays), weeks: weeks.map((w) => h(w.r.total)), total: h(all.total) }, { fontSize: 12, ...ctx.weight("heavy") })}
       </View>
+      {all.unpaid.length ? (
+        <Text style={{ fontSize: 7.5, color: ctx.color("muted"), marginTop: 3, paddingHorizontal: 6 }}>
+          Not in the total: {all.unpaid.map((x) => `${x.name} ${h(x.min)}h${/unpaid/i.test(x.name) ? "" : " (unpaid)"}`).join(" · ")}
+        </Text>
+      ) : null}
       {b.summary ? (
         <Text style={{ fontSize: 7.5, color: ctx.color("muted"), marginTop: 3, paddingHorizontal: 6 }}>
           Normal {h(all.normal)} (worked {h(all.workedNormal)}

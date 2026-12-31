@@ -40,8 +40,12 @@ export async function LeavePanel({ s }: { s: SettingsRow }) {
           <span className="text-xs font-bold">Kinds of leave</span>
           <ul className="flex flex-col">
             {types.map((t) => (
-              <li key={t.id} className="grid grid-cols-1 items-center gap-2 border-t border-line py-2.5 first:border-t-0 sm:grid-cols-[1fr_auto_auto]">
+              <li key={t.id} className="grid grid-cols-1 items-center gap-2 border-t border-line py-2.5 first:border-t-0 sm:grid-cols-[1fr_auto_auto_auto]">
                 <Input name={`name_${t.id}`} defaultValue={t.name} aria-label="Name" className={t.active ? "" : "opacity-60"} />
+                <label className="flex items-center gap-2 text-[13px] font-semibold">
+                  <input type="checkbox" name={`paid_${t.id}`} defaultChecked={t.paid} className="size-[18px] accent-primary" />
+                  Paid
+                </label>
                 <label className="flex items-center gap-2 text-[13px] font-semibold">
                   <input type="checkbox" name={`auto_${t.id}`} defaultChecked={t.autoApprove} className="size-[18px] accent-primary" />
                   Approved straight away
@@ -52,15 +56,19 @@ export async function LeavePanel({ s }: { s: SettingsRow }) {
                 </label>
               </li>
             ))}
-            <li className="grid grid-cols-1 items-center gap-2 border-t border-line py-2.5 sm:grid-cols-[1fr_auto]">
+            <li className="grid grid-cols-1 items-center gap-2 border-t border-line py-2.5 sm:grid-cols-[1fr_auto_auto]">
               <Input name="name_new" placeholder="Add a kind of leave" aria-label="New kind of leave" />
+              <label className="flex items-center gap-2 text-[13px] font-semibold">
+                <input type="checkbox" name="paid_new" defaultChecked className="size-[18px] accent-primary" />
+                Paid
+              </label>
               <label className="flex items-center gap-2 text-[13px] font-semibold">
                 <input type="checkbox" name="auto_new" className="size-[18px] accent-primary" />
                 Approved straight away
               </label>
             </li>
           </ul>
-          <span className="text-xs text-muted-foreground">Unticked: an admin approves or declines it first (it&apos;s emailed to the addresses above). Not offered: kept for past leave, hidden from new requests.</span>
+          <span className="text-xs text-muted-foreground">Paid: its hours count in the total. Unticked, it still shows on the timesheet but stays out of the total. Changing it updates timesheets that haven&apos;t been sent. Approved straight away: unticked, an admin approves or declines it first (it&apos;s emailed to the addresses above). Not offered: kept for past leave, hidden from new requests.</span>
         </div>
 
         <details className="group rounded-xl bg-surface2 px-3.5 py-2.5">

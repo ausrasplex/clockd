@@ -5,7 +5,7 @@ import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
 import { requirePerm, requireUser } from "@/lib/dal"
 import { cleanLeaveDays } from "@/lib/leave-days"
-import { cancelLeave, decideLeave, requestLeave } from "@/lib/leave"
+import { cancelLeave, decideLeave, requestLeave, repayLeave } from "@/lib/leave"
 import { parseHours, showHours } from "@/lib/hours"
 import { titleCase } from "@/lib/names"
 import { addresses, isEmail } from "@/lib/mail"
@@ -89,10 +89,12 @@ export async function saveLeaveSettings(_: AdminState, f: FormData): Promise<Adm
   const types = await db.leaveType.findMany()
   for (const t of types) {
     const name = titleCase(str(f, `name_${t.id}`)).slice(0, 60)
-    await db.leaveType.update({ where: { id: t.id }, data: { name: name || t.name, autoApprove: f.get(`auto_${t.id}`) === "on", active: f.get(`active_${t.id}`) === "on" } })
+    const paid = f.get(`paid_${t.id}`) === "on"
+    await db.leaveType.update({ where: { id: t.id }, data: { name: name || t.name, paid, autoApprove: f.get(`auto_${t.id}`) === "on", active: f.get(`active_${t.id}`) === "on" } })
+    if (paid !== t.paid) await repayLeave(t.id, paid)
   }
   const added = titleCase(str(f, "name_new")).slice(0, 60)
-  if (added) await db.leaveType.create({ data: { name: added, autoApprove: f.get("auto_new") === "on", position: types.length } })
+  if (added) await db.leaveType.create({ data: { name: added, paid: f.get("paid_new") === "on", autoApprove: f.get("auto_new") === "on", position: types.length } })
   const people = await db.user.findMany({ select: { id: true } })
   for (const p of people) {
     const v = str(f, `pp_${p.id}`)

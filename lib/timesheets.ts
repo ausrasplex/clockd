@@ -68,9 +68,10 @@ export async function totalsOf(sheet: Sheet): Promise<WeekResult> {
   return computePeriod(sheet.mode as Mode, dayIns(sheet), rulesOf(s, sheet.periodDays), sheet.breaks)
 }
 
-/** A timesheet's leave hours, and its total with them in: what every screen and email shows as the total. */
+/** A timesheet's leave hours (all, and just the unpaid), and its total with the paid ones in: what every screen and email shows as the total. */
 export const leaveOf = (sheet: Sheet) => sheet.days.reduce((a, d) => a + d.leaveMin, 0)
-export const paidOf = (sheet: Sheet, t: WeekResult) => paidMin({ totalMin: t.totalMin, leaveMin: leaveOf(sheet) })
+export const unpaidOf = (sheet: Sheet) => sheet.days.reduce((a, d) => a + (d.leaveUnpaid ? d.leaveMin : 0), 0)
+export const paidOf = (sheet: Sheet, t: WeekResult) => paidMin({ totalMin: t.totalMin, leaveMin: leaveOf(sheet), unpaidMin: unpaidOf(sheet) })
 
 /** Works the totals out again and saves them on the timesheet (lists read them from there). */
 export async function retotal(id: string) {
@@ -79,7 +80,7 @@ export async function retotal(id: string) {
   const t = await totalsOf(sheet)
   const leaveMin = leaveOf(sheet)
   const holidayMin = sheet.days.reduce((a, d) => a + d.holidayMin, 0)
-  await db.timesheet.update({ where: { id }, data: { totalMin: t.totalMin, normalMin: t.normalMin, otMin: t.otMin, ot15Min: t.ot15Min, ot2Min: t.ot2Min, leaveMin, holidayMin } })
+  await db.timesheet.update({ where: { id }, data: { totalMin: t.totalMin, normalMin: t.normalMin, otMin: t.otMin, ot15Min: t.ot15Min, ot2Min: t.ot2Min, leaveMin, unpaidMin: unpaidOf(sheet), holidayMin } })
   return t
 }
 
@@ -136,6 +137,7 @@ export type SheetRow = {
   dayMin: number // the whole day's hours, after the break
   note: string
   leave?: boolean // a leave row: its hours are leave, not worked
+  unpaid?: boolean // … and unpaid, so they are not in the totals
   holiday?: boolean // a public holiday row: its hours are paid normal hours, not worked
   holidayWorked?: boolean // a job worked on a public holiday (flagged; penalty rates can come later)
 }
@@ -197,7 +199,7 @@ export function rowsOf(sheet: Sheet): SheetRow[] {
         holiday: true,
       })
     }
-    // leave: its own row, so it's clear which hours are leave (it's in the totals, but never counts toward overtime)
+    // leave: its own row, so it's clear which hours are leave (in the totals unless unpaid, and never counted toward overtime)
     if (d.leaveMin > 0) {
       rows.push({
         date,
@@ -213,6 +215,7 @@ export function rowsOf(sheet: Sheet): SheetRow[] {
         dayMin: d.leaveMin,
         note: d.entries.length || d.holidayName ? "" : d.notes,
         leave: true,
+        unpaid: d.leaveUnpaid || undefined,
       })
     }
   }
@@ -230,7 +233,7 @@ export function weeksOf(sheet: Sheet, t: WeekResult) {
     const start = addDays(p.start, i * 7)
     const end = addDays(start, 6)
     const days = t.days.filter((d) => d.date >= start && d.date <= end)
-    const leaveMin = sheet.days.filter((d) => fromDb(d.date) >= start && fromDb(d.date) <= end).reduce((x, d) => x + d.leaveMin, 0)
+    const leaveMin = sheet.days.filter((d) => fromDb(d.date) >= start && fromDb(d.date) <= end && !d.leaveUnpaid).reduce((x, d) => x + d.leaveMin, 0)
     return {
       n: i + 1,
       label: `Week ${i + 1} · ${periodRange({ start, days: 7 })}`,

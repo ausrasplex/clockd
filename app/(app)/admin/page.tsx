@@ -69,7 +69,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
 
   // the summary: the period being looked at (or the current one, for all)
   const weekSheets = (
-    await db.timesheet.findMany({ where: nearPeriod(period), select: { status: true, totalMin: true, leaveMin: true, otMin: true, periodStart: true, periodDays: true } })
+    await db.timesheet.findMany({ where: nearPeriod(period), select: { status: true, totalMin: true, leaveMin: true, unpaidMin: true, otMin: true, periodStart: true, periodDays: true } })
   ).filter((s) => overlaps(s, period))
   const sent = weekSheets.filter((s) => s.status === "SENT")
   const failed = await db.timesheet.count({ where: { status: "SENT", emailStatus: "FAILED" } })

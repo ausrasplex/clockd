@@ -64,7 +64,7 @@ export async function requestLeave(userId: string, typeId: string, asked: LeaveD
  * been sent is left alone; those dates are returned so the person or an admin can sort it out.
  */
 export async function applyLeave(requestId: string) {
-  const r = await db.leaveRequest.findUnique({ where: { id: requestId } })
+  const r = await db.leaveRequest.findUnique({ where: { id: requestId }, include: { type: { select: { paid: true } } } })
   if (!r || r.status !== "APPROVED") return []
   const skipped: string[] = []
   const touched = new Set<string>()
@@ -74,7 +74,7 @@ export async function applyLeave(requestId: string) {
       skipped.push(d.date)
       continue
     }
-    const data = { leaveTypeId: r.typeId, leaveMin: d.min, leaveRequestId: r.id, leaveConfirmed: false }
+    const data = { leaveTypeId: r.typeId, leaveMin: d.min, leaveUnpaid: !r.type.paid, leaveRequestId: r.id, leaveConfirmed: false }
     await db.day.upsert({
       where: { timesheetId_date: { timesheetId: sheet.id, date: toDb(d.date) } },
       update: data,
@@ -95,10 +95,18 @@ async function unapply(requestId: string, dates?: string[]) {
   const touched = new Set<string>()
   for (const d of rows) {
     if (!d._count.entries && !d.notes && !d.addons.length) await db.day.delete({ where: { id: d.id } })
-    else await db.day.update({ where: { id: d.id }, data: { leaveTypeId: null, leaveMin: 0, leaveRequestId: null, leaveConfirmed: false } })
+    else await db.day.update({ where: { id: d.id }, data: { leaveTypeId: null, leaveMin: 0, leaveUnpaid: false, leaveRequestId: null, leaveConfirmed: false } })
     touched.add(d.timesheetId)
   }
   for (const id of touched) await retotal(id)
+}
+
+/** A kind of leave became paid or unpaid: timesheets that haven't been sent follow it; sent ones keep what they had. */
+export async function repayLeave(typeId: string, paid: boolean) {
+  const where = { leaveTypeId: typeId, leaveMin: { gt: 0 }, timesheet: { status: { not: "SENT" as const } } }
+  const rows = await db.day.findMany({ where, select: { timesheetId: true }, distinct: ["timesheetId"] })
+  await db.day.updateMany({ where, data: { leaveUnpaid: !paid } })
+  for (const r of rows) await retotal(r.timesheetId)
 }
 
 /** An admin approves or declines a pending request. */

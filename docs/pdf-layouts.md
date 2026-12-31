@@ -80,7 +80,7 @@ Like NAME and WEEK ENDING on a paper form: `fields` is a list of `{ "label", "va
   - `fontSize` and `zebra` (a colour for every other day) are also optional.
 
 ### `totals`: the hours to be paid, grouped
-Tinted groups with their totals: **Worked** (normal, overtime or 1.5× / 2×), **Leave** (each kind), **Public holidays** (each one), then **Total to be paid**. Groups with nothing in them are left out. `title` [Totals], `days` [true] (a Days column, leave and holidays in day-lengths), `weeks` [true] (a column per week on fortnights), `summary` [true] (a line under it: Normal 38.9 (worked 27.5 + leave 11.4) · Overtime 0.5).
+Tinted groups with their totals: **Worked** (normal, overtime or 1.5× / 2×), **Leave** (each kind), **Public holidays** (each one), then **Total to be paid**. Groups with nothing in them are left out; unpaid leave is noted under the total, not in it. `title` [Totals], `days` [true] (a Days column, leave and holidays in day-lengths), `weeks` [true] (a column per week on fortnights), `summary` [true] (a line under it: Normal 38.9 (worked 27.5 + leave 11.4) · Overtime 0.5).
 
 ### `jobSummary`: hours per job
 `cards` [true] (a card per job with its total) and `matrix` [true] (a job × day grid with day totals), optional `title`. A day's break comes off its first job.
@@ -114,7 +114,7 @@ These also work in the Timesheet email's subject and message (Settings › Email
 | `{leave}` | 7.6 (leave hours this period, included in `{total}` and `{normal}`; each day's leave is a row of its own) |
 | `{holidays}` | 7.6 (public holiday hours this period, included in `{total}` and `{normal}`; each holiday is a row of its own) |
 | `{sent}`, `{amended}` | Wed 2 Dec, 3:51 pm (or "not sent yet"); when an admin changed it (or empty) |
-| `{total}`, `{normal}`, `{overtime}`, `{ot15}`, `{ot2}` | 40.0h, 39.5h, 0.5h, 0.5h, 0.0h (`{total}` is the hours to be paid: worked, public holidays and leave) |
+| `{total}`, `{normal}`, `{overtime}`, `{ot15}`, `{ot2}` | 40.0h, 39.5h, 0.5h, 0.5h, 0.0h (`{total}` is the hours to be paid: worked, public holidays and paid leave) |
 | `{worked}` | 32.4h (worked hours only) |
 | `{overtimeDetail}` | 1.5× 0.5 · 2× 0.0 (split overtime) or Tue 0.5 |
 | `{days}`, `{jobs}` | 5, 3 |

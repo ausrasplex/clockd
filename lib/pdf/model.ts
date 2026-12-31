@@ -8,8 +8,9 @@ import type { SettingsRow } from "@/lib/settings"
 
 /** spanMin: the job's own time; netMin: after the day's break (taken off the first job). */
 /** holiday / leave: the day's public holiday or leave, as a row of its own after the jobs (paid normal hours, not worked). */
-export type EntryVM = { job: string; start: number | null; finish: number | null; spanMin: number; netMin: number; normalMin: number | null; otMin: number | null; ot2Min: number | null; holiday?: true; leave?: true }
-/** A row that's paid but not worked (a public holiday or leave): no times, and not a job. */
+export type EntryVM = { job: string; start: number | null; finish: number | null; spanMin: number; netMin: number; normalMin: number | null; otMin: number | null; ot2Min: number | null; holiday?: true; leave?: true; unpaid?: { name: string; min: number } }
+/** unpaid: unpaid leave. Its row says how many hours, but its own hours are 0 so every column still adds up. */
+/** A row that's not worked (a public holiday or leave, usually paid): no times, and not a job. */
 export const notWorked = (e: EntryVM) => !!(e.holiday || e.leave)
 export type DayVM = {
   date: string
@@ -17,7 +18,7 @@ export type DayVM = {
   breakMin: number
   workedMin: number
   holidayMin: number // public holiday hours (in normalMin, not in workedMin)
-  leaveMin: number // leave hours (in normalMin, not in workedMin)
+  leaveMin: number // paid leave hours (in normalMin, not in workedMin)
   normalMin: number
   otMin: number
   ot15Min: number
@@ -38,13 +39,13 @@ export type Model = {
   days: DayVM[] // every date in the period, empty or not
   weeks: { n: number; label: string; dates: string[]; totalMin: number }[]
   jobs: JobVM[]
-  t: WeekResult // the hours to be paid: worked, public holidays and leave
+  t: WeekResult // the hours to be paid: worked, public holidays and paid leave
   workedMin: number // worked hours only
   values: Record<string, string> // the {placeholders}
   company: string
   brand: string
   logo: { data: Buffer; format: "png" | "jpg" } | null
-  leaveTypes: { name: string; min: number }[] // each kind of leave taken this period, most first
+  leaveTypes: { name: string; min: number }[] // each kind of paid leave taken this period, most first
   dayMin: number // a full day's hours, for counting leave and holidays in days
 }
 
@@ -57,6 +58,7 @@ export type Rundown = {
   otDays: number
   leave: { name: string; min: number; days: number }[]
   holidays: { name: string; min: number; days: number }[]
+  unpaid: { name: string; min: number; days: number }[] // unpaid leave: not in any of the other numbers
   total: number
   normal: number
   paidDays: number
@@ -67,8 +69,15 @@ export function rundownFor(days: DayVM[], dayMin: number): Rundown {
   const frac = (min: number) => Math.round((min / (dayMin || 456)) * 2) / 2
   const leave = new Map<string, { name: string; min: number; days: number }>()
   const holidays = new Map<string, { name: string; min: number; days: number }>()
+  const unpaid = new Map<string, { name: string; min: number; days: number }>()
   for (const d of days) {
     for (const e of d.entries) {
+      if (e.unpaid) {
+        const x = unpaid.get(e.unpaid.name) ?? { name: e.unpaid.name, min: 0, days: 0 }
+        x.min += e.unpaid.min
+        x.days += frac(e.unpaid.min)
+        unpaid.set(e.unpaid.name, x)
+      }
       if (e.leave && e.spanMin) {
         const x = leave.get(e.job) ?? { name: e.job, min: 0, days: 0 }
         x.min += e.spanMin
@@ -98,6 +107,7 @@ export function rundownFor(days: DayVM[], dayMin: number): Rundown {
     otDays: days.filter((d) => d.otMin > 0).length,
     leave: [...leave.values()].sort((a, b) => b.min - a.min),
     holidays: [...holidays.values()],
+    unpaid: [...unpaid.values()],
     total: normal + ot,
     normal,
     paidDays: days.filter((d) => d.workedMin + d.leaveMin + d.holidayMin > 0).length,
@@ -138,8 +148,12 @@ export function buildModel(sheet: Sheet, t: WeekResult, s: SettingsRow): Model {
       entries.push({ job: `Public Holiday · ${d.holidayName}`, start: null, finish: null, spanMin: d.holidayMin, netMin: d.holidayMin, normalMin: d.holidayMin, otMin: null, ot2Min: null, holiday: true })
     }
     // leave (Annual, RDO, Sick…) is a line of its own too, paid at normal time
-    const leaveMin = d?.leaveMin ?? 0
-    if (leaveMin > 0) {
+    const leaveMin = d?.leaveUnpaid ? 0 : (d?.leaveMin ?? 0)
+    if (d?.leaveUnpaid && d.leaveMin > 0) {
+      const name = d.leaveType?.name ?? "Unpaid Leave"
+      const job = `${name} (${/unpaid/i.test(name) ? "" : "unpaid, "}${showHours(d.leaveMin)}h)`
+      entries.push({ job, start: null, finish: null, spanMin: 0, netMin: 0, normalMin: 0, otMin: null, ot2Min: null, leave: true, unpaid: { name, min: d.leaveMin } })
+    } else if (leaveMin > 0) {
       entries.push({ job: d?.leaveType?.name ?? "Leave", start: null, finish: null, spanMin: leaveMin, netMin: leaveMin, normalMin: leaveMin, otMin: null, ot2Min: null, leave: true })
     }
     return {
@@ -184,7 +198,7 @@ export function buildModel(sheet: Sheet, t: WeekResult, s: SettingsRow): Model {
     return { n: i + 1, label: `Week ${i + 1} · ${periodRange({ start: wd[0], days: 7 })}`, dates: wd, totalMin: days.filter((d) => wd.includes(d.date)).reduce((x, d) => x + d.workedMin + d.holidayMin + d.leaveMin, 0) }
   })
 
-  // totals are the hours to be paid, so leave is in them (as normal hours)
+  // totals are the hours to be paid, so paid leave is in them (as normal hours)
   const leaveTotal = days.reduce((a, d) => a + d.leaveMin, 0)
   const paid: WeekResult = { ...t, totalMin: t.totalMin + leaveTotal, normalMin: t.normalMin + leaveTotal }
   const workedMin = days.reduce((a, d) => a + d.workedMin, 0)

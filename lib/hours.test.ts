@@ -203,9 +203,10 @@ test("totals mode adds holiday hours to normal", () => {
   assert.equal(t.otMin, 0)
 })
 
-test("the total shown includes leave, without making overtime", () => {
+test("the total shown includes paid leave but not unpaid, without making overtime", () => {
   const day = (date: string) => ({ date, breakMin: 0, entries: [], holidayMin: 480 })
   const t = computeWeek("HOURS", [day("2026-12-28"), day("2027-01-01")], { dailyMin: null, weeklyMin: 960, weekendAllOt: false }, false)
-  assert.equal(paidMin({ totalMin: t.totalMin, leaveMin: 3 * 480 }), 40 * 60)
+  assert.equal(paidMin({ totalMin: t.totalMin, leaveMin: 3 * 480, unpaidMin: 0 }), 40 * 60)
+  assert.equal(paidMin({ totalMin: t.totalMin, leaveMin: 3 * 480, unpaidMin: 480 }), 32 * 60)
   assert.equal(t.otMin, 0)
 })

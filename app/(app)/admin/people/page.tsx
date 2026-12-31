@@ -26,7 +26,7 @@ export default async function PeoplePage() {
     db.user.findMany({
       orderBy: [{ active: "desc" }, { role: "asc" }, { name: "asc" }],
       include: {
-        timesheets: { where: { status: "SENT" }, orderBy: { periodStart: "desc" }, take: 1, select: { periodStart: true, periodDays: true, totalMin: true, leaveMin: true } },
+        timesheets: { where: { status: "SENT" }, orderBy: { periodStart: "desc" }, take: 1, select: { periodStart: true, periodDays: true, totalMin: true, leaveMin: true, unpaidMin: true } },
         customRole: { select: { name: true, perms: true } },
       },
     }),
