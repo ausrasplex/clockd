@@ -1,6 +1,6 @@
 import "server-only"
 import { db } from "@/lib/db"
-import { addDays, computePeriod, fromDb, periodDates, periodEnd, periodRange, showHours, toDb, type DayIn, type Mode, type Period, type WeekResult } from "@/lib/hours"
+import { addDays, computePeriod, fromDb, periodDates, periodEnd, periodRange, showHours, toDb, type DayIn, type Mode, type Period, type WeekResult, paidMin } from "@/lib/hours"
 import { getSettings, periodOf, rulesOf } from "@/lib/settings"
 
 // Loading, saving and totalling timesheets. Pages and actions go through these.
@@ -68,12 +68,16 @@ export async function totalsOf(sheet: Sheet): Promise<WeekResult> {
   return computePeriod(sheet.mode as Mode, dayIns(sheet), rulesOf(s, sheet.periodDays), sheet.breaks)
 }
 
+/** A timesheet's leave hours, and its total with them in: what every screen and email shows as the total. */
+export const leaveOf = (sheet: Sheet) => sheet.days.reduce((a, d) => a + d.leaveMin, 0)
+export const paidOf = (sheet: Sheet, t: WeekResult) => paidMin({ totalMin: t.totalMin, leaveMin: leaveOf(sheet) })
+
 /** Works the totals out again and saves them on the timesheet (lists read them from there). */
 export async function retotal(id: string) {
   const sheet = await loadSheet(id)
   if (!sheet) return null
   const t = await totalsOf(sheet)
-  const leaveMin = sheet.days.reduce((a, d) => a + d.leaveMin, 0)
+  const leaveMin = leaveOf(sheet)
   const holidayMin = sheet.days.reduce((a, d) => a + d.holidayMin, 0)
   await db.timesheet.update({ where: { id }, data: { totalMin: t.totalMin, normalMin: t.normalMin, otMin: t.otMin, ot15Min: t.ot15Min, ot2Min: t.ot2Min, leaveMin, holidayMin } })
   return t
@@ -193,7 +197,7 @@ export function rowsOf(sheet: Sheet): SheetRow[] {
         holiday: true,
       })
     }
-    // leave: its own row, so it's clear which hours are leave (they aren't in the worked totals)
+    // leave: its own row, so it's clear which hours are leave (it's in the totals, but never counts toward overtime)
     if (d.leaveMin > 0) {
       rows.push({
         date,
@@ -226,10 +230,11 @@ export function weeksOf(sheet: Sheet, t: WeekResult) {
     const start = addDays(p.start, i * 7)
     const end = addDays(start, 6)
     const days = t.days.filter((d) => d.date >= start && d.date <= end)
+    const leaveMin = sheet.days.filter((d) => fromDb(d.date) >= start && fromDb(d.date) <= end).reduce((x, d) => x + d.leaveMin, 0)
     return {
       n: i + 1,
       label: `Week ${i + 1} · ${periodRange({ start, days: 7 })}`,
-      totalMin: days.reduce((x, d) => x + d.workedMin + d.holidayMin, 0),
+      totalMin: days.reduce((x, d) => x + d.workedMin + d.holidayMin, leaveMin),
       otMin: days.reduce((x, d) => x + d.otMin, 0),
       rows: rows.filter((r) => r.date >= start && r.date <= end),
     }

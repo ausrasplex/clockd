@@ -1,6 +1,6 @@
 import "server-only"
 import { dateShort, dayShort, hoursLabel, periodWord, showBreak, showHours, showTime } from "@/lib/hours"
-import { addonLabel, addonsOf, daysWorked, endOf, periodNoun, rowsOf, weeksOf, type Sheet } from "@/lib/timesheets"
+import { addonLabel, addonsOf, daysWorked, endOf, periodNoun, rowsOf, weeksOf, type Sheet, leaveOf, paidOf } from "@/lib/timesheets"
 import type { WeekResult } from "@/lib/hours"
 import { button, buttonRow, ta, MSG, esc, paragraphsHtml, paragraphsText, shell, SOFT, type Look } from "@/lib/email-layout"
 
@@ -30,7 +30,7 @@ export function when(d: Date) {
 export function subjectOf(sheet: Sheet, t: WeekResult, k: EmailKind, custom?: string) {
   const pre = k.kind === "amended" ? "[AMENDED] " : k.kind === "ignore" ? "[PLEASE IGNORE] " : ""
   if (custom) return pre + custom
-  return `${pre}Timesheet · ${sheet.user.name} · ${sheet.periodDays === 14 ? "fortnight" : "w/e"} ${sheet.periodDays === 14 ? "ending " : ""}${dateShort(endOf(sheet), true)} · ${hoursLabel(t.totalMin)}`
+  return `${pre}Timesheet · ${sheet.user.name} · ${sheet.periodDays === 14 ? "fortnight" : "w/e"} ${sheet.periodDays === 14 ? "ending " : ""}${dateShort(endOf(sheet), true)} · ${hoursLabel(paidOf(sheet, t))}`
 }
 
 export function fileBase(sheet: Sheet) {
@@ -133,7 +133,7 @@ export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: Ema
     <div style="font-size:26px;font-weight:800;letter-spacing:-0.02em;padding:4px 0;${ta(L.align.heading)}">${esc(sheet.user.name)}</div>
     <div style="font-size:13px;color:${L.accentMuted};padding-bottom:16px;${ta(L.align.heading)}">Sent ${sheet.sentAt ? when(sheet.sentAt) : when(new Date())}${sheet.amendedAt ? ` · amended ${when(sheet.amendedAt)}` : ""}</div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 -4px;"><tr>
-      ${tile(L.tiles[0], "Total hours", hoursLabel(t.totalMin), [holidayMin ? `Incl. ${showHours(holidayMin)}h public holiday` : "", leaveMin ? `Plus ${showHours(leaveMin)}h leave` : ""].filter(Boolean).join(" · "))}
+      ${tile(L.tiles[0], "Total hours", hoursLabel(paidOf(sheet, t)), holidayMin || leaveMin ? `Incl. ${[holidayMin ? `${showHours(holidayMin)}h public holiday` : "", leaveMin ? `${showHours(leaveMin)}h leave` : ""].filter(Boolean).join(" · ")}` : "")}
       ${tile(L.tiles[1], "Days worked", String(daysWorked(sheet)))}
       ${tile(L.tiles[2], "Overtime", hoursLabel(t.otMin), otLine)}
     </tr></table></div></td></tr>
@@ -142,7 +142,7 @@ export function renderEmail(sheet: Sheet, t: WeekResult, k: EmailKind, opts: Ema
       <tr>${th("Day", "left", "64px")}${th("Job / site")}${th(totals ? "Normal" : "Time", "left", "104px")}${th(totals ? "Overtime" : "Break", "left", "60px")}${th("Hours", "right", "52px")}</tr>
       ${body || `<tr><td colspan="5" style="border-top:1px solid ${C.line};padding:12px 0;color:${C.muted};">No hours this ${word}</td></tr>`}
       <tr><td colspan="4" style="border-top:2px solid ${C.ink};padding:12px 8px 4px 0;font-weight:800;">${periodNoun(sheet.periodDays)} total${t.otMin ? ` <span style="font-weight:600;color:${C.muted};">incl. ${showHours(t.otMin)}h overtime</span>` : ""}</td>
-        <td align="right" style="border-top:2px solid ${C.ink};padding:12px 0 4px 8px;font-size:16px;font-weight:800;">${hoursLabel(t.totalMin)}</td></tr>
+        <td align="right" style="border-top:2px solid ${C.ink};padding:12px 0 4px 8px;font-size:16px;font-weight:800;">${hoursLabel(paidOf(sheet, t))}</td></tr>
     </table></div></td></tr>
   <tr><td style="padding:0 0 18px;${dim}"><div style="background:${C.card};border-radius:${L.radius.card}px;padding:18px 20px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;color:${C.ink};"><tr>
@@ -178,6 +178,6 @@ function textOf(sheet: Sheet, t: WeekResult, k: EmailKind, rows: ReturnType<type
     const a = r.leave ? "leave" : r.holiday ? "public holiday" : sheet.mode === "TOTALS" ? `${showHours(r.normalMin ?? 0)} normal, ${showHours(r.otMin ?? 0)} OT` : `${showTime(r.start)}–${showTime(r.finish)}${r.breakMin ? `, ${showBreak(r.breakMin)} break` : ""}`
     lines.push(`${r.first ? dayShort(r.date).padEnd(7) : "       "} ${r.job} · ${a} · ${showHours(r.hoursMin)}h`)
   }
-  lines.push("", `Total ${hoursLabel(t.totalMin)} (normal ${hoursLabel(t.normalMin)}, overtime ${hoursLabel(t.otMin)})`)
+  lines.push("", `Total ${hoursLabel(paidOf(sheet, t))} (normal ${hoursLabel(t.normalMin)}, overtime ${hoursLabel(t.otMin)}${leaveOf(sheet) ? `, leave ${hoursLabel(leaveOf(sheet))}` : ""})`)
   return lines.join("\n")
 }

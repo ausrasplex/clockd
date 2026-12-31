@@ -6,7 +6,7 @@ import { cn } from "cn"
 import { toast } from "sonner"
 import { AlertCircle, ArrowDown, CalendarClock, ArrowUp, Check, ChevronDown, Copy, FileText, Loader2, Plus, Send, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { addDays, computePeriod, dayLong, hoursLabel, isWeekend, parseHours, parseTime, periodDates, periodRange, periodWord, showHours, weekday, type DayIn } from "@/lib/hours"
+import { addDays, computePeriod, dayLong, hoursLabel, isWeekend, parseHours, parseTime, periodDates, periodRange, periodWord, showHours, weekday, type DayIn, paidMin } from "@/lib/hours"
 import type { DayState, EditorSetup, EntryState } from "./types"
 import { Pick } from "@/components/ui/pick"
 
@@ -167,8 +167,9 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
 
   const filled = dates.filter((d) => days[d]?.entries.length)
 
-  /** Hours in the week starting on this Monday (a fortnight's Week 1 or Week 2). */
-  const weekTotal = (monday: string) => totals.days.filter((d) => d.date >= monday && d.date <= addDays(monday, 6)).reduce((x, d) => x + d.workedMin + d.holidayMin, 0)
+  /** Paid hours, leave included, in the week starting on this Monday (a fortnight's Week 1 or Week 2). */
+  const weekTotal = (monday: string) => totals.days.filter((d) => d.date >= monday && d.date <= addDays(monday, 6)).reduce((x, d) => x + d.workedMin + d.holidayMin, 0) +
+    leaveDates.filter((d) => d >= monday && d <= addDays(monday, 6)).reduce((x, d) => x + (days[d]?.leave?.min ?? 0), 0)
 
   function renderDay(date: string) {
     const d = days[date]
@@ -365,7 +366,7 @@ export function WeekEditor({ setup, sendTo, saveDay, send, adminSave, initialOpe
         <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-2">
           <span className="flex flex-none flex-col">
             <span className="text-xs font-bold whitespace-nowrap text-muted-foreground">{split ? "Fortnight" : "Week"} total</span>
-            <span className="text-[26px] leading-tight font-extrabold tabular-nums">{hoursLabel(totals.totalMin)}</span>
+            <span className="text-[26px] leading-tight font-extrabold tabular-nums">{hoursLabel(paidMin({ totalMin: totals.totalMin, leaveMin }))}</span>
           </span>
           {sendBar.buttons}
         </div>

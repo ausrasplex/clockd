@@ -3,7 +3,7 @@ import { Hero, Tile } from "@/components/shell/hero"
 import { Panel } from "@/components/shell/page-header"
 import { Fragment } from "react"
 import { dateShort, dayShort, hoursLabel, periodWord, showHours, showTime, type WeekResult } from "@/lib/hours"
-import { addonLabel, addonsOf, daysWorked, endOf, periodNoun, rowsOf, weeksOf, type Sheet } from "@/lib/timesheets"
+import { addonLabel, addonsOf, daysWorked, endOf, leaveOf, paidOf, periodNoun, rowsOf, weeksOf, type Sheet } from "@/lib/timesheets"
 import { when } from "@/lib/email-html"
 
 /** A timesheet laid out to read: the summary card, then a row per job per day (as in the email). */
@@ -14,6 +14,8 @@ export function SheetView({ sheet, t }: { sheet: Sheet; t: WeekResult }) {
   const totals = sheet.mode === "TOTALS"
   const rows = rowsOf(sheet)
   const addons = addonsOf(sheet)
+  const total = paidOf(sheet, t)
+  const leave = leaveOf(sheet)
   return (
     <>
       <Hero
@@ -21,7 +23,7 @@ export function SheetView({ sheet, t }: { sheet: Sheet; t: WeekResult }) {
         title={sheet.user.name}
         line={[sheet.sentAt ? `Sent ${when(sheet.sentAt)}` : "Not sent yet", sheet.amendedAt ? `amended ${when(sheet.amendedAt)}` : ""].filter(Boolean).join(" · ")}
       >
-        <Tile tone="a1" label="Total hours" value={hoursLabel(t.totalMin)} />
+        <Tile tone="a1" label="Total hours" value={hoursLabel(total)} caption={leave ? `Incl. ${showHours(leave)}h leave` : undefined} />
         <Tile tone="a2" label="Days worked" value={String(daysWorked(sheet))} />
         <Tile tone="a3" label="Overtime" value={hoursLabel(t.otMin)} caption={totals ? "As entered" : undefined} />
       </Hero>
@@ -78,7 +80,7 @@ export function SheetView({ sheet, t }: { sheet: Sheet; t: WeekResult }) {
                 <td colSpan={4} className="pt-3 pr-2 font-extrabold">
                   {periodNoun(sheet.periodDays)} total {t.otMin ? <span className="font-semibold text-muted-foreground">incl. {showHours(t.otMin)}h overtime</span> : null}
                 </td>
-                <td className="pt-3 pl-2 text-right text-base font-extrabold tabular-nums">{hoursLabel(t.totalMin)}</td>
+                <td className="pt-3 pl-2 text-right text-base font-extrabold tabular-nums">{hoursLabel(total)}</td>
               </tr>
             </tbody>
           </table>
@@ -118,7 +120,7 @@ export function SheetView({ sheet, t }: { sheet: Sheet; t: WeekResult }) {
             <span>
               {periodNoun(sheet.periodDays)} total {t.otMin ? <span className="font-semibold text-muted-foreground">incl. {showHours(t.otMin)}h OT</span> : null}
             </span>
-            <span className="text-base tabular-nums">{hoursLabel(t.totalMin)}</span>
+            <span className="text-base tabular-nums">{hoursLabel(total)}</span>
           </li>
         </ul>
         {addons.length ? (

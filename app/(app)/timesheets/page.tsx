@@ -4,7 +4,7 @@ import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { StatusPill } from "@/components/status"
 import { db } from "@/lib/db"
 import { requireUser } from "@/lib/dal"
-import { fromDb, hoursLabel, toDb, today } from "@/lib/hours"
+import { fromDb, hoursLabel, toDb, today, paidMin } from "@/lib/hours"
 import { rangeOf } from "@/lib/timesheets"
 import { when } from "@/lib/email-html"
 import { readQuery } from "@/lib/search-query"
@@ -79,7 +79,7 @@ export default async function MyTimesheetsPage({ searchParams }: PageProps<"/tim
                       {searching ? <MatchLines lines={matchLines(s, query)} words={query.words} /> : null}
                     </span>
                     <StatusPill sheet={s} />
-                    <span className="w-14 text-right text-[15px] font-extrabold tabular-nums">{hoursLabel(s.totalMin)}</span>
+                    <span className="w-14 text-right text-[15px] font-extrabold tabular-nums">{hoursLabel(paidMin(s))}</span>
                   </Link>
                 </li>
               ))}

@@ -8,7 +8,7 @@ import { Initials } from "@/components/shell/initials"
 import { StatusPill } from "@/components/status"
 import { db } from "@/lib/db"
 import { requirePerm } from "@/lib/dal"
-import { addDays, dateShort, hoursLabel, isDateStr, periodEnd, periodRange, showHours, today } from "@/lib/hours"
+import { addDays, dateShort, hoursLabel, isDateStr, periodEnd, periodRange, showHours, today, paidMin } from "@/lib/hours"
 import { getSettings, periodOf } from "@/lib/settings"
 import { endOf, nearPeriod, overlaps, periodNoun } from "@/lib/timesheets"
 import { when } from "@/lib/email-html"
@@ -69,7 +69,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
 
   // the summary: the period being looked at (or the current one, for all)
   const weekSheets = (
-    await db.timesheet.findMany({ where: nearPeriod(period), select: { status: true, totalMin: true, otMin: true, periodStart: true, periodDays: true } })
+    await db.timesheet.findMany({ where: nearPeriod(period), select: { status: true, totalMin: true, leaveMin: true, otMin: true, periodStart: true, periodDays: true } })
   ).filter((s) => overlaps(s, period))
   const sent = weekSheets.filter((s) => s.status === "SENT")
   const failed = await db.timesheet.count({ where: { status: "SENT", emailStatus: "FAILED" } })
@@ -96,7 +96,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
       />
       <PageBody>
         <Hero eyebrow={`${noun} of ${periodRange(period)}`} title={`${sent.length} of ${people.length} in`} line={`${weekSheets.length - sent.length} still drafting or sent back`}>
-          <Tile tone="a1" label={`Hours this ${noun.toLowerCase()}`} value={hoursLabel(sent.reduce((t, s) => t + s.totalMin, 0))} caption="From sent timesheets" />
+          <Tile tone="a1" label={`Hours this ${noun.toLowerCase()}`} value={hoursLabel(sent.reduce((t, s) => t + paidMin(s), 0))} caption="From sent timesheets" />
           <Tile tone="a2" label="Overtime" value={hoursLabel(sent.reduce((t, s) => t + s.otMin, 0))} caption="From the overtime settings" />
           <Tile tone="a3" label="Emails" value={failed ? `${failed} failed` : "All sent"} caption={failed ? "Resend from the list" : "Nothing to fix"} href={failed ? link({ s: "failed", w: "all" }) : undefined} />
         </Hero>
@@ -183,7 +183,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                         {q && matchLines(s, query).length ? <MatchLines lines={matchLines(s, query)} words={query.words} max={2} /> : jobs.join(", ") || "–"}
                       </td>
                       <td className="px-2 py-2.5 text-right font-extrabold tabular-nums">
-                        {showHours(s.totalMin)}
+                        {showHours(paidMin(s))}
                         {s.otMin ? <span className="block text-[11px] font-semibold text-muted-foreground">{showHours(s.otMin)} OT</span> : null}
                       </td>
                       <td className={cn("px-2 py-2.5 whitespace-nowrap text-muted-foreground")}>{s.sentAt && s.status === "SENT" ? when(s.sentAt) : "Not sent"}</td>
