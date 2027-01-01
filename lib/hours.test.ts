@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { computePeriod as computeWeek, mondayOf, parseHours, parseTime, periodFor, periodRange, showHours, weekRange, today, zonedToUtc, type DayIn } from "./hours.ts"
+import { computePeriod as computeWeek, mondayOf, parseHours, parseTime, periodFor, periodRange, showHours, weekRange, today, zonedToUtc, type DayIn, paidMin } from "./hours.ts"
 
 const rules = { dailyMin: 480, weeklyMin: 2280, weekendAllOt: false }
 const day = (date: string, spans: [number, number][], breakMin = 30): DayIn => ({
@@ -200,5 +200,13 @@ test("totals mode adds holiday hours to normal", () => {
   const t = computeWeek("TOTALS", [{ date: "2026-12-25", breakMin: 0, entries: [], holidayMin: 456 }], rules, false)
   assert.equal(t.normalMin, 456)
   assert.equal(t.totalMin, 456)
+  assert.equal(t.otMin, 0)
+})
+
+test("the total shown includes paid leave but not unpaid, without making overtime", () => {
+  const day = (date: string) => ({ date, breakMin: 0, entries: [], holidayMin: 480 })
+  const t = computeWeek("HOURS", [day("2026-12-28"), day("2027-01-01")], { dailyMin: null, weeklyMin: 960, weekendAllOt: false }, false)
+  assert.equal(paidMin({ totalMin: t.totalMin, leaveMin: 3 * 480, unpaidMin: 0 }), 40 * 60)
+  assert.equal(paidMin({ totalMin: t.totalMin, leaveMin: 3 * 480, unpaidMin: 480 }), 32 * 60)
   assert.equal(t.otMin, 0)
 })

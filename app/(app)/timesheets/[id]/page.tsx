@@ -10,7 +10,7 @@ import { db } from "@/lib/db"
 import { can, requireUser } from "@/lib/dal"
 import { fromDb, hoursLabel } from "@/lib/hours"
 import { getSettings } from "@/lib/settings"
-import { loadSheet, periodNoun, rangeOf, totalsOf } from "@/lib/timesheets"
+import { loadSheet, periodNoun, rangeOf, totalsOf, paidOf } from "@/lib/timesheets"
 
 export const metadata = { title: "Timesheet · Clock'd" }
 
@@ -48,7 +48,7 @@ export default async function TimesheetPage({ params, searchParams }: PageProps<
               </span>
               <p className="text-2xl font-extrabold tracking-[-0.02em]">Timesheet sent</p>
               <p className="text-sm">
-                {hoursLabel(t.totalMin)} for {rangeOf(sheet)} went to {s.sendTo || "payroll"}. It&apos;s locked now; ask your admin if something needs changing.
+                {hoursLabel(paidOf(sheet, t))} for {rangeOf(sheet)} went to {s.sendTo || "payroll"}. It&apos;s locked now; ask your admin if something needs changing.
               </p>
             </section>
           )

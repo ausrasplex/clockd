@@ -4,7 +4,7 @@ import { PageBody, PageHeader, Panel } from "@/components/shell/page-header"
 import { StatusPill } from "@/components/status"
 import { db } from "@/lib/db"
 import { requireUser } from "@/lib/dal"
-import { fromDb, hoursLabel, toDb, today } from "@/lib/hours"
+import { fromDb, hoursLabel, toDb, today, paidMin } from "@/lib/hours"
 import { rangeOf } from "@/lib/timesheets"
 import { when } from "@/lib/email-html"
 import { readQuery } from "@/lib/search-query"
@@ -33,12 +33,13 @@ export default async function MyTimesheetsPage({ searchParams }: PageProps<"/tim
   const fyStart = `${fyStartYear}-07-01`
   const fy = await db.timesheet.aggregate({
     where: { userId: me.id, status: "SENT", periodStart: { gte: toDb(fyStart) } },
-    _sum: { normalMin: true, otMin: true, ot15Min: true, ot2Min: true, leaveMin: true },
+    _sum: { normalMin: true, otMin: true, ot15Min: true, ot2Min: true, leaveMin: true, unpaidMin: true },
     _count: true,
   })
   const normal = fy._sum.normalMin ?? 0
   const ot = fy._sum.otMin ?? 0
-  const leave = fy._sum.leaveMin ?? 0
+  const unpaid = fy._sum.unpaidMin ?? 0
+  const leave = (fy._sum.leaveMin ?? 0) - unpaid
   const split = (fy._sum.ot2Min ?? 0) > 0
   return (
     <>
@@ -51,7 +52,7 @@ export default async function MyTimesheetsPage({ searchParams }: PageProps<"/tim
         >
           <Tile tone="a1" label="Normal" value={hoursLabel(normal)} />
           <Tile tone="a2" label="Overtime" value={hoursLabel(ot)} />
-          <Tile tone="a3" label="Leave" value={hoursLabel(leave)} />
+          <Tile tone="a3" label="Leave" value={hoursLabel(leave)} caption={unpaid ? `Plus ${hoursLabel(unpaid)} unpaid` : undefined} />
         </Hero>
         <Panel>
           <form action="/timesheets" role="search">
@@ -79,7 +80,7 @@ export default async function MyTimesheetsPage({ searchParams }: PageProps<"/tim
                       {searching ? <MatchLines lines={matchLines(s, query)} words={query.words} /> : null}
                     </span>
                     <StatusPill sheet={s} />
-                    <span className="w-14 text-right text-[15px] font-extrabold tabular-nums">{hoursLabel(s.totalMin)}</span>
+                    <span className="w-14 text-right text-[15px] font-extrabold tabular-nums">{hoursLabel(paidMin(s))}</span>
                   </Link>
                 </li>
               ))}

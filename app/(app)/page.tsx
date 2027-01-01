@@ -6,8 +6,8 @@ import { PageBody, PageHeader } from "@/components/shell/page-header"
 import { StatusPill } from "@/components/status"
 import { db } from "@/lib/db"
 import { can, requireUser } from "@/lib/dal"
-import { dayLong, fromDb, hoursLabel, toDb, today } from "@/lib/hours"
-import { loadSheet, periodNoun, rangeOf, sheetFor, totalsOf } from "@/lib/timesheets"
+import { dayLong, fromDb, hoursLabel, toDb, today, paidMin } from "@/lib/hours"
+import { loadSheet, periodNoun, rangeOf, sheetFor, totalsOf, paidOf } from "@/lib/timesheets"
 import { syncSheetHolidays } from "@/lib/holidays"
 import { when } from "@/lib/email-html"
 import { daysOfRequest, leaveSpan } from "@/lib/leave"
@@ -66,7 +66,7 @@ export default async function HomePage() {
             </Button>
           }
         >
-          <Tile tone="a1" label={`This ${noun.toLowerCase()}`} value={hoursLabel(t.totalMin)} />
+          <Tile tone="a1" label={`This ${noun.toLowerCase()}`} value={hoursLabel(paidOf(sheet, t))} />
           <Tile tone="a2" label="Overtime" value={hoursLabel(t.otMin)} />
           <Tile tone="a3" label="Jobs" value={String(jobs)} />
         </Hero>
@@ -99,7 +99,7 @@ export default async function HomePage() {
                       </span>
                     </span>
                     <StatusPill sheet={s} />
-                    <span className="w-14 text-right text-[15px] font-extrabold tabular-nums">{hoursLabel(s.totalMin)}</span>
+                    <span className="w-14 text-right text-[15px] font-extrabold tabular-nums">{hoursLabel(paidMin(s))}</span>
                   </Link>
                 </li>
               ))}

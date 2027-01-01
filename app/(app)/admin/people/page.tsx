@@ -7,7 +7,7 @@ import { Initials } from "@/components/shell/initials"
 import { db } from "@/lib/db"
 import { can, requirePerm } from "@/lib/dal"
 import { cleanPerms, permsLine, within } from "@/lib/roles"
-import { dateShort, fromDb, hoursLabel } from "@/lib/hours"
+import { dateShort, fromDb, hoursLabel, paidMin } from "@/lib/hours"
 import { endOf } from "@/lib/timesheets"
 import { getSettings, mailReady } from "@/lib/settings"
 import { when } from "@/lib/email-html"
@@ -26,7 +26,7 @@ export default async function PeoplePage() {
     db.user.findMany({
       orderBy: [{ active: "desc" }, { role: "asc" }, { name: "asc" }],
       include: {
-        timesheets: { where: { status: "SENT" }, orderBy: { periodStart: "desc" }, take: 1, select: { periodStart: true, periodDays: true, totalMin: true } },
+        timesheets: { where: { status: "SENT" }, orderBy: { periodStart: "desc" }, take: 1, select: { periodStart: true, periodDays: true, totalMin: true, leaveMin: true, unpaidMin: true } },
         customRole: { select: { name: true, perms: true } },
       },
     }),
@@ -150,7 +150,7 @@ export default async function PeoplePage() {
                       <RoleBadge role={p.role} custom={p.customRole?.name} active={p.active} />
                     </span>
                     <span className="truncate text-xs text-muted-foreground">{p.email}</span>
-                    <span className="text-xs text-muted-foreground">{last ? `Last timesheet: ending ${dateShort(endOf(last))} · ${hoursLabel(last.totalMin)}` : "No timesheets sent yet"}</span>
+                    <span className="text-xs text-muted-foreground">{last ? `Last timesheet: ending ${dateShort(endOf(last))} · ${hoursLabel(paidMin(last))}` : "No timesheets sent yet"}</span>
                   </span>
                   <PersonMenu
                     label={`Options for ${p.name}`}

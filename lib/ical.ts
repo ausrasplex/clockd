@@ -1,6 +1,6 @@
 import "server-only"
 import { db } from "@/lib/db"
-import { addDays, fromDb, hoursLabel, periodEnd, periodRange, today, toDb, zonedToUtc, type Period } from "@/lib/hours"
+import { addDays, fromDb, hoursLabel, periodEnd, periodRange, today, toDb, zonedToUtc, type Period, paidMin } from "@/lib/hours"
 import { appUrl } from "@/lib/mail"
 import { getSettings, periodOf, type SettingsRow } from "@/lib/settings"
 import { periodNoun, periodOfSheet } from "@/lib/timesheets"
@@ -102,7 +102,7 @@ export async function feedFor(user: { id: string; name: string; createdAt: Date;
         uid: `due-${p.start}-${user.id}@clockd`,
         start: dueAt(p, s),
         minutes: 15,
-        summary: `Timesheet sent ✓ (${hoursLabel(sheet.totalMin)})`,
+        summary: `Timesheet sent ✓ (${hoursLabel(paidMin(sheet))})`,
         description: `${noun} of ${periodRange(p)}. Sent to payroll.`,
         url,
         alarmMin: null,

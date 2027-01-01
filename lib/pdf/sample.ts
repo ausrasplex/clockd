@@ -47,6 +47,7 @@ export function sampleSheet(s: SettingsRow): Sheet {
         leaveMin: leave ? Math.round(s.leaveDayMin * leave.part) : 0,
         leaveTypeId: leave ? `sample-${leave.name}` : null,
         leaveType: leave ? { name: leave.name } : null,
+        leaveUnpaid: false,
         leaveRequestId: null,
         holidayName: "",
         holidayMin: 0,

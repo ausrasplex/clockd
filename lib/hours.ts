@@ -20,8 +20,11 @@ export type Rules = {
 
 /** otMin is all overtime; ot15Min and ot2Min are its split (with split overtime off, it's all in ot15Min). normalMin includes holidayMin. */
 export type DayResult = { date: string; workedMin: number; holidayMin: number; normalMin: number; otMin: number; ot15Min: number; ot2Min: number }
-/** totalMin is worked plus public holiday hours. */
+/** totalMin is worked plus public holiday hours. Leave is kept out (it never counts toward overtime); for a total to show, use paidMin. */
 export type WeekResult = { days: DayResult[]; totalMin: number; normalMin: number; otMin: number; ot15Min: number; ot2Min: number }
+
+/** The total to show people: worked, public holiday and paid leave hours. unpaidMin is the part of leaveMin that is unpaid. Overtime is worked out before leave is added. */
+export const paidMin = (t: { totalMin: number; leaveMin: number; unpaidMin: number }) => t.totalMin + t.leaveMin - t.unpaidMin
 
 // ---------- dates ----------
 
